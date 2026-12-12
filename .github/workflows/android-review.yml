@@ -1,0 +1,50 @@
+name: Android destination review
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-review.yml'
+permissions:
+  contents: read
+jobs:
+  destination-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ANDROID_AVD_HOME: ${{ github.workspace }}/.android-avd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Prepare a disposable Android emulator
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME"
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'emulator' 'system-images;android-35;default;x86_64'
+          echo no | avdmanager create avd --name review --package 'system-images;android-35;default;x86_64'
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Exercise synthetic guest, account and recording recovery flows
+        run: |
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd review -no-window -no-audio -no-boot-anim -no-snapshot -gpu software -memory 2048 -cores 2 -partition-size 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'adb -e emu kill >/dev/null 2>&1 || true' EXIT
+          for attempt in {1..150}; do
+            if ! kill -0 "$emulator_pid" || (( attempt == 150 )); then
+              grep -Ei 'fatal|error|panic|space|failed' "$RUNNER_TEMP/emulator.log" | tail -18
+              exit 1
+            fi
+            if adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb -e shell input keyevent 82
+          gradle -p android connectedDebugAndroidTest --console plain \
+            '-Pandroid.testInstrumentationRunnerArguments.class=app.typebridge.CloudPairingAndMeshTest,app.typebridge.ReviewFlowTest#testInterruptedFinalizationRetriesOnlyMarkedCaptures,app.typebridge.ReviewFlowTest#testCompletedAudioAndRetryPartsRespectIndependentOptIn,app.typebridge.ReviewFlowTest#testCompletedHistoryIsOptionalAcrossRestart,app.typebridge.ReviewFlowTest#testLegacyRecordingRequiresDestinationConfirmation,app.typebridge.ReviewFlowTest#testUpgradeAfterLastPartFailureKeepsPaidPrefixAndRetriesFullTail'

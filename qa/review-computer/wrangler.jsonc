@@ -1,0 +1,39 @@
+{
+  "name": "typebridge-review-pc",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "**/*.html"
+      ],
+      "fallthrough": true
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "REVIEW_COMPUTER",
+        "class_name": "ReviewComputer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "ReviewComputer"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": false
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "cli": { "appVersionSource": "local" },
+  "build": {
+    "simulator": { "ios": { "simulator": true, "scheme": "TypeBridge", "image": "latest", "resourceClass": "m-medium" } },
+    "production": { "distribution": "store", "ios": { "scheme": "TypeBridge", "image": "latest", "resourceClass": "m-medium" } }
+  }
+}

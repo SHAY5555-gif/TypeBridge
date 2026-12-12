@@ -1,0 +1,63 @@
+plugins { id 'com.android.application' }
+
+def signingDirectory = file(System.getenv('TYPEBRIDGE_ANDROID_SIGNING_DIR') ?: '../signing')
+def releaseSigningProperties = new File(signingDirectory, 'release.properties')
+def releaseKeystore = new File(signingDirectory, 'typebridge-release.jks')
+def hasReleaseSigning = releaseSigningProperties.exists() && releaseKeystore.exists()
+
+def mobileStore = providers.gradleProperty('mobileStore').isPresent()
+if (mobileStore) {
+    layout.buildDirectory.set(layout.projectDirectory.dir('build/mobileStore'))
+}
+
+android {
+    buildFeatures { buildConfig true }
+    useLibrary 'android.test.runner'
+    useLibrary 'android.test.base'
+    namespace 'app.typebridge'
+    compileSdk 36
+    defaultConfig {
+        applicationId mobileStore ? 'com.typebridge.mobile' : 'app.typebridge'
+        minSdk 26
+        targetSdk 36
+        versionCode 38
+        versionName '0.11.3'
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+    }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                def props = new Properties()
+                releaseSigningProperties.withInputStream { props.load(it) }
+                storeFile releaseKeystore
+                storePassword props.getProperty('storePassword')
+                keyAlias 'typebridge'
+                keyPassword props.getProperty('keyPassword')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError true }
+    sourceSets { main { assets.srcDir(layout.buildDirectory.dir("generated/licenseAssets")) } }
+
+}
+
+dependencies { implementation 'com.journeyapps:zxing-android-embedded:4.3.0' }
+
+def prepareLicenseAssets = tasks.register('prepareLicenseAssets', Copy) {
+    from('../../LICENSE')
+    from('../../licenses') { include 'Heebo.txt', 'ZXing-Android.txt' }
+    into(layout.buildDirectory.dir('generated/licenseAssets'))
+}
+tasks.named('preBuild').configure { dependsOn(prepareLicenseAssets) }

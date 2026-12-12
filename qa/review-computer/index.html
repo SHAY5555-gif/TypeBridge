@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TypeBridge review computer</title>
+<style>
+*{box-sizing:border-box}body{font:17px/1.5 system-ui,sans-serif;margin:2rem auto;padding:0 1rem;max-width:36rem;color:#171717;background:white}
+h1{font-size:1.65rem}label,input,button{display:block}input,button{font:inherit;padding:.6rem;margin:.35rem 0 1rem}
+input{width:100%}button{background:#171717;color:white;border:0;border-radius:4px}img{max-width:100%;image-rendering:pixelated}small{color:#444}
+</style>
+<h1>TypeBridge review computer</h1>
+<form><label for="code">Review computer access code</label><input id="code" type="password" autocomplete="off" required><button>Connect</button></form>
+<p role="status" id="status"></p>
+<section hidden id="pair"><h2>Pair with this computer</h2><p>Open Settings in TypeBridge on Android and select <span lang="he" dir="rtl">סריקת QR וחיבור ללא כבל</span>. Scan the code and confirm the computer name.</p><img id="qr" alt="Private TypeBridge pairing code"><p id="received"></p><small>This isolated computer runs Qwen ASR locally. Use a short English sample with the Qwen ASR engine selected. The pairing code refreshes while this page is open.</small></section>
+<script src="/viewer.js" defer></script></html>

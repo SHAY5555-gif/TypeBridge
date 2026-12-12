@@ -1,0 +1,7 @@
+{
+  "name": "typebridge-convex-functions",
+  "private": true,
+  "dependencies": {
+    "convex": "^1.30.0"
+  }
+}
