@@ -1,0 +1,13 @@
+/*
+!/ios
+!package.json
+!package-lock.json
+!app.json
+!app.config.js
+!eas.json
+ios/**/xcuserdata/
+ios/**/DerivedData/
+ios/**/*.p8
+ios/**/*.p12
+ios/**/*.mobileprovision
+ios/**/.DS_Store

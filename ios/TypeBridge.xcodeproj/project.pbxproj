@@ -1,0 +1,488 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		12EA4277CBF357C4786FEE5A /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B99D7DD96B3FD8715797A253 /* Storage.swift */; };
+		1EF8C4242921BB377CFAADB7 /* TypeBridgeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1BC949A2FD1759F756B70EA /* TypeBridgeApp.swift */; };
+		29735F377531A43D982C05DE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F7F8FCE9F8A1EA1D686E1142 /* PrivacyInfo.xcprivacy */; };
+		3186579E8F6BD51395D31286 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF3F56609CD94664D15833EB /* Studio.swift */; };
+		5A9C899F40497A19A2EBE5E6 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 331B8DC69F9E8C40BB29F9A3 /* Foundation.framework */; };
+		8DDB883F7041F485E385208A /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4D2A35B7E1518A3D02652E1 /* Bridge.swift */; };
+		95C59C2F71F8699166555745 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 11F62F9D58C073999AF07719 /* Assets.xcassets */; };
+		BBD765C74B4DE293CCF0776A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 331B8DC69F9E8C40BB29F9A3 /* Foundation.framework */; };
+		C5A991ED38C6CA6C986A6F59 /* BridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09349A2551AD9C9C88BF53B1 /* BridgeTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		29A0A5D80E9CF72F4FAB600E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 58CE7D571F5FC5ADFEF73643 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E4685081F569CFA517AFBCBF;
+			remoteInfo = TypeBridge;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		09349A2551AD9C9C88BF53B1 /* BridgeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BridgeTests.swift; sourceTree = "<group>"; };
+		11F62F9D58C073999AF07719 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		331B8DC69F9E8C40BB29F9A3 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		50453378B4FA57AB63F14886 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B99D7DD96B3FD8715797A253 /* Storage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Storage.swift; sourceTree = "<group>"; };
+		C30DFE358A694A63991341D5 /* TypeBridge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TypeBridge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1BC949A2FD1759F756B70EA /* TypeBridgeApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TypeBridgeApp.swift; sourceTree = "<group>"; };
+		F4D2A35B7E1518A3D02652E1 /* Bridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Bridge.swift; sourceTree = "<group>"; };
+		F7F8FCE9F8A1EA1D686E1142 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		FDF6F326C8B85A0A43A6F04B /* TypeBridgeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TypeBridgeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FF3F56609CD94664D15833EB /* Studio.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4493083234244E8DAD49862B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A9C899F40497A19A2EBE5E6 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B32C757A63E02DA60F6A47F8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BBD765C74B4DE293CCF0776A /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		03F6FD3DE7B22A3044EA0F8B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				12D363B42DD6682C4CC78058 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		12D363B42DD6682C4CC78058 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				331B8DC69F9E8C40BB29F9A3 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		471801707FC752A71BBF71D3 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				F7F8FCE9F8A1EA1D686E1142 /* PrivacyInfo.xcprivacy */,
+				B99D7DD96B3FD8715797A253 /* Storage.swift */,
+			);
+			name = Shared;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		AB1989539FDAE0390B3B8B83 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				09349A2551AD9C9C88BF53B1 /* BridgeTests.swift */,
+			);
+			name = Tests;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		B9D674450B0B7AE2BF130EE7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C30DFE358A694A63991341D5 /* TypeBridge.app */,
+				FDF6F326C8B85A0A43A6F04B /* TypeBridgeTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		CFAB81D46EC59075782E02E2 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				11F62F9D58C073999AF07719 /* Assets.xcassets */,
+				F4D2A35B7E1518A3D02652E1 /* Bridge.swift */,
+				50453378B4FA57AB63F14886 /* Info.plist */,
+				FF3F56609CD94664D15833EB /* Studio.swift */,
+				E1BC949A2FD1759F756B70EA /* TypeBridgeApp.swift */,
+			);
+			name = App;
+			path = App;
+			sourceTree = "<group>";
+		};
+		FAEE3B988FC1CC56339DEF46 = {
+			isa = PBXGroup;
+			children = (
+				B9D674450B0B7AE2BF130EE7 /* Products */,
+				03F6FD3DE7B22A3044EA0F8B /* Frameworks */,
+				CFAB81D46EC59075782E02E2 /* App */,
+				471801707FC752A71BBF71D3 /* Shared */,
+				AB1989539FDAE0390B3B8B83 /* Tests */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9B2665C3F76EEEDB342A675D /* TypeBridgeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0C954C52F89079CCD580883 /* Build configuration list for PBXNativeTarget "TypeBridgeTests" */;
+			buildPhases = (
+				C716B048B32733A8EABAD84C /* Sources */,
+				B32C757A63E02DA60F6A47F8 /* Frameworks */,
+				86F5A6B776FF7F5947BBCAB0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D487C879ED00E1A76FEFB1A9 /* PBXTargetDependency */,
+			);
+			name = TypeBridgeTests;
+			productName = TypeBridgeTests;
+			productReference = FDF6F326C8B85A0A43A6F04B /* TypeBridgeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		E4685081F569CFA517AFBCBF /* TypeBridge */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00B4CC8F6AAF68E2A3AF2EE8 /* Build configuration list for PBXNativeTarget "TypeBridge" */;
+			buildPhases = (
+				F49651C329117120DDC9169A /* Sources */,
+				4493083234244E8DAD49862B /* Frameworks */,
+				D7853DE41427B75CCC63080F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TypeBridge;
+			productName = TypeBridge;
+			productReference = C30DFE358A694A63991341D5 /* TypeBridge.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		58CE7D571F5FC5ADFEF73643 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					E4685081F569CFA517AFBCBF = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 00C1C7D036D9DC90A60ECBD9 /* Build configuration list for PBXProject "TypeBridge" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = FAEE3B988FC1CC56339DEF46;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = B9D674450B0B7AE2BF130EE7 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E4685081F569CFA517AFBCBF /* TypeBridge */,
+				9B2665C3F76EEEDB342A675D /* TypeBridgeTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		86F5A6B776FF7F5947BBCAB0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D7853DE41427B75CCC63080F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				95C59C2F71F8699166555745 /* Assets.xcassets in Resources */,
+				29735F377531A43D982C05DE /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C716B048B32733A8EABAD84C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C5A991ED38C6CA6C986A6F59 /* BridgeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F49651C329117120DDC9169A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8DDB883F7041F485E385208A /* Bridge.swift in Sources */,
+				3186579E8F6BD51395D31286 /* Studio.swift in Sources */,
+				1EF8C4242921BB377CFAADB7 /* TypeBridgeApp.swift in Sources */,
+				12EA4277CBF357C4786FEE5A /* Storage.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D487C879ED00E1A76FEFB1A9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TypeBridge;
+			target = E4685081F569CFA517AFBCBF /* TypeBridge */;
+			targetProxy = 29A0A5D80E9CF72F4FAB600E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		04A06CEA985193DE0ACEA984 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.typebridge.mobile;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		55644FE6A6C94CA82AA4DAB2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		84C21F35746BD0EDF3B44AF1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.typebridge.mobile;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B6DE6B2D2FE4A6CC714CD28F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.typebridge.mobile.tests;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TypeBridge.app/TypeBridge";
+			};
+			name = Debug;
+		};
+		C532727A742B7CC0C5EEBA37 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.typebridge.mobile.tests;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TypeBridge.app/TypeBridge";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D5A0EDED09585523A4C20E4D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		00B4CC8F6AAF68E2A3AF2EE8 /* Build configuration list for PBXNativeTarget "TypeBridge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				04A06CEA985193DE0ACEA984 /* Release */,
+				84C21F35746BD0EDF3B44AF1 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00C1C7D036D9DC90A60ECBD9 /* Build configuration list for PBXProject "TypeBridge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				55644FE6A6C94CA82AA4DAB2 /* Debug */,
+				D5A0EDED09585523A4C20E4D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0C954C52F89079CCD580883 /* Build configuration list for PBXNativeTarget "TypeBridgeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C532727A742B7CC0C5EEBA37 /* Release */,
+				B6DE6B2D2FE4A6CC714CD28F /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 58CE7D571F5FC5ADFEF73643 /* Project object */;
+}

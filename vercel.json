@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "echo skip",
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "git": {
+    "deploymentEnabled": { "main": false }
+  },
+  "crons": [{ "path": "/api/maintenance/recordings", "schedule": "12 3 * * *" }],
+  "functions": {
+    "api/demo.mjs": { "maxDuration": 60 },
+    "api/index.mjs": {
+      "maxDuration": 300
+    }
+  },
+  "headers": [
+    {
+      "source": "/install-mac.sh",
+      "headers": [
+        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/demo/api/(.*)", "destination": "/api/demo?__route=$1" },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index?__route=$1"
+    }
+  ]
+}

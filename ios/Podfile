@@ -1,0 +1,5 @@
+# EAS runs CocoaPods before archiving the native Xcode project.
+platform :ios, '16.0'
+project 'TypeBridge.xcodeproj'
+target 'TypeBridge' do
+end

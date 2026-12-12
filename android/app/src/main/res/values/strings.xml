@@ -1,0 +1,5 @@
+<resources>
+    <string name="processing_error">התמלול לא הושלם. הטיוטה נשמרה, ואפשר לנסות שוב.</string>
+    <string name="computer_disconnected">אין חיבור למחשב</string>
+    <string name="accessibility_service_description">כפתור הכתבה צף של TypeBridge המופיע אוטומטית בעת הקלדה בכל תיבת טקסט בטלפון ומדביק את התמלול ישירות לשדה.</string>
+</resources>
