@@ -48,10 +48,12 @@ export function createLiveStreamManager({
     return /^[a-z]{2,3}$/.test(langMeta.code) ? langMeta.code : langMeta.elevenlabsCode;
   }
 
-  function startSession({ language = 'en', casualStyle = 'casual', model = '', syncScope = null } = {}) {
+  function startSession({ language = 'en', casualStyle = 'casual', model = '', syncScope = null,
+    processingScope = null, ticket = '', checkScope = () => {} } = {}) {
     reapStaleSessions();
-    const apiKey = typeof getApiKey === 'function' ? String(getApiKey() || '').trim() : '';
-    if (!apiKey) {
+    checkScope();
+    const apiKey = !ticket && typeof getApiKey === 'function' ? String(getApiKey() || '').trim() : '';
+    if (!apiKey && !ticket) {
       throw new ProviderError('NO_PROVIDERS_CONFIGURED', 503);
     }
     if (typeof WebSocketImpl !== 'function') {
@@ -67,19 +69,22 @@ export function createLiveStreamManager({
     const params = new URLSearchParams({
       model_id: activeModel,
       audio_format: 'pcm_16000',
-      commit_strategy: 'vad',
+      commit_strategy: 'manual',
       no_verbatim: style === 'verbatim' ? 'false' : 'true',
     });
     if (langCode) params.set('language_code', langCode);
+    if (ticket) params.set('token', ticket);
 
     const sessionId = 'live-' + randomUUID();
     const ws = new WebSocketImpl(`${wsBaseUrl}?${params.toString()}`, {
-      headers: { 'xi-api-key': apiKey },
+      headers: ticket ? {} : { 'xi-api-key': apiKey },
     });
 
     const session = {
       id: sessionId,
       syncScope,
+      processingScope,
+      checkScope,
       ws,
       model: activeModel,
       language: language || 'auto',
@@ -107,6 +112,7 @@ export function createLiveStreamManager({
 
     const flushPending = () => {
       if (!session.open || session.closed) return;
+      if (!scopeValid(session)) return;
       while (session.pendingFrames.length > 0) {
         const frame = session.pendingFrames.shift();
         try {
@@ -139,11 +145,12 @@ export function createLiveStreamManager({
         session.currentPartial = String(msg.text || '').trim();
         return;
       }
-      if (type === 'committed_transcript' || type === 'committed_transcript_with_timestamps') {
+      // Timestamped events describe the same segment again. We do not request them.
+      if (type === 'committed_transcript') {
         const seg = String(msg.text || '').trim();
         if (seg) session.committedSegments.push(seg);
         session.currentPartial = '';
-        if (session.finishing) {
+        if (session.finishing && seg) {
           session.commitsAfterFinish += 1;
           if (session.finishResolver) {
             const resolve = session.finishResolver;
@@ -175,9 +182,21 @@ export function createLiveStreamManager({
     return { sessionId, model: activeModel };
   }
 
+  function scopeValid(session) {
+    try {
+      session.checkScope();
+      return true;
+    } catch {
+      session.error = new ProviderError('PROVIDER_SELECTION_CHANGED', 409);
+      closeSessionInternal(session);
+      return false;
+    }
+  }
+
   function sendFrame(session, payloadObj) {
+    if (!scopeValid(session)) return;
     const json = JSON.stringify(payloadObj);
-    if (session.open && !session.closed) {
+    if (session.open && !session.closed && (session.ws.bufferedAmount || 0) < MAX_PENDING_OUTBOUND_BYTES) {
       try {
         session.ws.send(json);
       } catch {
@@ -186,9 +205,12 @@ export function createLiveStreamManager({
       }
       return;
     }
-    if (!session.closed && session.pendingBytes + json.length <= MAX_PENDING_OUTBOUND_BYTES) {
+    if (!session.open && !session.closed && session.pendingBytes + json.length <= MAX_PENDING_OUTBOUND_BYTES) {
       session.pendingFrames.push(json);
       session.pendingBytes += json.length;
+    } else if (!session.closed) {
+      session.error = new ProviderError('LIVE_BACKPRESSURE', 502);
+      closeSessionInternal(session);
     }
   }
 
@@ -254,12 +276,12 @@ export function createLiveStreamManager({
     sessions.delete(sessionId);
 
     const rawText = session.getRawText();
-    if (!rawText && session.error) {
-      throw session.error;
-    }
+    if (session.error) throw session.error;
+    if (!session.commitsAfterFinish || session.currentPartial) throw new ProviderError('LIVE_INCOMPLETE', 502);
     return {
       rawText,
       syncScope: session.syncScope,
+      processingScope: session.processingScope,
       cleanedText: rawText ? cleanDictationText(rawText, session.casualStyle) : '',
       model: session.model,
       casualStyle: session.casualStyle,

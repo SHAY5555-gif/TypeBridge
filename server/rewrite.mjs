@@ -10,7 +10,7 @@ export function validateRewrite(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ProviderError('INVALID_REQUEST', 400);
   const {
     requestId, text, mode = 'polish', language = 'auto', targetLanguage = 'en',
-    context = '', presetId = '', presetPrompt = '', appContext = null, dictionaryTerms = [],
+    context = '', presetId = '', presetPrompt = '', appContext = null, dictionaryTerms = [], translationEngine = '',
   } = input;
   if (typeof requestId !== 'string' || !/^[a-zA-Z0-9-]{8,80}$/.test(requestId)) throw new ProviderError('INVALID_REQUEST_ID', 400);
   if (typeof text !== 'string' || !text.trim() || text.length > MAX_REWRITE_TEXT_LENGTH) throw new ProviderError('INVALID_TEXT', 400);
@@ -23,16 +23,37 @@ export function validateRewrite(input) {
   if (input.deliverToDesktop === true) throw new ProviderError('REVIEW_REQUIRED', 400);
   const cleanPresetId = typeof presetId === 'string' ? presetId.slice(0, 80) : '';
   const cleanPresetPrompt = typeof presetPrompt === 'string' ? presetPrompt.slice(0, 1200) : '';
+  if (translationEngine !== '' && (mode !== 'translate' || translationEngine !== 'qwen-mt-flash')) {
+    throw new ProviderError('INVALID_TRANSLATION_ENGINE', 400);
+  }
   const cleanAppContext = appContext && typeof appContext === 'object' && !Array.isArray(appContext) ? appContext : null;
   const cleanDictionary = Array.isArray(dictionaryTerms) ? dictionaryTerms.slice(0, 100) : [];
   return {
     requestId, text, mode, language: validLanguage, targetLanguage: validTargetLanguage, context,
     presetId: cleanPresetId, presetPrompt: cleanPresetPrompt, appContext: cleanAppContext, dictionaryTerms: cleanDictionary,
-    fingerprint: createHash('sha256').update(JSON.stringify({ type: 'rewrite', text, mode, language: validLanguage, targetLanguage: validTargetLanguage, context, presetId: cleanPresetId })).digest('hex'),
+    translationEngine,
+    fingerprint: createHash('sha256').update(JSON.stringify({ type: 'rewrite', text, mode, language: validLanguage, targetLanguage: validTargetLanguage, context, presetId: cleanPresetId, presetPrompt: cleanPresetPrompt, translationEngine })).digest('hex'),
   };
 }
 
 export async function rewriteText(input, registry, { timeoutMs = 600000, signal, postTransform } = {}) {
+  if (input.mode === 'translate' && input.translationEngine === 'qwen-mt-flash') {
+    if (!registry.translateQwen) throw new ProviderError('TRANSLATION_UNAVAILABLE', 503);
+    if (input.text.length > 9000) throw new ProviderError('INVALID_TEXT', 400);
+    const started = performance.now();
+    const limit = AbortSignal.timeout(Math.min(timeoutMs, 16000));
+    let output;
+    try {
+      output = await registry.translateQwen(input, signal ? AbortSignal.any([signal, limit]) : limit);
+    } catch (error) {
+      if (error instanceof ProviderError) throw error;
+      throw new ProviderError(limit.aborted ? 'REWRITE_TIMEOUT' : 'REWRITE_FAILED', 502);
+    }
+    if (!output?.trim() || output.length > MAX_REWRITE_OUTPUT_LENGTH) throw new ProviderError('REWRITE_FAILED', 502);
+    return { requestId: input.requestId, mode: input.mode, original: input.text,
+      output: output.replace(/[\u2013\u2014]/g, '-'), uncertainties: [], corrections: [], needsReview: false,
+      latencyMs: Math.round(performance.now() - started), judge: { provider: 'qwen', model: 'qwen-mt-flash' } };
+  }
   if (!registry.judge.configured) throw new ProviderError('JUDGE_NOT_CONFIGURED', 503);
   const started = performance.now();
   let timedOut = false;

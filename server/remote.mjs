@@ -53,7 +53,7 @@ export function connectRelay({ identity, relay, port, onStatus = () => {}, handl
   if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && parsed.hostname === '127.0.0.1')) throw new Error('HTTPS_REQUIRED');
   let socket, timer, heartbeatTimer, pongTimer, stopped = false, backoff = 1000;
   const seen = new Map();
-  const allowed = new Set(['/api/pair', '/api/status', '/api/desktop/send', '/api/desktop/delivery', '/api/transcribe', '/api/rewrite']);
+  const allowed = new Set(['/api/pair', '/api/status', '/api/desktop/send', '/api/desktop/delivery', '/api/transcribe', '/api/rewrite', '/api/speech/ticket', '/api/speech/resolve']);
   function stopHeartbeat() {
     clearInterval(heartbeatTimer);
     clearTimeout(pongTimer);
