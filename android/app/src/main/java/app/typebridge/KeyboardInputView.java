@@ -157,7 +157,9 @@ final class KeyboardInputView extends LinearLayout {
     private final ImageButton voiceBackspaceBtn;
 
     private final LinearLayout quickPunctBar;
-    private final LinearLayout keyContainer;
+    private final TypingSurface keyContainer;
+    private final List<KeyView> englishLetters = new ArrayList<>(26);
+    private ImageButton englishShift;
     private final FrameLayout inlineHost;
     private final ScrollView inlineScroll;
     private final LinearLayout inlineBody;
@@ -181,7 +183,6 @@ final class KeyboardInputView extends LinearLayout {
     private View activeBackspaceView = null;
     private boolean backspaceHeld = false;
     private boolean backspaceRepeatScheduled = false;
-    private boolean pendingRebuildAfterBackspace = false;
     private final ImageButton headerAiBtn;
     private final Button translationBanner;
     private final LinearLayout commandBar;
@@ -232,12 +233,6 @@ final class KeyboardInputView extends LinearLayout {
         if (activeBackspaceView != null) {
             activeBackspaceView.setPressed(false);
             activeBackspaceView = null;
-        }
-        if (pendingRebuildAfterBackspace) {
-            pendingRebuildAfterBackspace = false;
-            if (!disposed && panelMode == PanelMode.KEYS) {
-                rebuildKeys();
-            }
         }
     }
 
@@ -610,13 +605,7 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     void onSelectionUpdated(int newSelStart, int newSelEnd) {
-        if (mode != Mode.ENGLISH || capsLock) return;
-        boolean before = shifted;
-        syncEnglishAutoCaps();
-        if (before != shifted && panelMode == PanelMode.KEYS) {
-            if (backspaceHeld) pendingRebuildAfterBackspace = true;
-            else rebuildKeys();
-        }
+        syncEnglishAutoCapsAndRefresh();
     }
 
     void onConfigUpdated() {
@@ -653,7 +642,6 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     void setPanelMode(PanelMode next) {
-        pendingRebuildAfterBackspace = false;
         stopBackspaceRepeat();
         if (next != PanelMode.PICK_TARGET_LANG) choosingVoiceTarget = false;
         panelMode = next;
@@ -787,9 +775,10 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     void rebuildKeys() {
-        pendingRebuildAfterBackspace = false;
         stopBackspaceRepeat();
         if (palette == null) palette = BridgeUi.resolveGboardPalette(ime, themeMode());
+        englishLetters.clear();
+        englishShift = null;
         keyContainer.removeAllViews();
         int kh = keyHeightPx();
         if (showNumberRow() && (mode == Mode.HEBREW || mode == Mode.ENGLISH || mode == Mode.PINYIN)) {
@@ -826,11 +815,15 @@ final class KeyboardInputView extends LinearLayout {
             for (int j = 0; j < row.getChildCount(); j++) {
                 View key = row.getChildAt(j);
                 if (key instanceof Space || key.getBackground() == null) continue;
-                int left = key.getPaddingLeft(), right = key.getPaddingRight(), top = key.getPaddingTop(), bottom = key.getPaddingBottom();
-                key.setBackground(new InsetDrawable(key.getBackground(), dp(3), dp(5), dp(3), dp(5)));
-                key.setPadding(left, top, right, bottom);
+                setKeyBackground(key, key.getBackground());
             }
         }
+    }
+
+    private void setKeyBackground(View key, Drawable drawable) {
+        int left = key.getPaddingLeft(), right = key.getPaddingRight(), top = key.getPaddingTop(), bottom = key.getPaddingBottom();
+        key.setBackground(new InsetDrawable(drawable, dp(3), dp(5), dp(3), dp(5)));
+        key.setPadding(left, top, right, bottom);
     }
 
     private boolean isEmailOrUriField() {
@@ -850,7 +843,7 @@ final class KeyboardInputView extends LinearLayout {
         row.setPadding(0, dp(1), 0, dp(2));
         for (String digit : NUMBER_ROW) {
             KeyView key = createTextKey(digit, "", numH, 17f, 100f, palette.keyBg, palette.label, 6f, showKeyBorders());
-            attachLetterBehavior(key, digit, "", null);
+            attachLetterBehavior(key, "", null);
             row.addView(key);
         }
         return row;
@@ -895,6 +888,7 @@ final class KeyboardInputView extends LinearLayout {
                     6f,
                     false);
             pageBtn.setTypeface(ui.medium);
+            keyContainer.bindModifier(pageBtn);
             pageBtn.setOnClickListener(v -> {
                 performHaptic();
                 mode = (mode == Mode.SYMBOLS) ? Mode.SYMBOLS_MORE : Mode.SYMBOLS;
@@ -930,7 +924,8 @@ final class KeyboardInputView extends LinearLayout {
             else sp = 19f;
 
             KeyView key = createTextKey(ch, visibleHint, kh, sp, perKeyWeight, palette.keyBg, palette.label, 6f, showKeyBorders());
-            attachLetterBehavior(key, ch, longOutput, null);
+            if (mode == Mode.ENGLISH) englishLetters.add(key);
+            attachLetterBehavior(key, longOutput, null);
             row.addView(key);
         }
 
@@ -945,13 +940,9 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private View buildShiftKey(int kh, float weight) {
-        String iconKind = capsLock ? "caps_lock" : (shifted ? "shift_filled" : "shift");
-        int bg = (capsLock || shifted) ? palette.modKeyActiveBg : palette.modKeyBg;
-        int fg = (capsLock || shifted)
-                ? (palette.dark ? Color.WHITE : BridgeUi.ON_CONTAINER)
-                : palette.label;
         if (mode == Mode.PINYIN) {
-            KeyView latin = createTextKey("ABC", "", kh, 14f, weight, bg, fg, 7f, false);
+            KeyView latin = createTextKey("ABC", "", kh, 14f, weight, shiftBackground(), shiftForeground(), 7f, false);
+            keyContainer.bindModifier(latin);
             latin.setOnClickListener(v -> {
                 cancelPinyin();
                 mode = lastLetterMode = Mode.ENGLISH;
@@ -960,7 +951,9 @@ final class KeyboardInputView extends LinearLayout {
             });
             return latin;
         }
-        ImageButton btn = createIconKey(iconKind, "Shift", kh, weight, bg, fg, 6f);
+        ImageButton btn = createIconKey(shiftIcon(), "Shift", kh, weight, shiftBackground(), shiftForeground(), 6f);
+        englishShift = btn;
+        keyContainer.bindModifier(btn);
         btn.setOnClickListener(v -> {
             performHaptic();
             long now = SystemClock.elapsedRealtime();
@@ -973,9 +966,28 @@ final class KeyboardInputView extends LinearLayout {
                 shifted = !shifted;
             }
             lastShiftTapMs = now;
-            rebuildKeys();
+            refreshEnglishCase();
         });
         return btn;
+    }
+
+    private String shiftIcon() { return capsLock ? "caps_lock" : shifted ? "shift_filled" : "shift"; }
+    private int shiftBackground() { return capsLock || shifted ? palette.modKeyActiveBg : palette.modKeyBg; }
+    private int shiftForeground() {
+        return capsLock || shifted ? (palette.dark ? Color.WHITE : BridgeUi.ON_CONTAINER) : palette.label;
+    }
+
+    // Keep every letter's hit area alive while Shift, Caps Lock or automatic capitalization changes.
+    private void refreshEnglishCase() {
+        if (mode != Mode.ENGLISH || englishShift == null) return;
+        boolean upper = shifted || capsLock;
+        for (KeyView key : englishLetters) {
+            String letter = key.getText().toString();
+            key.setText(upper ? letter.toUpperCase(Locale.US) : letter.toLowerCase(Locale.US));
+            key.setTextSize(upper ? 19.5f : 21f);
+        }
+        englishShift.setImageDrawable(ui.materialIcon(shiftIcon(), shiftForeground()));
+        setKeyBackground(englishShift, ui.gboardKeyDrawable(shiftBackground(), palette.keyShadow, 6f, false, palette.ripple));
     }
 
     private View buildBackspaceKey(int kh, float weight) {
@@ -989,7 +1001,6 @@ final class KeyboardInputView extends LinearLayout {
             @Override public void onViewAttachedToWindow(View v) {}
             @Override public void onViewDetachedFromWindow(View v) {
                 if (v == activeBackspaceView) {
-                    pendingRebuildAfterBackspace = false;
                     stopBackspaceRepeat();
                 }
             }
@@ -1056,6 +1067,7 @@ final class KeyboardInputView extends LinearLayout {
         String symLabel = inSymbols ? (lastLetterMode == Mode.PINYIN ? "中文" : lastLetterMode == Mode.ENGLISH ? "ABC" : "אבג") : "?123";
         KeyView symBtn = createTextKey(symLabel, "", kh, 13.5f, 150f, palette.modKeyBg, palette.label, 999f, false);
         symBtn.setTypeface(ui.medium);
+        keyContainer.bindModifier(symBtn);
         symBtn.setOnClickListener(v -> {
             performHaptic();
             cancelPinyin();
@@ -1065,13 +1077,14 @@ final class KeyboardInputView extends LinearLayout {
         row.addView(symBtn);
 
         KeyView comma = createTextKey(",", "", kh, 19f, 100f, palette.keyBg, palette.label, 6f, showKeyBorders());
-        attachLetterBehavior(comma, ",", "/", () -> openInlineSettings());
+        attachLetterBehavior(comma, "/", () -> openInlineSettings());
         row.addView(comma);
 
         ImageButton globeBtn = createIconKey("globe", "החלפת שפה", kh, 100f, palette.keyBg, palette.headerIcon, 6f);
         if (showKeyBorders()) {
             globeBtn.setBackground(ui.gboardKeyDrawable(palette.keyBg, palette.keyShadow, 6f, true, palette.ripple));
         }
+        keyContainer.bindModifier(globeBtn);
         globeBtn.setOnClickListener(v -> {
             performHaptic();
             cancelPinyin();
@@ -1092,7 +1105,7 @@ final class KeyboardInputView extends LinearLayout {
         row.addView(buildSpaceKey(kh, 400f));
 
         KeyView period = createTextKey(".", "", kh, 19f, 100f, palette.keyBg, palette.label, 6f, showKeyBorders());
-        attachLetterBehavior(period, ".", "", this::toggleQuickPunctStrip);
+        attachLetterBehavior(period, "", this::toggleQuickPunctStrip);
         row.addView(period);
 
         ImageButton enter = createIconKey(actionKeyIconKind(), "אישור", kh, 150f, palette.actionKeyBg, palette.actionKeyFg, 999f);
@@ -1251,7 +1264,7 @@ final class KeyboardInputView extends LinearLayout {
         return b;
     }
 
-    private void attachLetterBehavior(KeyView key, String mainText, String longHintText, Runnable customLongAction) {
+    private void attachLetterBehavior(KeyView key, String longHintText, Runnable customLongAction) {
         final boolean[] longTriggered = {false};
         final Runnable longPressTask = () -> {
             if (disposed || !key.isAttachedToWindow() || !key.isPressed()) return;
@@ -1268,7 +1281,7 @@ final class KeyboardInputView extends LinearLayout {
 
         key.setOnClickListener(v -> {
             dismissQuickPunct();
-            commitAndSyncShift(mainText);
+            commitAndSyncShift(key.getText().toString());
         });
 
         boolean hasLong = customLongAction != null || !TextUtils.isEmpty(longHintText);
@@ -1278,7 +1291,7 @@ final class KeyboardInputView extends LinearLayout {
                     v.setPressed(true);
                     longTriggered[0] = false;
                     performHaptic();
-                    showKeyPreview(key, mainText);
+                    showKeyPreview(key, key.getText().toString());
                     if (hasLong) {
                         handler.removeCallbacks(longPressTask);
                         handler.postDelayed(longPressTask, 260);
@@ -2194,7 +2207,7 @@ final class KeyboardInputView extends LinearLayout {
             boolean before = shifted;
             shifted = false;
             syncEnglishAutoCaps();
-            if (before != shifted && panelMode == PanelMode.KEYS) rebuildKeys();
+            if (before != shifted) refreshEnglishCase();
         }
     }
 
@@ -2215,10 +2228,7 @@ final class KeyboardInputView extends LinearLayout {
         if (mode != Mode.ENGLISH || capsLock) return;
         boolean before = shifted;
         syncEnglishAutoCaps();
-        if (before != shifted && panelMode == PanelMode.KEYS) {
-            if (backspaceHeld) pendingRebuildAfterBackspace = true;
-            else rebuildKeys();
-        }
+        if (before != shifted) refreshEnglishCase();
     }
 
     private void commitCharacter(String s) {
@@ -2754,7 +2764,6 @@ final class KeyboardInputView extends LinearLayout {
 
     @Override protected void onDetachedFromWindow() {
         dismissKeyPreview();
-        pendingRebuildAfterBackspace = false;
         stopBackspaceRepeat();
         super.onDetachedFromWindow();
     }

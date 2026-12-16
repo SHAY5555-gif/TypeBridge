@@ -187,6 +187,113 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         return null;
     }
 
+    private static android.graphics.Rect bounds(ViewGroup root, View key) {
+        android.graphics.Rect rect = new android.graphics.Rect(0, 0, key.getWidth(), key.getHeight());
+        root.offsetDescendantRectToMyCoords(key, rect);
+        return rect;
+    }
+
+    private static void tapKey(ViewGroup root, android.graphics.Rect key) {
+        long time = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent e = MotionEvent.obtain(time, time, action, key.centerX(), key.centerY(), 0);
+            try { assertTrue(root.dispatchTouchEvent(e)); }
+            finally { e.recycle(); }
+        }
+    }
+
+    public void testShiftAndTypingBeforeNextFrame() throws Throwable {
+        runTestOnUiThread(() -> {
+            Host host = new Host(context());
+            var keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.setModeForPreview(KeyboardInputView.Mode.ENGLISH);
+                keyboard.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                keyboard.layout(0, 0, 1080, keyboard.getMeasuredHeight());
+                View shift = find(keyboard, "Shift");
+                ViewGroup keys = (ViewGroup) shift.getParent().getParent();
+                var a = bounds(keys, find(keys, "a"));
+                var b = bounds(keys, find(keys, "b"));
+                var modifier = bounds(keys, shift);
+                // Deliberately keep all input on the same frame, including the case changes.
+                tapKey(keys, modifier);
+                tapKey(keys, a);
+                tapKey(keys, b);
+                assertEquals("Ab", host.editor.getText().toString());
+                tapKey(keys, modifier);
+                tapKey(keys, modifier);
+                tapKey(keys, a);
+                tapKey(keys, b);
+                assertEquals("AbAB", host.editor.getText().toString());
+                tapKey(keys, modifier);
+                tapKey(keys, a);
+                assertEquals("AbABa", host.editor.getText().toString());
+            } finally {
+                keyboard.dispose();
+            }
+        });
+    }
+
+    public void testPageAndLanguageChangesAcceptNextTapWithoutWaitingForLayout() throws Throwable {
+        runTestOnUiThread(() -> {
+            var prefs = context().getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+            var original = prefs.getAll();
+            prefs.edit().putBoolean("kb-pinyin", true).putBoolean("kb-number-row", false).apply();
+            Host host = new Host(context());
+            var keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.setModeForPreview(KeyboardInputView.Mode.ENGLISH);
+                keyboard.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                keyboard.layout(0, 0, 1080, keyboard.getMeasuredHeight());
+                ViewGroup keys = (ViewGroup) find(keyboard, "Shift").getParent().getParent();
+                var layout = bounds(keys, find(keys, "?123"));
+                var first = bounds(keys, find(keys, "q"));
+                var second = bounds(keys, find(keys, "w"));
+                var globe = bounds(keys, find(keys, "החלפת שפה"));
+                tapKey(keys, layout);
+                tapKey(keys, first);
+                tapKey(keys, second);
+                assertEquals("12", host.editor.getText().toString());
+                tapKey(keys, layout);
+                tapKey(keys, first);
+                assertEquals("12q", host.editor.getText().toString());
+                tapKey(keys, globe);
+                tapKey(keys, globe);
+                assertNotNull(find(keys, "ש"));
+                tapKey(keys, first);
+                assertEquals("12q'", host.editor.getText().toString());
+            } finally {
+                keyboard.dispose();
+                var restore = prefs.edit();
+                for (String key : new String[]{"kb-lang", "kb-pinyin", "kb-number-row"}) {
+                    Object saved = original.get(key);
+                    if (saved instanceof Integer i) restore.putInt(key, i);
+                    else if (saved instanceof Boolean v) restore.putBoolean(key, v);
+                    else restore.remove(key);
+                }
+                restore.apply();
+            }
+        });
+    }
+
+    public void testLocalTranslationPreservesClockTimes() {
+        String sentence = "明天早上九点能在博物馆门口见面吗？";
+        String normalized = OfflineTranslation.prepareClocks(sentence);
+        assertEquals("明天早上9:00能在博物馆门口见面吗？", normalized);
+        assertTrue(OfflineTranslation.clocksPreserved(normalized, "מחר בשעה 09:00 בבוקר"));
+        assertFalse(OfflineTranslation.clocksPreserved(normalized, "מחר בבוקר"));
+        assertFalse(OfflineTranslation.clocksPreserved(normalized, "מחר בשעה 09:30"));
+        assertFalse(OfflineTranslation.clocksPreserved("9:00, 10:05", "9:00"));
+        assertTrue(OfflineTranslation.clocksPreserved("9:00, 10:05", "10:05, 09:00"));
+        assertTrue(OfflineTranslation.clocksPreserved("9:00", "明天早上九点见"));
+        assertEquals("下午2:00和晚上11:00", OfflineTranslation.prepareClocks("下午两点和晚上十一点"));
+        for (String unchanged : new String[]{"早上九点半", "上午七点四十五分", "零点五", "晚上九点多", "下午三点到五点", "你好"}) {
+            assertEquals(unchanged, OfflineTranslation.prepareClocks(unchanged));
+        }
+    }
+
     public void testKeyFeedbackResetsImmediatelyOnRelease() throws Throwable {
         runTestOnUiThread(() -> {
             var key = new BridgeUi(context()).gboardKeyDrawable(0xffffffff, 0xff333333, 6, true, 0x66000000);

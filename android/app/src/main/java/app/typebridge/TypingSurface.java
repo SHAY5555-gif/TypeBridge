@@ -2,6 +2,8 @@ package app.typebridge;
 
 import android.content.Context;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.LinearLayout;
 
 /**
@@ -13,13 +15,52 @@ final class TypingSurface extends LinearLayout {
     private int pointer = -1;
     private long downAt;
     private float x, y;
+    private View pendingClick;
 
     TypingSurface(Context context) { super(context); }
 
+    // View posts ordinary button clicks. A new pointer may arrive before that post
+    // is delivered. Finish a modifier after dispatching its up, before the next down.
+    void bindModifier(View key) {
+        int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        Runnable hold = () -> {
+            if (key.isPressed() && key.isAttachedToWindow() && key.performLongClick()) key.setPressed(false);
+        };
+        key.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.setPressed(true);
+                    if (v.isLongClickable()) v.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (event.getX() < -slop || event.getX() > v.getWidth() + slop
+                            || event.getY() < -slop || event.getY() > v.getHeight() + slop) v.setPressed(false);
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.removeCallbacks(hold);
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP && v.isPressed()) pendingClick = v;
+                    v.setPressed(false);
+                    break;
+            }
+            return true;
+        });
+    }
+
     private void send(MotionEvent source, int action) {
+        // A layout switch creates unmeasured rows. Only pay for synchronous layout
+        // when the next tap actually arrives before Android has drawn those rows.
+        if (action == MotionEvent.ACTION_DOWN && getWidth() > 0 && getChildCount() > 0 && getChildAt(0).getWidth() == 0) {
+            measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            layout(getLeft(), getTop(), getRight(), getTop() + getMeasuredHeight());
+        }
         MotionEvent local = MotionEvent.obtain(downAt, source.getEventTime(), action, x, y, source.getMetaState());
         try { super.dispatchTouchEvent(local); }
         finally { local.recycle(); }
+        View clicked = pendingClick;
+        pendingClick = null;
+        if (clicked != null) clicked.performClick();
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -53,6 +94,7 @@ final class TypingSurface extends LinearLayout {
 
     @Override protected void onDetachedFromWindow() {
         pointer = -1;
+        pendingClick = null;
         super.onDetachedFromWindow();
     }
 }

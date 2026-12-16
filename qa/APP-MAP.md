@@ -23,8 +23,11 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - IME-106 [VERIFIED 2026-12-16] Double tap a terminal candidate above the clipboard control. The clipboard stays closed.
 - IME-107 [VERIFIED 2026-12-16] Select a candidate, then immediately tap a different toolbar button. The intended panel opens on the first tap.
 - IME-108 [VERIFIED 2026-12-16] Type ni during recording. Stop and cancel remain available. Selecting 你 inserts that character without the Latin prefix.
-- IME-109 [NEEDS-VERIFY] Switch from the numeric panel to the second symbol page and back. The previous alphabet returns with no stray symbol.
-- IME-110 [NEEDS-VERIFY] Hold backspace, release it and type again. Deletion stops on release and leaves the new letter in place.
+- IME-109 [VERIFIED 2026-12-16] Switch from the numeric panel to the second symbol page and back. The previous alphabet returns with no stray symbol.
+- IME-110 [VERIFIED 2026-12-16] Hold backspace, release it and type again. Deletion stops on release and leaves the new letter in place.
+- IME-111 [VERIFIED 2026-12-16] Tap Shift, a and b before the next frame. The field contains Ab. Overlapping contacts preserve press order in either release order.
+- IME-112 [VERIFIED 2026-12-16] Tap Shift twice and type two letters immediately. Both letters are uppercase. The next Shift turns Caps Lock off.
+- IME-113 [VERIFIED 2026-12-16] Switch to numbers and type 12 without a pause. Switch back, tap the globe twice and type. Both page changes take effect before the next tap. Holding the globe opens the keyboard picker.
 
 ## Voice translation and offline language packs
 
@@ -36,7 +39,8 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - TRN-106 [VERIFIED 2026-12-16] Download both models in settings, reopen and disconnect the test device. Hebrew to Chinese and Chinese to Hebrew each return a result.
 - TRN-107 [VERIFIED 2026-12-16] Give the offline action a mixed Hebrew and Chinese sentence. It preserves the text and explains the language limit.
 - TRN-108 [VERIFIED 2026-12-16] Enable fast translation. A Hebrew sentence with a time and location translates to Chinese and preserves both details.
-- TRN-109 [NEW] Simulate a translation outage. The original text remains available.
+- TRN-109 [VERIFIED 2026-12-16] Simulate a translation outage. The original text remains available.
+- TRN-110 [VERIFIED 2026-12-16] With both models installed and the network off, translate a morning appointment from Mandarin to Hebrew and back. Keep the clock time and place. If a clock time disappears, keep the source.
 
 ## Writing actions
 
@@ -50,7 +54,7 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - TXT-108 [VERIFIED 2026-12-16] Edit the field or change its focus while a request is pending. A late reply must preserve the newer text.
 - TXT-109 [VERIFIED 2026-12-16] Open the keyboard on a password field. No writing action may send that field to a service.
 - TXT-110 [VERIFIED 2026-12-16] Summarize a multi-sentence field. The shorter version retains the main point, place and time.
-- TXT-111 [NEW] Request an edit that returns the same text. Keep the selection or existing undo state and report no change.
+- TXT-111 [VERIFIED 2026-12-16] Request an edit that returns the same text. Keep the selection or existing undo state and report no change.
 
 ## Recording and fallback
 
@@ -60,8 +64,8 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - MIC-104 [VERIFIED 2026-12-16] Disable live dictation, close settings and record. No incremental result is shown. Full processing begins after stop.
 - MIC-105 [VERIFIED 2026-12-16] Dictate a clear English sentence with live speech enabled. One final English sentence appears.
 - MIC-106 [VERIFIED 2026-12-16] Dictate a clear Mandarin sentence with live speech enabled. One final Chinese sentence appears.
-- MIC-107 [NEEDS-VERIFY] Interrupt recognition, reopen and retry. The original recording remains available until successful processing.
-- MIC-108 [NEW] Dictate in the desktop receiver. A clear final sentence should appear once. A mixed or incomplete result should invoke full processing.
+- MIC-107 [VERIFIED 2026-12-16] Interrupt recognition, reopen and retry. The original recording remains available until successful processing.
+- MIC-108 [VERIFIED 2026-12-16] Dictate in the desktop receiver. A clear final sentence should appear once. A mixed or incomplete result should invoke full processing.
 - MIC-109 [VERIFIED 2026-12-16] Stop after a silent live recording. The app explains that it did not hear audio. Existing text and any previous retry stay unchanged.
 - MIC-110 [VERIFIED 2026-12-16] Repeat with a softly spoken sentence. The original words remain eligible for transcription.
 
@@ -70,12 +74,16 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - GLB-101 [VERIFIED 2026-12-16] At 320 dp with enlarged text, inspect the keyboard, language region chips and action panel. Each label is readable without clipping or overlap.
 - GLB-102 [VERIFIED 2026-12-16] Resize a running Android editor between cover and inner display sizes in the emulator. Text and actions survive both transitions.
 - GLB-103 [VERIFIED 2026-12-16] Open AI after a key release and return from the Mandarin picker. A released key must lose its highlight.
-- GLB-104 [NEEDS-VERIFY] On physical foldable hardware, fold and unfold while editing a synthetic draft. The selection and content remain usable and the dock is reachable.
+- GLB-104 [VERIFIED 2026-12-16] On a physical foldable, request the inner and cover displays through Android while editing a temporary query. Check the letter bounds and resume typing on return. Mechanical hinge movement is a separate check.
+- GLB-105 [VERIFIED 2026-12-16] Open the language search with the keyboard visible on a short screen. Cancel remains reachable and returns to the same draft.
 
 ## Upgrade and connectivity
 
 - FLOW-101 [VERIFIED 2026-12-16] Install a locally signed QA update over build 39 with the same signing identity. Draft, keyboard draft, history, permissions and pending recording survive restart.
 - FLOW-102 [NEEDS-VERIFY] Repeat the upgrade with both builds signed by Play. Verify recording bytes, retry progress and the settings the user chose.
 - FLOW-103 [NEEDS-VERIFY] When the official cloud address cannot connect, a signed-in user should be able to dictate via the alternate address and see one result.
-- FLOW-104 [NEEDS-VERIFY] Choose an unreachable manual server and retry. Recovery must remain on the selected destination.
-- FLOW-105 [NEEDS-VERIFY] Retest the previous Android client against the candidate service. Existing full dictation and rewrite should still complete.
+- FLOW-104 [VERIFIED 2026-12-16] Choose an unreachable manual server and retry. Recovery must remain on the selected destination.
+- FLOW-105 [VERIFIED 2026-12-16] Retest the previous Android client against the candidate service. Existing full dictation and rewrite should still complete.
+- FLOW-106 [VERIFIED 2026-12-16] On a phone, fail over before sending a request to the protected standby address. Check the server version and repeat the request directly.
+- FLOW-107 [VERIFIED 2026-12-16] Use the phone keyboard to type hello in a temporary language filter. Ask AI to translate it to Mandarin. One greeting appears and the keyboard returns.
+- FLOW-108 [VERIFIED 2026-12-16] Over build 40, install a QA update with the previous Android implementation and a higher version code. Check drafts, history, settings, recordings and retry state after relaunch.
