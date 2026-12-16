@@ -278,6 +278,42 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         });
     }
 
+    private void checkSpeechOption(String label, String key, boolean initial) throws Throwable {
+        runTestOnUiThread(() -> {
+            var prefs = context().getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+            boolean present = prefs.contains(key);
+            boolean saved = prefs.getBoolean(key, initial);
+            prefs.edit().putBoolean(key, initial).apply();
+            var keyboard = new KeyboardInputView(new Host(context()), () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.openInlineSettings();
+                for (boolean expected : new boolean[]{!initial, initial}) {
+                    View row = (View) find(keyboard, label).getParent();
+                    assertTrue(row.performClick());
+                    assertEquals(expected, prefs.getBoolean(key, !expected));
+                    View current = (View) find(keyboard, label).getParent();
+                    assertNotNull(find(current, expected ? "פעיל" : "כבוי"));
+                    assertNull(find(current, expected ? "כבוי" : "פעיל"));
+                }
+                keyboard.setPanelMode(KeyboardInputView.PanelMode.KEYS);
+                keyboard.openInlineSettings();
+                assertNotNull(find((View) find(keyboard, label).getParent(), initial ? "פעיל" : "כבוי"));
+            } finally {
+                keyboard.dispose();
+                if (present) prefs.edit().putBoolean(key, saved).apply();
+                else prefs.edit().remove(key).apply();
+            }
+        });
+    }
+
+    public void testLiveSettingMatchesSavedValueAfterEachTap() throws Throwable {
+        checkSpeechOption("תמלול חי עם גיבוי מלא", "live-first", true);
+    }
+
+    public void testFastTranslationMatchesSavedValueAfterEachTap() throws Throwable {
+        checkSpeechOption("תרגום מהיר לסינית ולעברית · Qwen", "fast-chinese", false);
+    }
+
     public void testLocalTranslationPreservesClockTimes() {
         String sentence = "明天早上九点能在博物馆门口见面吗？";
         String normalized = OfflineTranslation.prepareClocks(sentence);

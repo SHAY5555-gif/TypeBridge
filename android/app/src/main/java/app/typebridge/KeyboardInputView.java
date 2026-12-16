@@ -1578,10 +1578,15 @@ final class KeyboardInputView extends LinearLayout {
         inlineBody.addView(allLanguagesButton(currentSpoken, () -> setPanelMode(PanelMode.PICK_SPOKEN_LANG)));
 
         inlineBody.addView(sectionTitle("תמלול ותרגום"));
-        inlineBody.addView(toggleCard("תמלול חי עם גיבוי מלא", options.getBoolean("live-first", true),
-                enabled -> options.edit().putBoolean("live-first", enabled).apply()));
-        inlineBody.addView(toggleCard("תרגום מהיר לסינית ולעברית · Qwen", options.getBoolean("fast-chinese", false),
-                enabled -> options.edit().putBoolean("fast-chinese", enabled).apply()));
+        inlineBody.addView(toggleCard("תמלול חי עם גיבוי מלא", options.getBoolean("live-first", true), enabled -> {
+            options.edit().putBoolean("live-first", enabled).apply();
+            renderInlineSettings();
+        }));
+        inlineBody.addView(toggleCard("תרגום מהיר לסינית ולעברית · Qwen", options.getBoolean("fast-chinese", false), enabled -> {
+            options.edit().putBoolean("fast-chinese", enabled).apply();
+            updateToolbarVisuals();
+            renderInlineSettings();
+        }));
         inlineBody.addView(sectionTitle("מנועי תמלול"));
         inlineBody.addView(buildEngineChipRow());
 

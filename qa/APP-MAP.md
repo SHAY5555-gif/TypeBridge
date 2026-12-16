@@ -41,6 +41,7 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - TRN-108 [VERIFIED 2026-12-16] Enable fast translation. A Hebrew sentence with a time and location translates to Chinese and preserves both details.
 - TRN-109 [VERIFIED 2026-12-16] Simulate a translation outage. The original text remains available.
 - TRN-110 [VERIFIED 2026-12-16] With both models installed and the network off, translate a morning appointment from Mandarin to Hebrew and back. Keep the clock time and place. If a clock time disappears, keep the source.
+- TRN-111 [VERIFIED 2026-12-16] In keyboard settings, tap fast translation on and off without leaving. The visible state follows each tap. Reopen with Mandarin selected and check the Qwen label.
 
 ## Writing actions
 
@@ -68,6 +69,7 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - MIC-108 [VERIFIED 2026-12-16] Dictate in the desktop receiver. A clear final sentence should appear once. A mixed or incomplete result should invoke full processing.
 - MIC-109 [VERIFIED 2026-12-16] Stop after a silent live recording. The app explains that it did not hear audio. Existing text and any previous retry stay unchanged.
 - MIC-110 [VERIFIED 2026-12-16] Repeat with a softly spoken sentence. The original words remain eligible for transcription.
+- MIC-111 [VERIFIED 2026-12-16] In keyboard settings, turn live dictation off and back on. Check the visible label, the stored value and the state after reopening.
 
 ## Layout
 
