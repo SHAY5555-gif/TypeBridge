@@ -33,6 +33,7 @@ record EditorSelection(EditorInfo editor, InputConnection connection, String tex
 
     boolean replace(InputMethodService ime, String result) {
         if (!equals(capture(ime)) || result.trim().isEmpty()) return false;
+        if (source().equals(result)) return true;
         int from = start == end ? 0 : start + offset;
         int to = start == end ? text.length() : end + offset;
         connection.beginBatchEdit();

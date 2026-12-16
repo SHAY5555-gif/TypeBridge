@@ -600,7 +600,7 @@ public final class BridgeAccessibilityService extends AccessibilityService {
             audio = capture.stop(silence);
         } catch (Exception err) {
             updatePillVisuals();
-            labelView.setText("קצר מדי");
+            labelView.setText(err instanceof AudioSegments.NoRecordedAudio ? "לא נקלט שמע" : "קצר מדי");
             handler.postDelayed(returnToIdleSoon, 1200);
             return;
         }

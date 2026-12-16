@@ -12,12 +12,22 @@ final class SpeechCoverage {
     private final BitSet active = new BitSet();
     private int count, energy, windows, coveredThrough;
     private boolean valid = true, hasWord;
+    private boolean signal, malformed;
+
+    // Much lower than the activity threshold. A single quiet syllable or an
+    // unobserved tail is enough to keep normal full-recording recovery.
+    boolean onlySilence(long recordedSamples) {
+        return !signal && !malformed && recordedSamples > 0
+                && recordedSamples == (long) windows * SAMPLES + count;
+    }
 
     void add(byte[] pcm, int size) {
-        if ((size & 1) != 0) { valid = false; return; }
+        if ((size & 1) != 0) { malformed = true; valid = false; return; }
         for (int i = 0; i < size; i += 2) {
             int sample = (pcm[i] & 255) | (pcm[i + 1] << 8);
-            energy += Math.abs(sample);
+            int magnitude = Math.abs(sample);
+            if (magnitude > 12) signal = true;
+            energy += magnitude;
             if (++count == SAMPLES) {
                 if (energy >= 300 * SAMPLES) active.set(windows);
                 windows++;

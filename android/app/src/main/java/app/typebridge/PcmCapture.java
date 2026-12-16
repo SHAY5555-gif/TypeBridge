@@ -147,6 +147,10 @@ final class PcmCapture {
             live.cancel();
             throw new IOException("RECORDING_INCOMPLETE");
         }
+        if (live.onlySilence(samples)) {
+            live.cancel();
+            throw new AudioSegments.NoRecordedAudio();
+        }
         live.endAudio();
         return samples * 1000000L / RATE;
     }

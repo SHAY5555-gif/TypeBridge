@@ -16,6 +16,7 @@ final class AudioCapture {
         Recording forDestination(String scope) { return new Recording(file, capturedMicros, trimMicros, scope); }
     }
 
+    private Context app;
     private String destinationScope;
 
     private MediaRecorder recorder;
@@ -27,6 +28,7 @@ final class AudioCapture {
     @SuppressWarnings("deprecation")
     void start(Context context, String destinationScope, Runnable onError) throws IOException {
         this.destinationScope = destinationScope;
+        app = context.getApplicationContext();
         file = CaptureStorage.begin(context);
         var options = context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
         BridgeClient client = new BridgeClient(context);
@@ -69,6 +71,11 @@ final class AudioCapture {
                 silence.observe(now, amplitude());
                 long trim = Math.max(0, silence.quietMillis(now) - 1000) * 1000;
                 return new Recording(file, pcm.stop(), trim, destinationScope, live);
+            } catch (AudioSegments.NoRecordedAudio silent) {
+                // Respect the capture's opt-in without replacing any existing retry or draft.
+                var draft = app.getSharedPreferences("draft", Context.MODE_PRIVATE);
+                CaptureStorage.complete(app, draft, draft.edit(), file);
+                throw silent;
             } finally { pcm = null; live = null; }
         }
         if (recorder == null) throw new IOException("אין הקלטה פעילה");

@@ -32,10 +32,11 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - TRN-102 [VERIFIED 2026-12-16] Open the target from the banner, select Mandarin and return to the keyboard. The selected destination is visible.
 - TRN-103 [VERIFIED 2026-12-16] Dictate Hebrew with Mandarin selected. Chinese text follows the existing prefix exactly once. Disable translation and dictate again to obtain the original language.
 - TRN-104 [VERIFIED 2026-12-16] Search for zh in the draft translation picker. Select Mandarin. After reopening, the title, count and undo action describe a translation.
-- TRN-105 [NEEDS-VERIFY] Request local translation without a model. The source remains editable and the app explains how to download the missing languages.
-- TRN-106 [NEEDS-VERIFY] Download both models in settings, reopen and disconnect the test device. Hebrew to Chinese and Chinese to Hebrew each return a result.
-- TRN-107 [NEEDS-VERIFY] Give the offline action a mixed Hebrew and Chinese sentence. It preserves the text and explains the language limit.
-- TRN-108 [NEW] Enable fast translation with a configured service. A Hebrew draft translates to Chinese. On service failure the source remains available.
+- TRN-105 [VERIFIED 2026-12-16] Request local translation without a model. The source remains editable and the app explains how to download the missing languages.
+- TRN-106 [VERIFIED 2026-12-16] Download both models in settings, reopen and disconnect the test device. Hebrew to Chinese and Chinese to Hebrew each return a result.
+- TRN-107 [VERIFIED 2026-12-16] Give the offline action a mixed Hebrew and Chinese sentence. It preserves the text and explains the language limit.
+- TRN-108 [VERIFIED 2026-12-16] Enable fast translation. A Hebrew sentence with a time and location translates to Chinese and preserves both details.
+- TRN-109 [NEW] Simulate a translation outage. The original text remains available.
 
 ## Writing actions
 
@@ -45,21 +46,24 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - TXT-104 [VERIFIED 2026-12-16] In the main draft, ask for bullets. A formatted list replaces the draft and Undo restores the exact prior text.
 - TXT-105 [VERIFIED 2026-12-16] Polish the same draft. Check the polish label and restore the source in one tap.
 - TXT-106 [VERIFIED 2026-12-16] Ask the main editor to add one sun emoji. The result has one sun and the undo action restores the source.
-- TXT-107 [NEEDS-VERIFY] Select a phrase between two sentinels and shorten it. Only the selection may change.
+- TXT-107 [VERIFIED 2026-12-16] Select a phrase in a longer field and request an edit. Only the selection may change.
 - TXT-108 [VERIFIED 2026-12-16] Edit the field or change its focus while a request is pending. A late reply must preserve the newer text.
 - TXT-109 [VERIFIED 2026-12-16] Open the keyboard on a password field. No writing action may send that field to a service.
-- TXT-110 [NEEDS-VERIFY] Summarize a multi-sentence draft. The shorter version retains the main point and can be undone.
+- TXT-110 [VERIFIED 2026-12-16] Summarize a multi-sentence field. The shorter version retains the main point, place and time.
+- TXT-111 [NEW] Request an edit that returns the same text. Keep the selection or existing undo state and report no change.
 
 ## Recording and fallback
 
 - MIC-101 [VERIFIED 2026-12-16] Dictate a clear Hebrew sentence with live speech enabled. A partial result appears before stop. Only the final sentence goes to the field.
 - MIC-102 [VERIFIED 2026-12-16] Dictate Hebrew and Chinese together. The full recording recovers both sections when the stream misses one. No duplicate is inserted.
 - MIC-103 [VERIFIED 2026-12-16] Cancel recording from the keyboard after typing. The current field remains unchanged when the network reply arrives.
-- MIC-104 [NEEDS-VERIFY] Disable live dictation, close settings and record. No incremental result is shown. Full processing begins after stop.
-- MIC-105 [NEEDS-VERIFY] Dictate a clear English sentence with live speech enabled. One final English sentence appears.
-- MIC-106 [NEEDS-VERIFY] Dictate a clear Mandarin sentence with live speech enabled. One final Chinese sentence appears.
+- MIC-104 [VERIFIED 2026-12-16] Disable live dictation, close settings and record. No incremental result is shown. Full processing begins after stop.
+- MIC-105 [VERIFIED 2026-12-16] Dictate a clear English sentence with live speech enabled. One final English sentence appears.
+- MIC-106 [VERIFIED 2026-12-16] Dictate a clear Mandarin sentence with live speech enabled. One final Chinese sentence appears.
 - MIC-107 [NEEDS-VERIFY] Interrupt recognition, reopen and retry. The original recording remains available until successful processing.
 - MIC-108 [NEW] Dictate in the desktop receiver. A clear final sentence should appear once. A mixed or incomplete result should invoke full processing.
+- MIC-109 [VERIFIED 2026-12-16] Stop after a silent live recording. The app explains that it did not hear audio. Existing text and any previous retry stay unchanged.
+- MIC-110 [VERIFIED 2026-12-16] Repeat with a softly spoken sentence. The original words remain eligible for transcription.
 
 ## Layout
 

@@ -526,7 +526,11 @@ final class VoicePanel extends LinearLayout {
             pendingDesktopId=(pendingDesktopOutput&&desktopConnected)?desktopId:"";
             savePendingRecording();
             upload();
-        } catch(Exception error) { showRecordingStatus("ההקלטה קצרה מדי. אפשר לנסות שוב."); render(); }
+        } catch(Exception error) {
+            showRecordingStatus(error instanceof AudioSegments.NoRecordedAudio
+                    ? ProcessingFailure.describe(error) : "ההקלטה קצרה מדי. אפשר לנסות שוב.");
+            render();
+        }
     }
     private void retryRecording() {
         if (pendingAudio == null || busy) return;
@@ -748,6 +752,11 @@ final class VoicePanel extends LinearLayout {
                     if (disposed) return;
                     busy = false;
                     if (!original.equals(text())) { render(); status.setText("הטיוטה השתנתה. הפעולה בוטלה"); return; }
+                    if (original.equals(result)) {
+                        render();
+                        status.setText("הטיוטה נשארה ללא שינוי");
+                        return;
+                    }
                     beforeRewrite = original;
                     polished = true;
                     lastDraftEdit = action == WritingAction.OFFLINE ? DraftEdit.TRANSLATE : DraftEdit.AI;
@@ -794,6 +803,13 @@ final class VoicePanel extends LinearLayout {
                     }
                     if (!source.equals(text())) {
                         busy=false; render(); status.setText("הטיוטה השתנתה. הפעולה בוטלה"); return;
+                    }
+                    if (source.equals(rewritten)) {
+                        busy = false;
+                        rewriteId = "";
+                        render();
+                        status.setText("הטיוטה נשארה ללא שינוי");
+                        return;
                     }
                     lastDraftEdit = translating ? DraftEdit.TRANSLATE : DraftEdit.POLISH;
                     busy=false; beforeRewrite=source; polished=true; sourceNotes=describeResult(result); manualRequestId=""; sentText="";

@@ -2407,7 +2407,7 @@ final class KeyboardInputView extends LinearLayout {
             audio = capture.stop(silence);
         } catch (Exception err) {
             updateToolbarVisuals();
-            showStatus("ההקלטה קצרה מדי");
+            showStatus(err instanceof AudioSegments.NoRecordedAudio ? "לא נקלט שמע. נסו שוב" : "ההקלטה קצרה מדי");
             return;
         }
 
@@ -2665,6 +2665,8 @@ final class KeyboardInputView extends LinearLayout {
                     updateToolbarVisuals();
                     if (generation != editorGeneration || !selection.replace(ime, output)) {
                         showStatus("השדה השתנה. הטקסט נשאר כפי שהוא");
+                    } else if (selection.source().equals(output)) {
+                        showStatus("הטקסט נשאר ללא שינוי");
                     } else {
                         showStatus(action == WritingAction.OFFLINE ? ui.translationBadge(palette.dark) : "הטקסט עודכן");
                     }

@@ -54,6 +54,22 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         assertFalse(invalid.complete());
     }
 
+    public void testOnlyVerifiedSilenceIsExcludedFromFullTranscription() {
+        byte[] noise = new byte[32006];
+        for (int i = 0; i < noise.length; i += 2) noise[i] = 9;
+        var coverage = new SpeechCoverage();
+        assertFalse(coverage.onlySilence(0));
+        coverage.add(noise, noise.length);
+        assertTrue(coverage.onlySilence(noise.length / 2));
+        assertFalse(coverage.onlySilence(noise.length / 2 + 1));
+        coverage.add(new byte[]{-13, -1}, 2);
+        assertFalse(coverage.onlySilence(noise.length / 2 + 1));
+        var interrupted = new SpeechCoverage();
+        interrupted.add(noise, noise.length);
+        interrupted.add(noise, 3);
+        assertFalse(interrupted.onlySilence(noise.length / 2));
+    }
+
     public void testDraftCountsAndLegacyEditLabels() {
         assertEquals("", VoicePanel.draftCount("  \n "));
         assertEquals("מילה אחת", VoicePanel.draftCount("שלום"));
@@ -84,6 +100,9 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
             EditorSelection selected = EditorSelection.capture(host);
             assertNotNull(selected);
             assertEquals("middle", selected.source());
+            assertTrue(selected.replace(host, "middle"));
+            assertEquals(5, host.editor.getSelectionStart());
+            assertEquals(11, host.editor.getSelectionEnd());
             assertTrue(selected.replace(host, "center"));
             assertEquals("left center right", host.editor.getText().toString());
             assertFalse(selected.replace(host, "stale"));

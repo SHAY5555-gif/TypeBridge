@@ -116,6 +116,10 @@ final class LiveSpeech extends WebSocketListener {
 
     String preview() { return preview; }
 
+    synchronized boolean onlySilence(long recordedSamples) {
+        return coverage.onlySilence(recordedSamples);
+    }
+
     synchronized void endAudio() {
         if (ended || closed) return;
         ended = true;
