@@ -25,7 +25,7 @@ final class BridgeClient {
     static final boolean PRIVATE_PREVIEW = "preview".equals(BuildConfig.BUILD_TYPE) && !BuildConfig.PREVIEW_ORIGIN.isEmpty();
     static final String DEFAULT_CLOUD_URL = "preview".equals(BuildConfig.BUILD_TYPE)
             ? (BuildConfig.PREVIEW_ORIGIN.isEmpty() ? "https://preview.invalid" : BuildConfig.PREVIEW_ORIGIN)
-            : "https://typebridge-cloud.vercel.app";
+            : CloudConnection.PRIMARY;
     private final SharedPreferences settings;
     private final SharedPreferences options;
     private final SharedPreferences incomingReceipts;
@@ -734,7 +734,7 @@ final class BridgeClient {
     }
 
     ModelOptions fetchModelOptions(String origin) throws Exception {
-        JSONObject catalog = http(origin + "/api/model-options", null, "", "", 4000, 5000);
+        JSONObject catalog = http(origin + "/api/model-options", null, "", "", 4000, 5000, true);
         ModelOptions options = new ModelOptions(catalog);
         settings.edit().putString("modelOptions:" + origin, catalog.toString()).apply();
         return options;
@@ -949,7 +949,7 @@ final class BridgeClient {
                 || !TextUtils.isEmpty(targetRoute.room) || !TextUtils.isEmpty(targetRoute.publicKey)) {
             throw new IOException("SERVER_CONNECTION_REQUIRED");
         }
-        return http(targetRoute.url + path, body, targetRoute.token, "");
+        return http(targetRoute.url + path, body, targetRoute.token, "", false);
     }
 
     private static JSONObject remote(String relay, String room, String publicKey, String token, String path, JSONObject body) throws Exception {
@@ -968,34 +968,51 @@ final class BridgeClient {
     }
 
     private static JSONObject http(String address, JSONObject body, String bearer, String guestTokenHeader) throws Exception {
+        return http(address, body, bearer, guestTokenHeader, true);
+    }
+
+    private static JSONObject http(String address, JSONObject body, String bearer, String guestTokenHeader, boolean hosted) throws Exception {
         boolean live = address.endsWith("/api/speech/ticket") || address.endsWith("/api/speech/resolve");
         boolean editing = address.endsWith("/api/speech/resolve") && body != null && !"dictation".equals(body.optString("mode"));
-        return http(address, body, bearer, guestTokenHeader, live ? 3000 : 10000, editing ? 50000 : live ? 4000 : body == null ? 15000 : 300000);
+        return http(address, body, bearer, guestTokenHeader, live ? 3000 : 10000, editing ? 50000 : live ? 4000 : body == null ? 15000 : 300000, hosted);
     }
 
     private static JSONObject http(String address, JSONObject body, String bearer, String guestTokenHeader, int connectTimeoutMs, int readTimeoutMs) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) URI.create(address).toURL().openConnection();
-        try {
+        return http(address, body, bearer, guestTokenHeader, connectTimeoutMs, readTimeoutMs, false);
+    }
+
+    private static JSONObject http(String address, JSONObject body, String bearer, String guestTokenHeader, int connectTimeoutMs, int readTimeoutMs, boolean hosted) throws Exception {
+        byte[] data = body == null ? null : body.toString().getBytes(StandardCharsets.UTF_8);
+        CloudConnection.Opener opener = (url, timeout) -> {
+            HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(connectTimeoutMs);
+            connection.setConnectTimeout(timeout);
             connection.setReadTimeout(readTimeoutMs);
-            if (bearer != null && bearer.startsWith("tbp1.")) {
-                if (!PRIVATE_PREVIEW || !address.startsWith(BuildConfig.PREVIEW_ORIGIN + "/api/")
-                        || !bearer.matches("tbp1[.][A-Za-z0-9]{32}[.][A-Za-z0-9_-]{43}")) {
+            String token = bearer;
+            if (token != null && token.startsWith("tbp1.")) {
+                if (!PRIVATE_PREVIEW || !url.startsWith(BuildConfig.PREVIEW_ORIGIN + "/api/")
+                        || !token.matches("tbp1[.][A-Za-z0-9]{32}[.][A-Za-z0-9_-]{43}")) {
                     throw new IOException("INVALID_PREVIEW");
                 }
-                String[] parts = bearer.split("[.]");
+                String[] parts = token.split("[.]");
                 connection.setRequestProperty("x-vercel-protection-bypass", parts[1]);
-                bearer = parts[2];
+                token = parts[2];
             }
-            if (bearer != null && !bearer.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + bearer);
+            if (token != null && !token.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + token);
             if (guestTokenHeader != null && !guestTokenHeader.isEmpty()) connection.setRequestProperty("X-TypeBridge-Guest-Token", guestTokenHeader);
-            if (body != null) {
+            if (data != null) {
                 connection.setRequestMethod("POST");
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json");
-                byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
                 connection.setFixedLengthStreamingMode(data.length);
+            }
+            return connection;
+        };
+        HttpURLConnection connection = hosted && !"preview".equals(BuildConfig.BUILD_TYPE)
+                ? CloudConnection.ROUTE.open(address, connectTimeoutMs, opener)
+                : opener.open(address, connectTimeoutMs);
+        try {
+            if (data != null) {
                 try (var stream = connection.getOutputStream()) { stream.write(data); }
             }
             int code = connection.getResponseCode();

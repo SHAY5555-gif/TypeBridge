@@ -28,6 +28,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.inputmethod.EditorInfo;
 import android.widget.HorizontalScrollView;
@@ -104,7 +105,40 @@ final class KeyboardInputView extends LinearLayout {
     private String langRegionFilter = "common";
 
     // Gboard 44dp Header Strip (Dual-state: Idle Access Strip <-> Inline Voice Typing Strip)
-    private final FrameLayout headerStrip;
+    // A candidate can disappear on the first tap. A second tap in the same spot
+    // must not press the newly exposed microphone, translate or clipboard button.
+    static final class SuggestionHeader extends FrameLayout {
+        private final int tapRadius;
+        private float lastX, lastY;
+        private long releasedAt = -1;
+        private boolean justSelected;
+
+        SuggestionHeader(Context context) {
+            super(context);
+            var config = ViewConfiguration.get(context);
+            tapRadius = Math.min(config.getScaledDoubleTapSlop(), 3 * config.getScaledTouchSlop());
+        }
+
+        void candidateAccepted() { justSelected = releasedAt >= 0; }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                long gap = event.getEventTime() - releasedAt;
+                boolean repeat = justSelected && gap >= 0 && gap <= ViewConfiguration.getDoubleTapTimeout()
+                        && Math.hypot(event.getX() - lastX, event.getY() - lastY) <= tapRadius;
+                justSelected = false;
+                releasedAt = -1;
+                if (repeat) return true;
+            } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                lastX = event.getX();
+                lastY = event.getY();
+                releasedAt = event.getEventTime();
+            }
+            return super.dispatchTouchEvent(event);
+        }
+    }
+
+    private final SuggestionHeader headerStrip;
     private final LinearLayout idleHeaderRow;
     private final LinearLayout voiceHeaderRow;
     private final ImageButton gridLauncherBtn;
@@ -269,7 +303,7 @@ final class KeyboardInputView extends LinearLayout {
         setPadding(dp(3), dp(2), dp(3), dp(4));
 
         // 1. Authentic 44dp Gboard Top Suggestion / Access-Points Header Strip
-        headerStrip = new FrameLayout(ime);
+        headerStrip = new SuggestionHeader(ime);
         headerStrip.setLayoutDirection(LAYOUT_DIRECTION_LTR);
 
         idleHeaderRow = new LinearLayout(ime);
@@ -657,7 +691,18 @@ final class KeyboardInputView extends LinearLayout {
     private void updateToolbarVisuals() {
         if (palette == null) palette = BridgeUi.resolveGboardPalette(ime, themeMode());
         boolean voiceStripActive = recording || busy;
-        boolean composing = !pinyin.isEmpty() && panelMode == PanelMode.KEYS && !voiceStripActive;
+        boolean composing = !pinyin.isEmpty() && panelMode == PanelMode.KEYS;
+        // Let Pinyin use the middle of the voice strip without hiding cancel, delete or stop.
+        boolean simultaneous = voiceStripActive && composing;
+        voiceLangChip.setVisibility(simultaneous ? INVISIBLE : VISIBLE);
+        voiceStateLabel.setVisibility(simultaneous ? INVISIBLE : VISIBLE);
+        var area = (FrameLayout.LayoutParams) candidates.getLayoutParams();
+        int left = simultaneous ? dp(46) : 0;
+        int right = simultaneous ? dp(86) : 0;
+        if (area.leftMargin != left || area.rightMargin != right) {
+            area.setMargins(left, 0, right, 0);
+            candidates.setLayoutParams(area);
+        }
         boolean custom = commandSource != null && !voiceStripActive;
         idleHeaderRow.setVisibility(voiceStripActive || custom || composing ? GONE : VISIBLE);
         candidates.setVisibility(composing ? VISIBLE : GONE);
@@ -1766,7 +1811,9 @@ final class KeyboardInputView extends LinearLayout {
                 performHaptic();
                 onSelect.accept(v);
             });
-            LayoutParams lp = new LayoutParams(0, dp(34), 1f);
+            // Size each label first so short regions can give space to longer names.
+            chip.setMinWidth(dp(44));
+            LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, dp(34), 1f);
             if (i < labels.length - 1) lp.setMarginEnd(dp(4));
             row.addView(chip, lp);
         }
@@ -2131,7 +2178,7 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void commitAndSyncShift(String s) {
-        if (mode == Mode.PINYIN && s.matches("[a-z]") && !busy && !recording && EditorSelection.allowed(ime.getCurrentInputEditorInfo())) {
+        if (mode == Mode.PINYIN && s.matches("[a-z]") && EditorSelection.allowed(ime.getCurrentInputEditorInfo())) {
             stopBackspaceRepeat();
             if (pinyin.length() < 48) pinyin += s;
             renderPinyin();
@@ -2491,6 +2538,7 @@ final class KeyboardInputView extends LinearLayout {
         option.setOnClickListener(v -> {
             performHaptic();
             choosePinyin(choice);
+            if (pinyin.isEmpty()) headerStrip.candidateAccepted();
         });
         candidateRow.addView(option, new LayoutParams(-2, dp(40)));
     }

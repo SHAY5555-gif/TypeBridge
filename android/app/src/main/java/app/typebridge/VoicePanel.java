@@ -56,6 +56,20 @@ final class VoicePanel extends LinearLayout {
     private int cloudIncomingPollTick = 0;
     private volatile boolean disposed;
     private boolean polished, pendingDesktopOutput, pendingAppend;
+    enum DraftEdit {
+        POLISH("אחרי הליטוש", "ביטול הליטוש"),
+        TRANSLATE("התרגום שלך", "ביטול התרגום"),
+        AI("אחרי העריכה", "ביטול העריכה");
+
+        final String title, undo;
+        DraftEdit(String title, String undo) { this.title = title; this.undo = undo; }
+        static DraftEdit stored(String value) {
+            if ("TRANSLATE".equals(value)) return TRANSLATE;
+            if ("AI".equals(value)) return AI;
+            return POLISH;
+        }
+    }
+    private DraftEdit lastDraftEdit = DraftEdit.POLISH;
     private File completedCapture;
     private String desktopId = "", currentDeliveryId = "", manualRequestId = "", manualText = "", sentText = "";
     private String lastPersistedDraftText = "";
@@ -265,6 +279,7 @@ final class VoicePanel extends LinearLayout {
         programmatic=true; output.setText(initialDraftText); programmatic=false;
         beforeRewrite=draft.getString("before",""); transcript=draft.getString("transcript","");
         sourceNotes=draft.getString("notes",""); sentText=draft.getString("sent",""); polished=draft.getBoolean("polished",false);
+        lastDraftEdit=DraftEdit.stored(draft.getString("draftEdit",""));
         currentDeliveryId=draft.getString("deliveryId",""); manualText=draft.getString("deliveryText","");
         manualRequestId=draft.getString("manualRequestId","");
         handoff=DraftHandoff.restore(draft,manualRequestId,manualText);
@@ -376,6 +391,27 @@ final class VoicePanel extends LinearLayout {
                     if (existing) rewrite("translate");
                 });
     }
+    static String draftCount(String text) {
+        int words = 0, characters = 0;
+        boolean inWord = false, ideographs = false;
+        for (int i = 0; i < text.length();) {
+            int c = text.codePointAt(i);
+            i += Character.charCount(c);
+            if (Character.isWhitespace(c) || Character.isSpaceChar(c)) {
+                inWord = false;
+                continue;
+            }
+            if (!inWord && Character.isLetterOrDigit(c)) {
+                words++;
+                inWord = true;
+            }
+            characters++;
+            if (!ideographs && c >= 0x3000) ideographs = Character.isIdeographic(c);
+        }
+        if (ideographs) return characters == 1 ? "תו אחד" : characters + " תווים";
+        return words == 0 ? "" : words == 1 ? "מילה אחת" : words + " מילים";
+    }
+
     private void render() {
         boolean hasText=!text().trim().isEmpty(), sending=!currentDeliveryId.isEmpty();
         boolean locked=busy||recording||sending;
@@ -386,8 +422,9 @@ final class VoicePanel extends LinearLayout {
         draftHeader.setVisibility(!showHero?VISIBLE:GONE); editorTools.setVisibility(!showHero?VISIBLE:GONE);
         heroTitle.setText(recording?"מקשיב לך…":busy?"מכין את המילים…":"דבר חופשי.");
         heroSubtitle.setText(recording?(preferences.getBoolean("auto-stop-silence",false)?"סיום בלחיצה, או אחרי שתי דקות רצופות של שקט":"סיום בלחיצה  ·  הקלטה ללא הגבלת זמן"):busy?"עוד רגע הטיוטה תהיה מוכנה":"נלטש את המילים לפני השליחה.");
-        draftTitle.setText(polished?"אחרי הליטוש":"הטיוטה שלך");
-        wordCount.setText(hasText ? text().trim().split("\\s+").length+" מילים" : "");
+        draftTitle.setText(polished ? lastDraftEdit.title : "הטיוטה שלך");
+        undo.setText(lastDraftEdit.undo);
+        wordCount.setText(hasText ? draftCount(text()) : "");
         output.setEnabled(!locked);
         ai.setEnabled(hasText && !locked);
         ai.setVisibility(hasText ? VISIBLE : GONE);
@@ -428,7 +465,7 @@ final class VoicePanel extends LinearLayout {
         String current = text();
         lastPersistedDraftText = current;
         SharedPreferences.Editor edit=draft.edit().putString("text",current).putString("before",beforeRewrite).putString("transcript",transcript)
-            .putString("notes",sourceNotes).putString("sent",sentText).putBoolean("polished",polished)
+            .putString("notes",sourceNotes).putString("sent",sentText).putBoolean("polished",polished).putString("draftEdit",lastDraftEdit.name())
             .putString("deliveryId",currentDeliveryId).putString("deliveryText",manualText).putString("manualRequestId",manualRequestId);
         if(handoff!=null && handoff.id.equals(manualRequestId)) handoff.save(edit);
         else edit.remove("handoffId").remove("handoffTarget").remove("handoffScope").remove("handoffIndex")
@@ -560,7 +597,10 @@ final class VoicePanel extends LinearLayout {
                     boolean shouldAppend=(pendingAppend&&!text().trim().isEmpty())||hasUnsentExisting;
                     boolean sendComplete=pendingDesktopOutput&&!shouldAppend&&!result.optBoolean("needsReview")&&result.optBoolean("transformed")&&canSendNow;
                     boolean deferredOfflineSend=pendingDesktopOutput&&!shouldAppend&&!canSendNow&&client.isCloudMode();
-                    beforeRewrite=""; polished="polish".equals(pendingMode)&&result.optBoolean("transformed");
+                    beforeRewrite="";
+                    lastDraftEdit = "translate".equals(pendingMode) ? DraftEdit.TRANSLATE : DraftEdit.POLISH;
+                    polished = ("polish".equals(pendingMode) || ("translate".equals(pendingMode) && !shouldAppend))
+                            && result.optBoolean("transformed");
                     transcript=result.optString("transcript"); sourceNotes=describeResult(result);
                     sentText=""; manualRequestId=""; rewriteId="";
                     String content=(shouldAppend?text().replaceFirst("\\s+$","")+"\n\n":"")+rawOutput;
@@ -572,7 +612,8 @@ final class VoicePanel extends LinearLayout {
                     } else {
                         status.setText(result.optBoolean("needsReview")?"יש מילים לבדיקה. אפשר לערוך לפני ההדבקה.":"הטיוטה מוכנה. אפשר ללטש או להדביק.");
                     }
-                    if(!result.optBoolean("transformed")) status.setText("העיבוד לא הושלם. תמלול המקור נשמר.");
+                    if(!result.optBoolean("transformed")) status.setText("translate".equals(pendingMode)
+                            ? "התרגום לא הושלם. תמלול המקור נשמר." : "העיבוד לא הושלם. תמלול המקור נשמר.");
                     if(sendComplete) sendEditedText();
                 });
             } catch(Exception error) {
@@ -709,6 +750,7 @@ final class VoicePanel extends LinearLayout {
                     if (!original.equals(text())) { render(); status.setText("הטיוטה השתנתה. הפעולה בוטלה"); return; }
                     beforeRewrite = original;
                     polished = true;
+                    lastDraftEdit = action == WritingAction.OFFLINE ? DraftEdit.TRANSLATE : DraftEdit.AI;
                     sentText = manualRequestId = rewriteId = sourceNotes = "";
                     replaceText(result);
                     status.setText(action == WritingAction.OFFLINE ? ui.translationBadge(false) : "הטיוטה עודכנה");
@@ -729,6 +771,9 @@ final class VoicePanel extends LinearLayout {
         if(text().length()>2000000) { status.setText("הטיוטה ארוכה מדי לעיבוד."); return; }
         hideKeyboard();
         String source=text();
+        boolean translating = mode.equals("translate");
+        String failure = translating ? "התרגום לא הושלם. הטקסט המקורי נשמר. אפשר לנסות שוב."
+                : "הליטוש לא הושלם. הטקסט המקורי נשמר. אפשר לנסות שוב.";
         String options=mode+"|"+language()+"|"+target()+"|"+preferences.getString("context","")+"|"+preferences.getBoolean("fast-chinese", false);
         if(rewriteId.isEmpty()||!source.equals(rewriteSource)||!options.equals(rewriteMode)) {
             rewriteId=UUID.randomUUID().toString(); rewriteSource=source; rewriteMode=options;
@@ -741,22 +786,27 @@ final class VoicePanel extends LinearLayout {
                 handler.post(()->{
                     if(disposed) return;
                     String rewritten = result.optString("output", "");
-                    if (rewritten.trim().isEmpty()) {
+                    if (rewritten.trim().isEmpty() || !result.optBoolean("transformed", true)) {
                         busy = false;
                         render();
-                        status.setText("הליטוש לא הושלם. הטקסט המקורי נשמר. אפשר לנסות שוב.");
+                        status.setText(failure);
                         return;
                     }
+                    if (!source.equals(text())) {
+                        busy=false; render(); status.setText("הטיוטה השתנתה. הפעולה בוטלה"); return;
+                    }
+                    lastDraftEdit = translating ? DraftEdit.TRANSLATE : DraftEdit.POLISH;
                     busy=false; beforeRewrite=source; polished=true; sourceNotes=describeResult(result); manualRequestId=""; sentText="";
                     replaceText(rewritten); rewriteId="";
-                    status.setText(result.optBoolean("needsReview")?"הניסוח מוכן, ויש מילים לבדיקה לפני השליחה.":"הניסוח מוכן. ההדבקה תקרה רק בלחיצה שלך.");
+                    String ready = translating ? "התרגום מוכן" : "הניסוח מוכן";
+                    status.setText(ready + (result.optBoolean("needsReview") ? ", ויש מילים לבדיקה לפני השליחה." : ". ההדבקה תקרה רק בלחיצה שלך."));
                 });
             } catch(Exception error) {
                 handler.post(()->{
                     if(disposed) return; busy=false;
                     // Confirmed failures can use a new operation; ambiguous network retries retain the ID.
                     if(Arrays.asList("REWRITE_FAILED","REWRITE_TIMEOUT","JUDGE_NOT_CONFIGURED").contains(error.getMessage())) rewriteId="";
-                    render(); status.setText("הליטוש לא הושלם. הטקסט המקורי נשמר. אפשר לנסות שוב.");
+                    render(); status.setText(failure);
                 });
             }
         });
@@ -764,7 +814,7 @@ final class VoicePanel extends LinearLayout {
     private void restoreBeforeRewrite() {
         if(beforeRewrite.isEmpty()||busy||recording) return;
         String restore=beforeRewrite; beforeRewrite=""; polished=false; sourceNotes=""; sentText=""; rewriteId=""; manualRequestId="";
-        replaceText(restore); status.setText("הנוסח שלפני הליטוש שוחזר.");
+        replaceText(restore); status.setText("הטיוטה המקורית שוחזרה.");
     }
     private void copyText() {
         if(text().trim().isEmpty()) return;
@@ -799,7 +849,7 @@ final class VoicePanel extends LinearLayout {
     }
     private JSONObject historyEntry(String value, boolean delivered, String id) throws org.json.JSONException {
         return new JSONObject().put("id",id).put("text",value).put("before",beforeRewrite).put("transcript",transcript)
-            .put("notes",sourceNotes).put("polished",polished).put("delivered",delivered).put("createdAt",System.currentTimeMillis());
+            .put("notes",sourceNotes).put("polished",polished).put("draftEdit",lastDraftEdit.name()).put("delivered",delivered).put("createdAt",System.currentTimeMillis());
     }
     private boolean archiveAndClear(boolean delivered, String id) {
         try {
@@ -879,6 +929,7 @@ final class VoicePanel extends LinearLayout {
             .setPositiveButton("פתיחה כטיוטה",(d,w)->confirmDraftReplacement(() -> {
                 if(busy||recording||!currentDeliveryId.isEmpty()||!archiveAndClear(false,UUID.randomUUID().toString())) return;
                 beforeRewrite=entry.optString("before"); transcript=entry.optString("transcript"); sourceNotes=entry.optString("notes"); polished=entry.optBoolean("polished");
+                lastDraftEdit=DraftEdit.stored(entry.optString("draftEdit"));
                 replaceText(entry.optString("text")); if(historyDialog!=null) historyDialog.dismiss();
                 status.setText("התמלול נפתח כטיוטה. אפשר לערוך או להדביק.");
             })).show();

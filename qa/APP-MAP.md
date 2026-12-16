@@ -1,0 +1,77 @@
+# TypeBridge App Map
+
+Android live dictation, writing tools and desktop compatibility. Published checks use a disposable editor, synthetic speech and separate test accounts. Store recordings, logs and enrollment details outside the repository. A verified date records an observed run on the stated surface. Review any later changes to that surface before release.
+
+## Prefix registry
+
+| Prefix | Area |
+|---|---|
+| IME | Android keyboard |
+| TRN | Translation and language choice |
+| TXT | AI and writing tools |
+| MIC | Recording and transcription |
+| GLB | Layout and accessibility |
+| FLOW | End-to-end use and update continuity |
+
+## Keyboard in a text field
+
+- IME-101 [VERIFIED 2026-12-16] Type alternating letters quickly and press backspace. Each intended letter appears once and only the last one disappears.
+- IME-102 [VERIFIED 2026-12-16] Switch through Hebrew and English to Chinese. Type nihao, choose 你好 and reopen the editor. No unfinished Pinyin remains.
+- IME-103 [VERIFIED 2026-12-16] Delete part of a Pinyin prefix and switch language. The unconfirmed syllable stays out of the field and the next letter works.
+- IME-104 [VERIFIED 2026-12-16] Press two different keys before releasing either, then lift in reverse order. The editor receives both letters once, in press order.
+- IME-105 [VERIFIED 2026-12-16] Double tap a terminal Pinyin candidate above the translation control. Only the selected text is inserted and the translation mode stays unchanged.
+- IME-106 [VERIFIED 2026-12-16] Double tap a terminal candidate above the clipboard control. The clipboard stays closed.
+- IME-107 [VERIFIED 2026-12-16] Select a candidate, then immediately tap a different toolbar button. The intended panel opens on the first tap.
+- IME-108 [VERIFIED 2026-12-16] Type ni during recording. Stop and cancel remain available. Selecting 你 inserts that character without the Latin prefix.
+- IME-109 [NEEDS-VERIFY] Switch from the numeric panel to the second symbol page and back. The previous alphabet returns with no stray symbol.
+- IME-110 [NEEDS-VERIFY] Hold backspace, release it and type again. Deletion stops on release and leaves the new letter in place.
+
+## Voice translation and offline language packs
+
+- TRN-101 [VERIFIED 2026-12-16] Enable translation, reopen the input field, then turn it off. The banner and toolbar selection agree after every transition.
+- TRN-102 [VERIFIED 2026-12-16] Open the target from the banner, select Mandarin and return to the keyboard. The selected destination is visible.
+- TRN-103 [VERIFIED 2026-12-16] Dictate Hebrew with Mandarin selected. Chinese text follows the existing prefix exactly once. Disable translation and dictate again to obtain the original language.
+- TRN-104 [VERIFIED 2026-12-16] Search for zh in the draft translation picker. Select Mandarin. After reopening, the title, count and undo action describe a translation.
+- TRN-105 [NEEDS-VERIFY] Request local translation without a model. The source remains editable and the app explains how to download the missing languages.
+- TRN-106 [NEEDS-VERIFY] Download both models in settings, reopen and disconnect the test device. Hebrew to Chinese and Chinese to Hebrew each return a result.
+- TRN-107 [NEEDS-VERIFY] Give the offline action a mixed Hebrew and Chinese sentence. It preserves the text and explains the language limit.
+- TRN-108 [NEW] Enable fast translation with a configured service. A Hebrew draft translates to Chinese. On service failure the source remains available.
+
+## Writing actions
+
+- TXT-101 [VERIFIED 2026-12-16] Open AI in the keyboard, type a custom instruction and cancel. The original field stays intact and the command never appears there.
+- TXT-102 [VERIFIED 2026-12-16] Use the local translation action with 你好 and installed models. The field changes to Hebrew once and the keyboard returns.
+- TXT-103 [VERIFIED 2026-12-16] Run a writing action on an empty field. The user can resume typing without extra text.
+- TXT-104 [VERIFIED 2026-12-16] In the main draft, ask for bullets. A formatted list replaces the draft and Undo restores the exact prior text.
+- TXT-105 [VERIFIED 2026-12-16] Polish the same draft. Check the polish label and restore the source in one tap.
+- TXT-106 [VERIFIED 2026-12-16] Ask the main editor to add one sun emoji. The result has one sun and the undo action restores the source.
+- TXT-107 [NEEDS-VERIFY] Select a phrase between two sentinels and shorten it. Only the selection may change.
+- TXT-108 [VERIFIED 2026-12-16] Edit the field or change its focus while a request is pending. A late reply must preserve the newer text.
+- TXT-109 [VERIFIED 2026-12-16] Open the keyboard on a password field. No writing action may send that field to a service.
+- TXT-110 [NEEDS-VERIFY] Summarize a multi-sentence draft. The shorter version retains the main point and can be undone.
+
+## Recording and fallback
+
+- MIC-101 [VERIFIED 2026-12-16] Dictate a clear Hebrew sentence with live speech enabled. A partial result appears before stop. Only the final sentence goes to the field.
+- MIC-102 [VERIFIED 2026-12-16] Dictate Hebrew and Chinese together. The full recording recovers both sections when the stream misses one. No duplicate is inserted.
+- MIC-103 [VERIFIED 2026-12-16] Cancel recording from the keyboard after typing. The current field remains unchanged when the network reply arrives.
+- MIC-104 [NEEDS-VERIFY] Disable live dictation, close settings and record. No incremental result is shown. Full processing begins after stop.
+- MIC-105 [NEEDS-VERIFY] Dictate a clear English sentence with live speech enabled. One final English sentence appears.
+- MIC-106 [NEEDS-VERIFY] Dictate a clear Mandarin sentence with live speech enabled. One final Chinese sentence appears.
+- MIC-107 [NEEDS-VERIFY] Interrupt recognition, reopen and retry. The original recording remains available until successful processing.
+- MIC-108 [NEW] Dictate in the desktop receiver. A clear final sentence should appear once. A mixed or incomplete result should invoke full processing.
+
+## Layout
+
+- GLB-101 [VERIFIED 2026-12-16] At 320 dp with enlarged text, inspect the keyboard, language region chips and action panel. Each label is readable without clipping or overlap.
+- GLB-102 [VERIFIED 2026-12-16] Resize a running Android editor between cover and inner display sizes in the emulator. Text and actions survive both transitions.
+- GLB-103 [VERIFIED 2026-12-16] Open AI after a key release and return from the Mandarin picker. A released key must lose its highlight.
+- GLB-104 [NEEDS-VERIFY] On physical foldable hardware, fold and unfold while editing a synthetic draft. The selection and content remain usable and the dock is reachable.
+
+## Upgrade and connectivity
+
+- FLOW-101 [VERIFIED 2026-12-16] Install a locally signed QA update over build 39 with the same signing identity. Draft, keyboard draft, history, permissions and pending recording survive restart.
+- FLOW-102 [NEEDS-VERIFY] Repeat the upgrade with both builds signed by Play. Verify recording bytes, retry progress and the settings the user chose.
+- FLOW-103 [NEEDS-VERIFY] When the official cloud address cannot connect, a signed-in user should be able to dictate via the alternate address and see one result.
+- FLOW-104 [NEEDS-VERIFY] Choose an unreachable manual server and retry. Recovery must remain on the selected destination.
+- FLOW-105 [NEEDS-VERIFY] Retest the previous Android client against the candidate service. Existing full dictation and rewrite should still complete.

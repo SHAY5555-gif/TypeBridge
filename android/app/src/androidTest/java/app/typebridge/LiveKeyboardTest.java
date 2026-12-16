@@ -54,6 +54,20 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         assertFalse(invalid.complete());
     }
 
+    public void testDraftCountsAndLegacyEditLabels() {
+        assertEquals("", VoicePanel.draftCount("  \n "));
+        assertEquals("מילה אחת", VoicePanel.draftCount("שלום"));
+        assertEquals("3 מילים", VoicePanel.draftCount("שלום\n  hello there"));
+        assertEquals("5 תווים", VoicePanel.draftCount("你好 世界。"));
+        assertEquals("תו אחד", VoicePanel.draftCount("你"));
+        assertEquals("2 מילים", VoicePanel.draftCount("• שלום\n• hello ☀️"));
+        assertEquals("", VoicePanel.draftCount("😀"));
+        assertEquals("2 תווים", VoicePanel.draftCount("你😀"));
+        assertEquals("ביטול הליטוש", VoicePanel.DraftEdit.stored("").undo);
+        assertEquals("ביטול התרגום", VoicePanel.DraftEdit.stored("TRANSLATE").undo);
+        assertEquals("ביטול העריכה", VoicePanel.DraftEdit.stored("AI").undo);
+    }
+
     public void testPinyinPrefixesAndPhrases() {
         PinyinLexicon.load(context());
         assertEquals("你好", PinyinLexicon.choices("nihao").get(0).word());
@@ -173,6 +187,82 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         });
     }
 
+    private static void tapHeader(View header, long time, float x) {
+        MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, 20, 0);
+        MotionEvent up = MotionEvent.obtain(time, time + 20, MotionEvent.ACTION_UP, x, 20, 0);
+        try {
+            assertTrue(header.dispatchTouchEvent(down));
+            header.dispatchTouchEvent(up);
+        } finally {
+            down.recycle();
+            up.recycle();
+        }
+    }
+
+    public void testChoosingPinyinGuardsOnlyTheNewlyExposedButton() throws Throwable {
+        runTestOnUiThread(() -> {
+            var header = new KeyboardInputView.SuggestionHeader(context());
+            var surface = new View(context());
+            List<Integer> taps = new ArrayList<>();
+            surface.setOnTouchListener((v, event) -> {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) taps.add((int)event.getX());
+                return true;
+            });
+            header.addView(surface);
+            header.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
+            header.layout(0, 0, 1080, 120);
+            long t = SystemClock.uptimeMillis();
+            tapHeader(header, t, 414);
+            header.candidateAccepted();
+            tapHeader(header, t + 125, 416);
+            assertEquals(java.util.Collections.singletonList(414), taps);
+            tapHeader(header, t + 225, 414);
+            header.candidateAccepted();
+            tapHeader(header, t + 280, 900);
+            header.candidateAccepted();
+            tapHeader(header, t + 310 + android.view.ViewConfiguration.getDoubleTapTimeout(), 900);
+            assertEquals(java.util.Arrays.asList(414, 414, 900, 900), taps);
+        });
+    }
+
+    public void testPinyinDuringVoiceKeepsControlsAndNeverInsertsRawKeys() throws Throwable {
+        PinyinLexicon.load(context());
+        runTestOnUiThread(() -> {
+            Host host = new Host(context());
+            var keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.setModeForPreview(KeyboardInputView.Mode.PINYIN);
+                keyboard.simulateRecordingVisualForPreview(true);
+                assertTrue(find(keyboard, "n").performClick());
+                assertTrue(find(keyboard, "i").performClick());
+                assertEquals("", host.editor.getText().toString());
+                int width = Math.round(320 * context().getResources().getDisplayMetrics().density);
+                keyboard.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                keyboard.layout(0, 0, width, keyboard.getMeasuredHeight());
+                View choice = find(keyboard, "你");
+                assertNotNull(choice);
+                View strip = (View) choice.getParent().getParent();
+                assertEquals(View.VISIBLE, strip.getVisibility());
+                for (String label : new String[] { "סגירת הכתבה", "מחיקה", "סיום והדבקה" }) {
+                    View control = find(keyboard, label);
+                    assertNotNull(label, control);
+                    assertEquals(View.VISIBLE, control.getVisibility());
+                    android.graphics.Rect bounds = new android.graphics.Rect(0, 0, control.getWidth(), control.getHeight());
+                    ((ViewGroup) strip.getParent()).offsetDescendantRectToMyCoords(control, bounds);
+                    assertTrue(label, bounds.right <= strip.getLeft() || bounds.left >= strip.getRight());
+                }
+                assertTrue(choice.performClick());
+                assertEquals("你", host.editor.getText().toString());
+                assertEquals(View.GONE, strip.getVisibility());
+            } finally {
+                keyboard.simulateRecordingVisualForPreview(false);
+                keyboard.dispose();
+            }
+        });
+    }
+
     public void testLeavingPinyinDoesNotSelectAnUnconfirmedWord() throws Throwable {
         PinyinLexicon.load(context());
         runTestOnUiThread(() -> {
@@ -223,6 +313,34 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
             } finally {
                 keyboard.dispose();
                 options.edit().putString("target-code", previous).apply();
+            }
+        });
+    }
+
+    public void testTargetRegionsFitNarrowKeyboardWithLargeFont() throws Throwable {
+        runTestOnUiThread(() -> {
+            var config = new android.content.res.Configuration(context().getResources().getConfiguration());
+            config.fontScale = 1.3f;
+            config.screenWidthDp = 320;
+            Context narrow = context().createConfigurationContext(config);
+            var keyboard = new KeyboardInputView(new Host(narrow), () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.setPanelMode(KeyboardInputView.PanelMode.PICK_TARGET_LANG);
+                int width = Math.round(320 * narrow.getResources().getDisplayMetrics().density);
+                keyboard.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                keyboard.layout(0, 0, width, keyboard.getMeasuredHeight());
+                for (String label : new String[]{"נפוצות", "הודו", "סרי לנקה", "פיליפינים",
+                        "כל השפות", "אסיה", "אירופה", "מזה\"ת ואפריקה"}) {
+                    var chip = (android.widget.TextView) find(keyboard, label);
+                    assertNotNull(label, chip);
+                    assertNotNull(label, chip.getLayout());
+                    assertEquals(label, 0, chip.getLayout().getEllipsisCount(0));
+                    assertTrue(label, chip.getRight() <= ((View) chip.getParent()).getWidth());
+                    assertTrue(label, chip.getLeft() >= 0);
+                }
+            } finally {
+                keyboard.dispose();
             }
         });
     }
