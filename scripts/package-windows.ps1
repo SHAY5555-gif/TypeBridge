@@ -1,6 +1,8 @@
-param([string]$Output, [string]$Makensis, [switch]$Release)
+param([string]$Output, [string]$Makensis, [switch]$Release, [switch]$Preview)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+if ($Preview -and ($Release -or $Makensis)) { throw 'A Preview is a separate portable ZIP only.' }
+if ($Preview -and @(& git -C $root status --porcelain).Count) { throw 'Preview packaging requires a clean commit.' }
 if ($Release) {
     & git -C $root fetch origin
     if ($LASTEXITCODE -ne 0) { throw 'Cannot verify current remote primary branch' }
@@ -18,7 +20,8 @@ if (-not $Output) { $Output = Join-Path $root ('.local/package-' + (Get-Date -Fo
 $Output = [IO.Path]::GetFullPath($Output)
 if (Test-Path -LiteralPath $Output) { throw 'Use a new output directory. Packaging never clears an existing directory.' }
 New-Item -ItemType Directory -Path $Output | Out-Null
-$app = Join-Path $Output 'TypeBridge'
+$product = if ($Preview) { 'TypeBridgePreview' } else { 'TypeBridge' }
+$app = Join-Path $Output $product
 $sourceRoot = $root
 if ($Release -or @(& git -C $root status --porcelain).Count -eq 0) {
     $buildCommit = (& git -C $root rev-parse HEAD).Trim()
@@ -34,7 +37,8 @@ $projectFile = Join-Path $sourceRoot 'desktop/App/TypeBridge.Desktop.csproj'
 $projectXml = [xml](Get-Content -LiteralPath $projectFile -Raw)
 $version = $projectXml.Project.PropertyGroup.Version
 if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'A numeric Windows release version is required' }
-& dotnet publish $projectFile -c Release -r win-x64 --self-contained true -o $app --nologo
+$properties = if ($Preview) { @('-p:TypeBridgePreview=true') } else { @() }
+& dotnet publish $projectFile -c Release -r win-x64 --self-contained true -o $app --nologo @properties
 if ($LASTEXITCODE -ne 0) { throw 'Desktop publish failed' }
 Copy-Item -LiteralPath (Join-Path $sourceRoot 'server') -Destination $app -Recurse
 Copy-Item -LiteralPath (Join-Path $sourceRoot 'package.json'),(Join-Path $sourceRoot 'LICENSE') -Destination $app
@@ -56,9 +60,13 @@ Copy-Item -LiteralPath (Join-Path $nodeRoot 'node.exe'),(Join-Path $nodeRoot 'LI
 Copy-Item -LiteralPath (Join-Path $sourceRoot 'docs/DESKTOP.md') -Destination (Join-Path $app 'README.md')
 $commit = (& git -C $root rev-parse HEAD).Trim()
 $dirty = @(& git -C $root status --porcelain).Count -gt 0
+if ($Preview -and ($dirty -or $commit -ne $buildCommit -or
+    -not (Test-Path -LiteralPath (Join-Path $app 'TypeBridgePreview.exe')) -or
+    (Test-Path -LiteralPath (Join-Path $app 'TypeBridge.exe')))) { throw 'Preview identity or source changed during packaging.' }
 if ($Release -and ($dirty -or $commit -ne $head)) { throw 'Release source changed during packaging.' }
 @{ version = $version; commit = $commit; dirty = $dirty; node = $nodeVersion } | ConvertTo-Json | Set-Content (Join-Path $app 'build-info.json') -Encoding utf8
-Compress-Archive -LiteralPath $app -DestinationPath (Join-Path $Output "TypeBridge-$version-windows-x64.zip")
+$suffix = if ($Preview) { '-preview' } else { '' }
+Compress-Archive -LiteralPath $app -DestinationPath (Join-Path $Output "TypeBridge-$version$suffix-windows-x64.zip")
 if ($Makensis) {
     # The uninstaller names only the files packaged in this release. It never recursively removes an install directory or user data.
     $uninstall = @()

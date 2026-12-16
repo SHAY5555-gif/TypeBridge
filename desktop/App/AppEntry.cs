@@ -13,6 +13,8 @@ namespace TypeBridge.Desktop;
 
 public static class AppEntry
 {
+    internal static bool IsPreview { get; } = typeof(AppEntry).Assembly.GetName().Name == "TypeBridgePreview";
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -32,7 +34,8 @@ public static class AppEntry
             return DiagnosticsFixture.RunUiSelfTest(Option(args, "--self-test-ui", Path.Combine(Path.GetTempPath(), "typebridge-ui-test")));
         }
 
-        string data = Option(args, "--data", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TypeBridge"));
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string data = IsPreview ? Path.Combine(local, "TypeBridge Preview") : Option(args, "--data", Path.Combine(local, "TypeBridge"));
         Directory.CreateDirectory(data);
         string instance = "TypeBridge-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(data).ToUpperInvariant()))).Substring(0, 24);
         using var mutex = new Mutex(true, "Local\\" + instance, out bool acquired);
@@ -53,7 +56,9 @@ public static class AppEntry
         }
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        var service = new BridgeService(Option(args, "--root", AppContext.BaseDirectory), data, int.Parse(Option(args, "--port", "4318")));
+        var service = IsPreview
+            ? new BridgeService(AppContext.BaseDirectory, data, 14318)
+            : new BridgeService(Option(args, "--root", AppContext.BaseDirectory), data, int.Parse(Option(args, "--port", "4318")));
         var floatingBar = new FloatingBarWindow();
         var window = new MainWindow(service, floatingBar) { ShowActivated = Array.IndexOf(args, "--background-window") < 0 };
         service.AttachDesktopUi(

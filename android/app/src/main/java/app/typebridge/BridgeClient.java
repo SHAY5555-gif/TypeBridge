@@ -22,16 +22,24 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 final class BridgeClient {
-    static final String DEFAULT_CLOUD_URL = "https://typebridge-cloud.vercel.app";
+    static final boolean PRIVATE_PREVIEW = "preview".equals(BuildConfig.BUILD_TYPE) && !BuildConfig.PREVIEW_ORIGIN.isEmpty();
+    static final String DEFAULT_CLOUD_URL = "preview".equals(BuildConfig.BUILD_TYPE)
+            ? (BuildConfig.PREVIEW_ORIGIN.isEmpty() ? "https://preview.invalid" : BuildConfig.PREVIEW_ORIGIN)
+            : "https://typebridge-cloud.vercel.app";
     private final SharedPreferences settings;
+    private final SharedPreferences options;
     private final SharedPreferences incomingReceipts;
 
     BridgeClient(Context context) {
         settings = context.getSharedPreferences("connection", Context.MODE_PRIVATE);
+        options = context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+        if (PRIVATE_PREVIEW && !options.contains("target-code") && !options.contains("target")) {
+            LanguageCatalog.setTargetLanguage(options, "zh");
+        }
         incomingReceipts = context.getSharedPreferences("cloud-incoming-receipts", Context.MODE_PRIVATE);
     }
 
-    String url() { return settings.getString("url", "http://127.0.0.1:4318"); }
+    String url() { return settings.getString("url", BuildConfig.PREVIEW_ORIGIN.isEmpty() ? "http://127.0.0.1:4318" : BuildConfig.PREVIEW_ORIGIN); }
     String token() { return settings.getString("token", ""); }
     String cloudUrl() {
         String configured = settings.getString("cloudUrl", DEFAULT_CLOUD_URL).trim().replaceAll("/+$", "");
@@ -185,7 +193,23 @@ final class BridgeClient {
         return created;
     }
 
+    boolean usingPreview() {
+        return PRIVATE_PREVIEW && url().equals(BuildConfig.PREVIEW_ORIGIN) && destination() == Destination.MANUAL;
+    }
+
+    void connectPreview(String code) throws Exception {
+        if (!PRIVATE_PREVIEW || !code.matches("tbp1[.][A-Za-z0-9]{32}[.][A-Za-z0-9_-]{43}")) {
+            throw new IllegalArgumentException("INVALID_PREVIEW");
+        }
+        JSONObject result = http(BuildConfig.PREVIEW_ORIGIN + "/api/status", null, code, "", 8000, 12000);
+        if (!result.optBoolean("privatePreview")) throw new IOException("INVALID_PREVIEW");
+        save(BuildConfig.PREVIEW_ORIGIN, code);
+    }
+
     void save(String url, String token) {
+        if (token.startsWith("tbp1.") && (!PRIVATE_PREVIEW || !BuildConfig.PREVIEW_ORIGIN.equals(url))) {
+            throw new IllegalArgumentException("INVALID_PREVIEW");
+        }
         URI parsed = URI.create(url);
         boolean local = "127.0.0.1".equals(parsed.getHost()) || "localhost".equals(parsed.getHost()) || "10.0.2.2".equals(parsed.getHost());
         if (!("https".equals(parsed.getScheme()) || ("http".equals(parsed.getScheme()) && local))
@@ -724,10 +748,19 @@ final class BridgeClient {
     }
 
     JSONObject rewrite(String text, String id, String mode, String language, String target, String context) throws Exception {
-        return rewrite(text, id, mode, language, target, context, route());
+        return edit(text, id, mode, language, target, context, "");
     }
 
-    private JSONObject rewrite(String text, String id, String mode, String language, String target, String context, Route targetRoute) throws Exception {
+    JSONObject edit(String text, String id, String mode, String language, String target, String context, String prompt) throws Exception {
+        return rewrite(text, id, mode, language, target, context, route(), prompt, engineFor(mode, target));
+    }
+
+    private String engineFor(String mode, String target) {
+        return "translate".equals(mode) && ("zh".equals(target) || "he".equals(target))
+                && options.getBoolean("fast-chinese", false) ? "qwen-mt-flash" : "";
+    }
+
+    private JSONObject rewrite(String text, String id, String mode, String language, String target, String context, Route targetRoute, String prompt, String engine) throws Exception {
         if (text != null && text.length() > 9000) {
             java.util.List<String[]> chunks = splitChunksWithJoiners(text, 9000);
             StringBuilder out = new StringBuilder();
@@ -741,8 +774,9 @@ final class BridgeClient {
                     out.append(chunkText);
                     continue;
                 }
-                JSONObject partRes = rewrite(chunkText.trim(), id + "-part-" + (i + 1), mode, language, target, context, targetRoute);
+                JSONObject partRes = rewrite(chunkText.trim(), id + "-part-" + (i + 1), mode, language, target, context, targetRoute, prompt, engine);
                 String partOut = partRes.optString("output", "");
+                if (partOut.trim().isEmpty()) throw new IOException("REWRITE_FAILED");
                 if (out.length() > 0 && !partOut.isEmpty()) {
                     char lastChar = out.charAt(out.length() - 1);
                     char firstChar = partOut.charAt(0);
@@ -775,14 +809,78 @@ final class BridgeClient {
         body.put("language", language);
         body.put("targetLanguage", target);
         body.put("context", context);
-        return request("/api/rewrite", body, targetRoute);
+        if (!prompt.isEmpty()) body.put("presetPrompt", prompt);
+        if (!engine.isEmpty()) body.put("translationEngine", engine);
+        JSONObject result = request("/api/rewrite", body, targetRoute);
+        requireCurrent(targetRoute);
+        if (!engine.isEmpty() && !"qwen".equals(result.optJSONObject("judge") == null ? "" : result.optJSONObject("judge").optString("provider"))) {
+            throw new IOException("TRANSLATION_UNAVAILABLE");
+        }
+        return result;
+    }
+
+    LiveSpeech liveSpeech(String scope, SharedPreferences prefs) {
+        Route current = route();
+        if (!current.scope.equals(scope) || !hasAuth() || isDemoAccount() || !prefs.getBoolean("live-first", true)
+                || !providerChecked(prefs, "elevenlabs") || providerChecked(prefs, "qwen") || providerChecked(prefs, "gemini")) return null;
+        return new LiveSpeech(LanguageCatalog.getSpokenLanguage(prefs), () -> {
+            JSONObject result = request("/api/speech/ticket", new JSONObject(), current);
+            requireCurrent(current);
+            return result.getString("token");
+        });
     }
 
     JSONObject transcribe(AudioCapture.Recording audio, String requestId, String mode, String language, String target, String context, JSONArray providers, BiConsumer<Integer,Integer> progress) throws Exception {
         Route targetRoute = route();
         if (!targetRoute.scope.equals(audio.destinationScope())) throw new IOException("DESTINATION_CHANGED");
-        return RecordingTranscriber.run(audio, requestId,
-                (part, id) -> transcribePart(part, id, mode, language, target, context, providers, targetRoute), progress);
+        String engine = engineFor(mode, target);
+        JSONObject accepted = null;
+        if (audio.live() != null && providers.length() == 1 && "elevenlabs".equals(providers.optString(0))) {
+            String text = audio.live().take(language);
+            if (!text.isEmpty()) {
+                try {
+                    boolean split = !engine.isEmpty() && text.length() > 9000;
+                    JSONObject candidate = request("/api/speech/resolve", new JSONObject().put("text", text)
+                            .put("committed", true).put("mode", split ? "dictation" : mode).put("requestId", requestId)
+                            .put("context", context).put("translationEngine", split ? "" : engine)
+                            .put("language", language).put("targetLanguage", target), targetRoute);
+                    if (candidate.optBoolean("accepted") && !candidate.optString("output").trim().isEmpty()) {
+                        requireCurrent(targetRoute);
+                        if (!split) {
+                            if (!engine.isEmpty() && candidate.optBoolean("transformed")
+                                    && (candidate.optJSONObject("judge") == null || !"qwen".equals(candidate.getJSONObject("judge").optString("provider")))) {
+                                candidate.put("transformed", false).put("output", text).put("needsReview", true);
+                            }
+                            return candidate;
+                        }
+                        accepted = candidate;
+                    }
+                } catch (Exception unavailable) {
+                    // Missing or interrupted live review goes through the durable recording path.
+                }
+            }
+        }
+        requireCurrent(targetRoute);
+        boolean separateTranslation = !engine.isEmpty();
+        if (accepted == null) {
+            String asrMode = separateTranslation ? "dictation" : mode;
+            accepted = RecordingTranscriber.run(audio, requestId,
+                    (part, id) -> transcribePart(part, id, asrMode, language, target, context, providers, targetRoute), progress);
+            requireCurrent(targetRoute);
+            if (!separateTranslation) return accepted;
+        }
+        if ("dictation".equals(mode)) return accepted;
+        String source = accepted.optString("transcript", "").trim();
+        if (source.isEmpty()) throw new IOException("EMPTY_TRANSCRIPT");
+        try {
+            JSONObject edited = rewrite(source, requestId + "-edit", mode, language, target, context, targetRoute, "", engine);
+            if (edited.optString("output", "").trim().isEmpty()) throw new IOException("REWRITE_FAILED");
+            return edited.put("transcript", source).put("transformed", true).put("live", accepted.optBoolean("live"))
+                    .put("needsReview", accepted.optBoolean("needsReview") || edited.optBoolean("needsReview"));
+        } catch (Exception failure) {
+            requireCurrent(targetRoute);
+            return accepted.put("output", source).put("transformed", false).put("needsReview", true);
+        }
     }
 
     private JSONObject transcribePart(File audio, String requestId, String mode, String language, String target, String context, JSONArray providers, Route targetRoute) throws Exception {
@@ -816,7 +914,7 @@ final class BridgeClient {
             boolean guestDelivery = delivery && body != null && body.optBoolean("useGuest", targetRoute.useGuest);
             boolean useGuestHost = !gTok.isEmpty() && (guestDelivery || cTok.isEmpty() || path.startsWith("/api/cloud/guest")
                     || (targetRoute.useGuest && (path.startsWith("/api/desktop/") || path.equals("/api/status")
-                    || path.equals("/api/transcribe") || path.equals("/api/rewrite"))));
+                    || path.equals("/api/transcribe") || path.equals("/api/rewrite") || path.startsWith("/api/speech/"))));
             String base = useGuestHost ? targetRoute.guestOrigin : targetRoute.cloudOrigin;
             String accountToken = base.equals(targetRoute.cloudOrigin) ? cTok : "";
             String scopedGuest = base.equals(targetRoute.guestOrigin) ? gTok : "";
@@ -832,7 +930,8 @@ final class BridgeClient {
                     clearGuestLocal();
                 } else if ("UNAUTHORIZED".equals(code) && !accountToken.isEmpty()) {
                     clearCloudAccountLocal();
-                    if (!scopedGuest.isEmpty() && useGuestHost && !path.equals("/api/transcribe") && !path.equals("/api/rewrite")) {
+                    if (!scopedGuest.isEmpty() && useGuestHost && !path.equals("/api/transcribe") && !path.equals("/api/rewrite")
+                            && !path.startsWith("/api/speech/")) {
                         return http(base + path, body, scopedGuest, "");
                     }
                 }
@@ -869,7 +968,9 @@ final class BridgeClient {
     }
 
     private static JSONObject http(String address, JSONObject body, String bearer, String guestTokenHeader) throws Exception {
-        return http(address, body, bearer, guestTokenHeader, 10000, body == null ? 15000 : 300000);
+        boolean live = address.endsWith("/api/speech/ticket") || address.endsWith("/api/speech/resolve");
+        boolean editing = address.endsWith("/api/speech/resolve") && body != null && !"dictation".equals(body.optString("mode"));
+        return http(address, body, bearer, guestTokenHeader, live ? 3000 : 10000, editing ? 50000 : live ? 4000 : body == null ? 15000 : 300000);
     }
 
     private static JSONObject http(String address, JSONObject body, String bearer, String guestTokenHeader, int connectTimeoutMs, int readTimeoutMs) throws Exception {
@@ -878,6 +979,15 @@ final class BridgeClient {
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(connectTimeoutMs);
             connection.setReadTimeout(readTimeoutMs);
+            if (bearer != null && bearer.startsWith("tbp1.")) {
+                if (!PRIVATE_PREVIEW || !address.startsWith(BuildConfig.PREVIEW_ORIGIN + "/api/")
+                        || !bearer.matches("tbp1[.][A-Za-z0-9]{32}[.][A-Za-z0-9_-]{43}")) {
+                    throw new IOException("INVALID_PREVIEW");
+                }
+                String[] parts = bearer.split("[.]");
+                connection.setRequestProperty("x-vercel-protection-bypass", parts[1]);
+                bearer = parts[2];
+            }
             if (bearer != null && !bearer.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + bearer);
             if (guestTokenHeader != null && !guestTokenHeader.isEmpty()) connection.setRequestProperty("X-TypeBridge-Guest-Token", guestTokenHeader);
             if (body != null) {

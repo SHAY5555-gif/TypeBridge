@@ -93,7 +93,8 @@ test('live streaming endpoints stream PCM chunks, return cleaned live preview, a
         queueMicrotask(() => {
           this.emit('message', {
             data: JSON.stringify({
-              message_type: 'committed_transcript',
+              message_type: 'committed_transcript_with_timestamps',
+              words: [{ type: 'word', start: 0, end: 0.05 }],
               text: 'Um, this is live streaming... in English.',
             }),
           });
@@ -145,6 +146,7 @@ test('live streaming endpoints stream PCM chunks, return cleaned live preview, a
   assert.ok(sessionId.startsWith('live-'));
   assert.equal(model, 'scribe_v3_live');
   assert.ok(openedUrl.includes('model_id=scribe_v3_live'));
+  assert.ok(openedUrl.includes('include_timestamps=true'));
   assert.ok(openedUrl.includes('no_verbatim=true'));
   assert.ok(openedUrl.includes('language_code=en'));
   assert.equal(openedHeaders['xi-api-key'], 'live-test-key');

@@ -626,6 +626,16 @@ public final class BridgeAccessibilityService extends AccessibilityService {
                 JSONObject res = client.transcribe(audio, reqId, modeStr, lang, target, context, providers, (done, total) -> {});
                 String text = res.optString("output", "").trim();
                 handler.post(() -> {
+                    if ("translate".equals(modeStr) && !res.optBoolean("transformed")) {
+                        VoicePanel.saveCompleted(this, appDraft, res.optString("transcript", text), true, audio.file());
+                        if (!destroyed) {
+                            busy = false;
+                            updatePillVisuals();
+                            labelView.setText("התרגום נכשל · המקור נשמר");
+                            handler.postDelayed(returnToIdleSoon, 3000);
+                        }
+                        return;
+                    }
                     if (destroyed) {
                         if (!text.isEmpty()) {
                             copyToClipboard(text);

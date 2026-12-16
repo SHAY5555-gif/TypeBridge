@@ -46,6 +46,7 @@ public partial class MainWindow : Window
     public MainWindow(BridgeService service, FloatingBarWindow floatingBar = null)
     {
         InitializeComponent();
+        if (AppEntry.IsPreview) Title = "TypeBridge Preview";
         this.service = service;
         this.floatingBar = floatingBar;
 
@@ -296,7 +297,7 @@ public partial class MainWindow : Window
         try
         {
             using var startup = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-            startAtLogin = startup?.GetValue("TypeBridge") != null;
+            startAtLogin = !AppEntry.IsPreview && startup?.GetValue("TypeBridge") != null;
         }
         catch { }
 
@@ -456,6 +457,7 @@ public partial class MainWindow : Window
         {
             version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "",
             platform = "windows",
+            preview = AppEntry.IsPreview,
             update = new
             {
                 available = service.UpdateAvailable,
@@ -955,6 +957,7 @@ public partial class MainWindow : Window
 
             case "setStartAtLogin":
             {
+                if (AppEntry.IsPreview) return new { enabled = false };
                 bool enable = GetBool(payload, "enabled", false);
                 using var startup = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
                 if (enable) startup.SetValue("TypeBridge", "\"" + Environment.ProcessPath + "\" --tray");

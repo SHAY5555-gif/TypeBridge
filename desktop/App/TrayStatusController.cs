@@ -159,7 +159,7 @@ public sealed class TrayStatusController : IDisposable
             notifyIcon.Icon = icon;
         }
 
-        string tooltip = BridgeService.ClampTooltip(snap.TooltipText);
+        string tooltip = BridgeService.ClampTooltip(AppEntry.IsPreview ? "Preview · " + snap.TooltipText : snap.TooltipText);
         if (!string.Equals(currentTooltip, tooltip, StringComparison.Ordinal))
         {
             currentTooltip = tooltip;
@@ -187,6 +187,7 @@ public sealed class TrayStatusController : IDisposable
 
     public static void PromoteTrayIconInTaskbarIfUnset()
     {
+        if (AppEntry.IsPreview) return;
         try
         {
             string processPath = Environment.ProcessPath ?? "";

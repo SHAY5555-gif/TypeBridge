@@ -7,7 +7,10 @@ import java.io.File;
 import java.io.IOException;
 
 final class AudioCapture {
-    record Recording(File file, long capturedMicros, long trimMicros, String destinationScope) {
+    record Recording(File file, long capturedMicros, long trimMicros, String destinationScope, LiveSpeech live) {
+        Recording(File file, long capturedMicros, long trimMicros, String destinationScope) {
+            this(file, capturedMicros, trimMicros, destinationScope, null);
+        }
         Recording(File file, long capturedMicros, long trimMicros) { this(file, capturedMicros, trimMicros, ""); }
 
         Recording forDestination(String scope) { return new Recording(file, capturedMicros, trimMicros, scope); }
@@ -16,6 +19,8 @@ final class AudioCapture {
     private String destinationScope;
 
     private MediaRecorder recorder;
+    private PcmCapture pcm;
+    private LiveSpeech live;
     private File file;
     private long started;
 
@@ -23,6 +28,22 @@ final class AudioCapture {
     void start(Context context, String destinationScope, Runnable onError) throws IOException {
         this.destinationScope = destinationScope;
         file = CaptureStorage.begin(context);
+        var options = context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+        BridgeClient client = new BridgeClient(context);
+        live = client.liveSpeech(destinationScope, options);
+        if (live != null) {
+            try {
+                pcm = new PcmCapture(live);
+                pcm.start(file, onError);
+                live.start();
+                return;
+            } catch (IOException | RuntimeException unsupported) {
+                if (pcm != null) live.cancel();
+                pcm = null;
+                live = null;
+                // Some microphones cannot capture PCM16. Keep the original AAC path.
+            }
+        }
         recorder = new MediaRecorder();
         try {
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
@@ -42,6 +63,14 @@ final class AudioCapture {
     }
 
     Recording stop(SilenceTimer silence) throws IOException {
+        if (pcm != null) {
+            try {
+                long now = SystemClock.elapsedRealtime();
+                silence.observe(now, amplitude());
+                long trim = Math.max(0, silence.quietMillis(now) - 1000) * 1000;
+                return new Recording(file, pcm.stop(), trim, destinationScope, live);
+            } finally { pcm = null; live = null; }
+        }
         if (recorder == null) throw new IOException("אין הקלטה פעילה");
         try {
             long now = SystemClock.elapsedRealtime();
@@ -54,6 +83,7 @@ final class AudioCapture {
     }
 
     void cancel() {
+        if (pcm != null) { pcm.cancel(); pcm = null; live = null; }
         if (recorder != null) {
             try { recorder.stop(); } catch (RuntimeException ignored) { }
             recorder.release();
@@ -69,14 +99,17 @@ final class AudioCapture {
     }
 
     boolean isRecording() {
-        return recorder != null;
+        return recorder != null || pcm != null;
     }
 
     File currentFile() {
         return file;
     }
 
+    String livePreview() { return pcm == null ? "" : pcm.preview(); }
+
     int amplitude() {
+        if (pcm != null) return pcm.amplitude();
         try { return recorder == null ? -1 : recorder.getMaxAmplitude(); }
         catch (RuntimeException ignored) { return -1; }
     }

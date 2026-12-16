@@ -30,8 +30,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.ExtractedText;
-import android.view.inputmethod.ExtractedTextRequest;
+import android.widget.HorizontalScrollView;
+import android.graphics.drawable.InsetDrawable;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -86,8 +86,8 @@ final class KeyboardInputView extends LinearLayout {
     };
     private static final String[] QUICK_PUNCTUATION = {"?", "!", "\"", "'", "/", ":", ";", "@", "₪", "-"};
 
-    enum Mode { HEBREW, ENGLISH, SYMBOLS, SYMBOLS_MORE }
-    enum PanelMode { KEYS, ACCESS_GRID, SETTINGS, CLIPBOARD, PICK_SPOKEN_LANG, PICK_TARGET_LANG }
+    enum Mode { HEBREW, ENGLISH, PINYIN, SYMBOLS, SYMBOLS_MORE }
+    enum PanelMode { KEYS, ACCESS_GRID, SETTINGS, CLIPBOARD, PICK_SPOKEN_LANG, PICK_TARGET_LANG, AI }
 
     private final InputMethodService ime;
     private final BridgeUi ui;
@@ -148,7 +148,18 @@ final class KeyboardInputView extends LinearLayout {
     private boolean backspaceHeld = false;
     private boolean backspaceRepeatScheduled = false;
     private boolean pendingRebuildAfterBackspace = false;
-    private String lastCommitted = "";
+    private final ImageButton headerAiBtn;
+    private final Button translationBanner;
+    private final LinearLayout commandBar;
+    private final TextView commandLabel;
+    private final HorizontalScrollView candidates;
+    private final LinearLayout candidateRow;
+    private String pinyin = "";
+    private String command = "";
+    private EditorSelection commandSource;
+    private boolean choosingVoiceTarget;
+    private int editorGeneration;
+    private int recordingEditor;
     private String pendingScreenOffTranscript = "";
     private ScreenRecordingGuard screenGuard;
 
@@ -214,7 +225,8 @@ final class KeyboardInputView extends LinearLayout {
             }
             float norm = amp < 0 ? 0.14f : Math.min(1f, (float) Math.sqrt(amp / 32767f));
             voiceMicOrb.setLevel(norm);
-            voiceStateLabel.setText("דבר עכשיו · " + LanguageCatalog.formatElapsedSeconds(secs));
+            String preview = capture.livePreview();
+            voiceStateLabel.setText(preview.isEmpty() ? "דבר עכשיו · " + LanguageCatalog.formatElapsedSeconds(secs) : preview);
             handler.postDelayed(this, 75);
         }
     };
@@ -249,7 +261,8 @@ final class KeyboardInputView extends LinearLayout {
         this.screenGuard = new ScreenRecordingGuard(ime, () -> stopAndTranscribe(true));
 
         int savedLang = options.getInt("kb-lang", 0);
-        mode = savedLang == 1 ? Mode.ENGLISH : Mode.HEBREW;
+        mode = savedLang == 1 ? Mode.ENGLISH : savedLang == 2 && pinyinEnabled() ? Mode.PINYIN : Mode.HEBREW;
+        if (pinyinEnabled()) loadPinyin();
         lastLetterMode = mode;
 
         setOrientation(VERTICAL);
@@ -287,17 +300,11 @@ final class KeyboardInputView extends LinearLayout {
         });
         headerTranslateBtn = headerIconButton("תרגום קולי", v -> {
             performHaptic();
-            int curMode = options.getInt("mode", 0);
-            int nextMode = (curMode == 1) ? 0 : 1;
-            options.edit().putInt("mode", nextMode).apply();
-            updateToolbarVisuals();
-            showStatus(nextMode == 1
-                    ? ("תרגום קולי פעיל → " + LanguageCatalog.shortLabel(LanguageCatalog.getTargetLanguage(options)))
-                    : "מצב הכתבה רגיל");
+            toggleTranslation();
         });
         headerTranslateBtn.setOnLongClickListener(v -> {
             performHaptic();
-            options.edit().putInt("mode", 1).apply();
+            choosingVoiceTarget = true;
             setPanelMode(PanelMode.PICK_TARGET_LANG);
             return true;
         });
@@ -306,9 +313,13 @@ final class KeyboardInputView extends LinearLayout {
             polishActiveText();
         });
 
+        headerAiBtn = headerIconButton("כלי AI", v -> {
+            performHaptic();
+            setPanelMode(panelMode == PanelMode.AI ? PanelMode.KEYS : PanelMode.AI);
+        });
         idleIconsGroup.addView(new Space(ime), new LayoutParams(0, 1, 1f));
-        for (ImageButton btn : new ImageButton[]{headerClipboardBtn, headerTranslateBtn, headerPolishBtn, headerSettingsBtn}) {
-            idleIconsGroup.addView(btn, new LayoutParams(dp(38), dp(38)));
+        for (ImageButton btn : new ImageButton[]{headerClipboardBtn, headerTranslateBtn, headerPolishBtn, headerAiBtn, headerSettingsBtn}) {
+            idleIconsGroup.addView(btn, new LayoutParams(0, dp(44), 8f));
             idleIconsGroup.addView(new Space(ime), new LayoutParams(0, 1, 1f));
         }
         centerSlot.addView(idleIconsGroup, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -392,6 +403,7 @@ final class KeyboardInputView extends LinearLayout {
         voiceStateLabel.setGravity(Gravity.CENTER);
         voiceStateLabel.setIncludeFontPadding(false);
         voiceStateLabel.setMaxLines(1);
+        voiceStateLabel.setEllipsize(TextUtils.TruncateAt.START);
         LayoutParams vStateLp = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f);
         vStateLp.setMarginStart(dp(6));
         vStateLp.setMarginEnd(dp(6));
@@ -415,7 +427,44 @@ final class KeyboardInputView extends LinearLayout {
         voiceHeaderRow.addView(voiceMicOrb, new LayoutParams(dp(38), dp(38)));
         headerStrip.addView(voiceHeaderRow, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
-        addView(headerStrip, new LayoutParams(LayoutParams.MATCH_PARENT, dp(44)));
+        commandBar = new LinearLayout(ime);
+        commandBar.setGravity(Gravity.CENTER_VERTICAL);
+        commandBar.setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        ImageButton dismiss = headerIconButton("ביטול הוראה", v -> endCommand(false));
+        ImageButton apply = headerIconButton("ביצוע הוראה", v -> endCommand(true));
+        dismiss.setImageDrawable(ui.materialIcon("back", palette.label));
+        apply.setImageDrawable(ui.materialIcon("send", palette.label));
+        commandLabel = new TextView(ime);
+        commandLabel.setHint("מה לעשות עם הטקסט?");
+        commandLabel.setTextColor(palette.label);
+        commandLabel.setHintTextColor(palette.hint);
+        commandLabel.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        commandLabel.setSingleLine();
+        commandLabel.setEllipsize(TextUtils.TruncateAt.START);
+        commandBar.addView(dismiss, new LayoutParams(dp(44), dp(44)));
+        commandBar.addView(commandLabel, new LayoutParams(0, -1, 1));
+        commandBar.addView(apply, new LayoutParams(dp(44), dp(44)));
+        headerStrip.addView(commandBar, new FrameLayout.LayoutParams(-1, -1));
+        candidates = new HorizontalScrollView(ime);
+        candidates.setHorizontalScrollBarEnabled(false);
+        candidateRow = new LinearLayout(ime);
+        candidateRow.setGravity(Gravity.CENTER_VERTICAL);
+        candidates.addView(candidateRow, new FrameLayout.LayoutParams(-2, -1));
+        headerStrip.addView(candidates, new FrameLayout.LayoutParams(-1, -1));
+        addView(headerStrip, new LayoutParams(LayoutParams.MATCH_PARENT, dp(46)));
+        translationBanner = new Button(ime);
+        translationBanner.setAllCaps(false);
+        translationBanner.setTextSize(13);
+        translationBanner.setTypeface(ui.medium);
+        translationBanner.setSingleLine();
+        translationBanner.setEllipsize(TextUtils.TruncateAt.END);
+        translationBanner.setPadding(dp(10), 0, dp(10), 0);
+        translationBanner.setStateListAnimator(null);
+        translationBanner.setOnClickListener(v -> {
+            choosingVoiceTarget = true;
+            setPanelMode(PanelMode.PICK_TARGET_LANG);
+        });
+        addView(translationBanner, new LayoutParams(-1, dp(34)));
 
         // Quick punctuation popup bar (toggled by long-pressing '.')
         quickPunctBar = new LinearLayout(ime);
@@ -427,7 +476,7 @@ final class KeyboardInputView extends LinearLayout {
         addView(quickPunctBar, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         // 2. Main Gboard Key Rows Container
-        keyContainer = new LinearLayout(ime);
+        keyContainer = new TypingSurface(ime);
         keyContainer.setOrientation(VERTICAL);
         keyContainer.setLayoutDirection(LAYOUT_DIRECTION_LTR);
         addView(keyContainer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
@@ -484,7 +533,7 @@ final class KeyboardInputView extends LinearLayout {
 
     void setModeForPreview(Mode targetMode) {
         mode = targetMode;
-        if (targetMode == Mode.HEBREW || targetMode == Mode.ENGLISH) {
+        if (targetMode == Mode.HEBREW || targetMode == Mode.ENGLISH || targetMode == Mode.PINYIN) {
             lastLetterMode = targetMode;
         }
         setPanelMode(PanelMode.KEYS);
@@ -505,6 +554,12 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     void onEditorStarted(EditorInfo info) {
+        editorGeneration++;
+        commandSource = null;
+        command = "";
+        pinyin = "";
+        choosingVoiceTarget = false;
+        updateToolbarVisuals();
         stopBackspaceRepeat();
         capsLock = false;
         if (panelMode != PanelMode.KEYS) setPanelMode(PanelMode.KEYS);
@@ -538,14 +593,15 @@ final class KeyboardInputView extends LinearLayout {
         else if (panelMode == PanelMode.SETTINGS) renderInlineSettings();
         else if (panelMode == PanelMode.PICK_SPOKEN_LANG) renderInlineLanguagePicker(true);
         else if (panelMode == PanelMode.PICK_TARGET_LANG) renderInlineLanguagePicker(false);
+        else if (panelMode == PanelMode.AI) renderAi();
         else renderInlineClipboard();
     }
 
     private int keyHeightPx() {
         int pref = options.getInt("kb-height", 1);
-        if (pref == 0) return dp(41);
-        if (pref == 2) return dp(51);
-        return dp(46); // Authentic Gboard portrait key height
+        if (pref == 0) return dp(48);
+        if (pref == 2) return dp(62);
+        return dp(56);
     }
 
     private boolean showKeyBorders() { return options.getBoolean("kb-borders", true); }
@@ -556,8 +612,8 @@ final class KeyboardInputView extends LinearLayout {
 
     private int expectedKeysHeightPx() {
         int kh = keyHeightPx();
-        int rowPitch = kh + dp(6);
-        int extraNum = (showNumberRow() && (mode == Mode.HEBREW || mode == Mode.ENGLISH))
+        int rowPitch = kh;
+        int extraNum = (showNumberRow() && (mode == Mode.HEBREW || mode == Mode.ENGLISH || mode == Mode.PINYIN))
                 ? (Math.max(dp(36), kh - dp(8)) + dp(5))
                 : 0;
         return extraNum + 4 * rowPitch + dp(4);
@@ -566,6 +622,7 @@ final class KeyboardInputView extends LinearLayout {
     void setPanelMode(PanelMode next) {
         pendingRebuildAfterBackspace = false;
         stopBackspaceRepeat();
+        if (next != PanelMode.PICK_TARGET_LANG) choosingVoiceTarget = false;
         panelMode = next;
         dismissKeyPreview();
         dismissQuickPunct();
@@ -584,6 +641,7 @@ final class KeyboardInputView extends LinearLayout {
             else if (next == PanelMode.SETTINGS) renderInlineSettings();
             else if (next == PanelMode.PICK_SPOKEN_LANG) renderInlineLanguagePicker(true);
             else if (next == PanelMode.PICK_TARGET_LANG) renderInlineLanguagePicker(false);
+            else if (next == PanelMode.AI) renderAi();
             else renderInlineClipboard();
         }
         updateToolbarVisuals();
@@ -600,13 +658,31 @@ final class KeyboardInputView extends LinearLayout {
     private void updateToolbarVisuals() {
         if (palette == null) palette = BridgeUi.resolveGboardPalette(ime, themeMode());
         boolean voiceStripActive = recording || busy;
-        idleHeaderRow.setVisibility(voiceStripActive ? GONE : VISIBLE);
+        boolean composing = !pinyin.isEmpty() && panelMode == PanelMode.KEYS && !voiceStripActive;
+        boolean custom = commandSource != null && !voiceStripActive;
+        idleHeaderRow.setVisibility(voiceStripActive || custom || composing ? GONE : VISIBLE);
+        candidates.setVisibility(composing ? VISIBLE : GONE);
+        commandBar.setVisibility(custom && !composing ? VISIBLE : GONE);
+        boolean translating = options.getInt("mode", 0) == 1;
+        String targetName = LanguageCatalog.shortLabel(LanguageCatalog.getTargetLanguage(options));
+        translationBanner.setVisibility(translating && !custom && panelMode == PanelMode.KEYS ? VISIBLE : GONE);
+        translationBanner.setEnabled(!voiceStripActive);
+        translationBanner.setBackground(pillSurface(palette.modKeyBg, 0, 16));
+        translationBanner.setTextColor(palette.label);
+        String target = LanguageCatalog.getTargetLanguage(options);
+        boolean fast = ("zh".equals(target) || "he".equals(target)) && options.getBoolean("fast-chinese", false);
+        String destination = "zh".equals(target) ? "סינית" : targetName;
+        String translationLabel = "תרגום קולי ל" + destination + (fast ? " · Qwen" : "");
+        translationBanner.setText(voiceStripActive ? translationLabel : translationLabel + "   ·   שינוי שפה  ⌄");
+        headerTranslateBtn.setSelected(translating);
+        headerTranslateBtn.setContentDescription(translating ? "כיבוי תרגום קולי ל" + targetName : "תרגום קולי");
         voiceHeaderRow.setVisibility(voiceStripActive ? VISIBLE : GONE);
 
         boolean drawerOpen = panelMode != PanelMode.KEYS;
         styleHeaderCircleButton(gridLauncherBtn, drawerOpen ? "chevron_down" : "grid", drawerOpen, true);
         styleHeaderCircleButton(headerClipboardBtn, "clipboard", panelMode == PanelMode.CLIPBOARD, false);
         styleHeaderCircleButton(headerTranslateBtn, "translate", options.getInt("mode", 0) == 1, false);
+        styleHeaderCircleButton(headerAiBtn, "ai", panelMode == PanelMode.AI, false);
         styleHeaderCircleButton(headerPolishBtn, "spark", options.getInt("mode", 0) == 2, false);
         styleHeaderCircleButton(headerSettingsBtn, "settings", panelMode == PanelMode.SETTINGS, false);
         styleHeaderCircleButton(headerMicBtn, "mic", false, false);
@@ -616,16 +692,14 @@ final class KeyboardInputView extends LinearLayout {
 
         int recMode = options.getInt("mode", 0);
         String spokenShort = LanguageCatalog.shortLabel(LanguageCatalog.getSpokenLanguage(options));
-        String chipLabel = recMode == 1
-                ? (spokenShort + " → " + LanguageCatalog.shortLabel(LanguageCatalog.getTargetLanguage(options)))
-                : (recMode == 2 ? (spokenShort + " · ליטוש") : spokenShort);
+        String chipLabel = recMode == 2 ? (spokenShort + " · ליטוש") : spokenShort;
         voiceLangChip.setText(chipLabel);
         voiceLangChip.setTextColor(palette.label);
         voiceLangChip.setBackground(pillSurface(palette.modKeyBg, 0, 14));
 
         voiceMicOrb.configureColors(palette.actionKeyBg, palette.actionKeyFg, recording, busy);
         if (busy && !recording) {
-            voiceStateLabel.setText("מתמלל...");
+            voiceStateLabel.setText(translating ? "מתמלל ומתרגם…" : recMode == 2 ? "מתמלל ומלטש…" : "מתמלל…");
         } else if (recording) {
             voiceStateLabel.setText("דבר עכשיו...");
         }
@@ -654,7 +728,7 @@ final class KeyboardInputView extends LinearLayout {
         } else {
             bgColor = Color.TRANSPARENT;
         }
-        BridgeUi.Icon icon = new BridgeUi.Icon(iconName, iconColor);
+        Drawable icon = ui.materialIcon(iconName, iconColor);
         if (!active && !subtlePillIdle) {
             icon.setAlpha(208); // Gboard 0.81 header icon visual weight
         }
@@ -674,7 +748,7 @@ final class KeyboardInputView extends LinearLayout {
         if (palette == null) palette = BridgeUi.resolveGboardPalette(ime, themeMode());
         keyContainer.removeAllViews();
         int kh = keyHeightPx();
-        if (showNumberRow() && (mode == Mode.HEBREW || mode == Mode.ENGLISH)) {
+        if (showNumberRow() && (mode == Mode.HEBREW || mode == Mode.ENGLISH || mode == Mode.PINYIN)) {
             int numH = Math.max(dp(36), kh - dp(8));
             keyContainer.addView(buildNumberRow(numH));
         }
@@ -687,7 +761,7 @@ final class KeyboardInputView extends LinearLayout {
             keyContainer.addView(buildWeightedLetterRow(row1, showNumberRow() ? null : NUMBER_ROW, kh, 0f, false, false, false, false));
             keyContainer.addView(buildWeightedLetterRow(HEBREW_ROWS[1], null, kh, 0f, false, false, false, false));
             keyContainer.addView(buildWeightedLetterRow(HEBREW_ROWS[2], null, kh, 0f, false, false, false, true));
-        } else if (mode == Mode.ENGLISH) {
+        } else if (mode == Mode.ENGLISH || mode == Mode.PINYIN) {
             keyContainer.addView(buildWeightedLetterRow(ENGLISH_ROWS[0], showNumberRow() ? null : NUMBER_ROW, kh, 0f, false, false, false, false));
             keyContainer.addView(buildWeightedLetterRow(ENGLISH_ROWS[1], null, kh, 50f, false, false, false, false));
             keyContainer.addView(buildWeightedLetterRow(ENGLISH_ROWS[2], null, kh, 0f, true, false, false, true));
@@ -701,6 +775,18 @@ final class KeyboardInputView extends LinearLayout {
             keyContainer.addView(buildWeightedLetterRow(SYMBOL_MORE_ROWS[2], null, kh, 0f, false, false, true, true));
         }
         keyContainer.addView(buildGboardBottomRow(kh));
+        // Draw smaller keycaps inside a contiguous touch grid, including the gaps.
+        for (int i = 0; i < keyContainer.getChildCount(); i++) {
+            LinearLayout row = (LinearLayout) keyContainer.getChildAt(i);
+            row.setPadding(0, 0, 0, 0);
+            for (int j = 0; j < row.getChildCount(); j++) {
+                View key = row.getChildAt(j);
+                if (key instanceof Space || key.getBackground() == null) continue;
+                int left = key.getPaddingLeft(), right = key.getPaddingRight(), top = key.getPaddingTop(), bottom = key.getPaddingBottom();
+                key.setBackground(new InsetDrawable(key.getBackground(), dp(3), dp(5), dp(3), dp(5)));
+                key.setPadding(left, top, right, bottom);
+            }
+        }
     }
 
     private boolean isEmailOrUriField() {
@@ -820,6 +906,16 @@ final class KeyboardInputView extends LinearLayout {
         int fg = (capsLock || shifted)
                 ? (palette.dark ? Color.WHITE : BridgeUi.ON_CONTAINER)
                 : palette.label;
+        if (mode == Mode.PINYIN) {
+            KeyView latin = createTextKey("ABC", "", kh, 14f, weight, bg, fg, 7f, false);
+            latin.setOnClickListener(v -> {
+                cancelPinyin();
+                mode = lastLetterMode = Mode.ENGLISH;
+                options.edit().putInt("kb-lang", 1).apply();
+                rebuildKeys();
+            });
+            return latin;
+        }
         ImageButton btn = createIconKey(iconKind, "Shift", kh, weight, bg, fg, 6f);
         btn.setOnClickListener(v -> {
             performHaptic();
@@ -913,11 +1009,12 @@ final class KeyboardInputView extends LinearLayout {
         row.setPadding(0, dp(3), 0, dp(4)); // Gboard bottom_row_bottom_gap_4dp
 
         boolean inSymbols = mode == Mode.SYMBOLS || mode == Mode.SYMBOLS_MORE;
-        String symLabel = inSymbols ? (lastLetterMode == Mode.ENGLISH ? "ABC" : "אבג") : "?123";
+        String symLabel = inSymbols ? (lastLetterMode == Mode.PINYIN ? "中文" : lastLetterMode == Mode.ENGLISH ? "ABC" : "אבג") : "?123";
         KeyView symBtn = createTextKey(symLabel, "", kh, 13.5f, 150f, palette.modKeyBg, palette.label, 999f, false);
         symBtn.setTypeface(ui.medium);
         symBtn.setOnClickListener(v -> {
             performHaptic();
+            cancelPinyin();
             mode = inSymbols ? lastLetterMode : Mode.SYMBOLS;
             rebuildKeys();
         });
@@ -933,9 +1030,11 @@ final class KeyboardInputView extends LinearLayout {
         }
         globeBtn.setOnClickListener(v -> {
             performHaptic();
-            lastLetterMode = (lastLetterMode == Mode.HEBREW) ? Mode.ENGLISH : Mode.HEBREW;
+            cancelPinyin();
+            lastLetterMode = lastLetterMode == Mode.HEBREW ? Mode.ENGLISH
+                    : lastLetterMode == Mode.ENGLISH && pinyinEnabled() ? Mode.PINYIN : Mode.HEBREW;
             mode = lastLetterMode;
-            options.edit().putInt("kb-lang", mode == Mode.ENGLISH ? 1 : 0).apply();
+            options.edit().putInt("kb-lang", mode == Mode.PINYIN ? 2 : mode == Mode.ENGLISH ? 1 : 0).apply();
             capsLock = false;
             syncEnglishAutoCaps();
             rebuildKeys();
@@ -1033,7 +1132,7 @@ final class KeyboardInputView extends LinearLayout {
 
     private String spaceLabel() {
         Mode display = (mode == Mode.SYMBOLS || mode == Mode.SYMBOLS_MORE) ? lastLetterMode : mode;
-        return display == Mode.ENGLISH ? "English" : "עברית";
+        return display == Mode.PINYIN ? "中文 · 拼音" : display == Mode.ENGLISH ? "English" : "עברית";
     }
 
     private String actionKeyIconKind() {
@@ -1079,7 +1178,6 @@ final class KeyboardInputView extends LinearLayout {
         b.setStateListAnimator(null);
         b.setBackground(ui.gboardKeyDrawable(fillColor, palette.keyShadow, radiusDp, bottomShadow, palette.ripple));
         LayoutParams lp = new LayoutParams(0, kh, weight);
-        lp.setMargins(dp(2.5f), 0, dp(2.5f), 0);
         b.setLayoutParams(lp);
         return b;
     }
@@ -1096,13 +1194,15 @@ final class KeyboardInputView extends LinearLayout {
         b.setContentDescription(desc);
         b.setScaleType(ImageView.ScaleType.CENTER);
         int iconPx = "globe".equals(iconKind) ? dp(20) : dp(22);
-        BridgeUi.Icon icon = new BridgeUi.Icon(iconKind, iconColor, iconPx);
+        Drawable icon = ui.materialIcon(iconKind, iconColor);
+        b.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        b.setMaxWidth(iconPx);
         b.setImageDrawable(icon);
-        b.setPadding(0, 0, 0, 0);
+        int pad = (kh - iconPx) / 2;
+        b.setPadding(dp(6), pad, dp(6), pad);
         b.setStateListAnimator(null);
         b.setBackground(ui.gboardKeyDrawable(fillColor, palette.keyShadow, radiusDp, false, palette.ripple));
         LayoutParams lp = new LayoutParams(0, kh, weight);
-        lp.setMargins(dp(2.5f), 0, dp(2.5f), 0);
         b.setLayoutParams(lp);
         return b;
     }
@@ -1279,9 +1379,7 @@ final class KeyboardInputView extends LinearLayout {
             }},
             {"clipboard", "לוח העתקה", false, (Runnable) () -> setPanelMode(PanelMode.CLIPBOARD)},
             {"translate", "תרגום חי", recMode == 1, (Runnable) () -> {
-                int next = recMode == 1 ? 0 : 1;
-                options.edit().putInt("mode", next).apply();
-                updateToolbarVisuals();
+                toggleTranslation();
                 renderAccessPointsGrid();
             }}
         };
@@ -1353,7 +1451,7 @@ final class KeyboardInputView extends LinearLayout {
             circle.setBackground(pillSurface(circleBg, 0, 99));
             ImageView iv = new ImageView(ime);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iv.setImageDrawable(new BridgeUi.Icon(iconKind, iconFg));
+            iv.setImageDrawable(ui.materialIcon(iconKind, iconFg));
             int pad = dp(12);
             iv.setPadding(pad, pad, pad, pad);
             circle.addView(iv, new FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER));
@@ -1396,8 +1494,8 @@ final class KeyboardInputView extends LinearLayout {
             String currentTarget = LanguageCatalog.getTargetLanguage(options);
             inlineBody.addView(sectionTitle("שפת תרגום"));
             inlineBody.addView(stringChipRow(
-                new String[]{"English", "עברית", "ערבית", "הינדי", "סינהלית", "פיליפינית"},
-                new String[]{"en", "he", "ar", "hi", "si", "fil"},
+                new String[]{"English", "עברית", "סינית", "ערבית", "הינדי", "סינהלית", "פיליפינית"},
+                new String[]{"en", "he", "zh", "ar", "hi", "si", "fil"},
                 currentTarget,
                 code -> {
                     LanguageCatalog.setTargetLanguage(options, code);
@@ -1411,8 +1509,8 @@ final class KeyboardInputView extends LinearLayout {
         String currentSpoken = LanguageCatalog.getSpokenLanguage(options);
         inlineBody.addView(sectionTitle("שפת דיבור"));
         inlineBody.addView(stringChipRow(
-            new String[]{"עברית", "English", "אוטומטי", "ערבית", "הינדי", "פיליפינית"},
-            new String[]{"he", "en", "auto", "ar", "hi", "fil"},
+            new String[]{"עברית", "English", "סינית", "אוטומטי", "ערבית", "הינדי", "פיליפינית"},
+            new String[]{"he", "en", "zh", "auto", "ar", "hi", "fil"},
             currentSpoken,
             code -> {
                 LanguageCatalog.setSpokenLanguage(options, code);
@@ -1422,6 +1520,11 @@ final class KeyboardInputView extends LinearLayout {
         ));
         inlineBody.addView(allLanguagesButton(currentSpoken, () -> setPanelMode(PanelMode.PICK_SPOKEN_LANG)));
 
+        inlineBody.addView(sectionTitle("תמלול ותרגום"));
+        inlineBody.addView(toggleCard("תמלול חי עם גיבוי מלא", options.getBoolean("live-first", true),
+                enabled -> options.edit().putBoolean("live-first", enabled).apply()));
+        inlineBody.addView(toggleCard("תרגום מהיר לסינית ולעברית · Qwen", options.getBoolean("fast-chinese", false),
+                enabled -> options.edit().putBoolean("fast-chinese", enabled).apply()));
         inlineBody.addView(sectionTitle("מנועי תמלול"));
         inlineBody.addView(buildEngineChipRow());
 
@@ -1466,6 +1569,18 @@ final class KeyboardInputView extends LinearLayout {
             }
         ));
 
+        inlineBody.addView(sectionTitle("שפות הקלדה"));
+        inlineBody.addView(toggleCard("סינית · 中文 (Pinyin)", pinyinEnabled(), enabled -> {
+            options.edit().putBoolean("kb-pinyin", enabled).apply();
+            if (enabled) loadPinyin();
+            else if (lastLetterMode == Mode.PINYIN) {
+                pinyin = "";
+                lastLetterMode = mode = Mode.HEBREW;
+                options.edit().putInt("kb-lang", 0).apply();
+                rebuildKeys();
+            }
+            renderInlineSettings();
+        }));
         inlineBody.addView(sectionTitle("העדפות הקלדה"));
         inlineBody.addView(toggleCard("גבולות מקשים (Gboard Key Borders)", showKeyBorders(), next -> {
             options.edit().putBoolean("kb-borders", next).apply();
@@ -1627,6 +1742,18 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private LinearLayout stringChipRow(String[] labels, String[] values, String selectedValue, StringChoiceConsumer onSelect) {
+        if (labels.length > 4) {
+            LinearLayout rows = new LinearLayout(ime);
+            rows.setOrientation(VERTICAL);
+            for (int offset = 0; offset < labels.length; offset += 4) {
+                int end = Math.min(labels.length, offset + 4);
+                LayoutParams layout = new LayoutParams(-1, -2);
+                if (offset > 0) layout.topMargin = dp(5);
+                rows.addView(stringChipRow(java.util.Arrays.copyOfRange(labels, offset, end),
+                        java.util.Arrays.copyOfRange(values, offset, end), selectedValue, onSelect), layout);
+            }
+            return rows;
+        }
         LinearLayout row = new LinearLayout(ime);
         row.setOrientation(HORIZONTAL);
         row.setLayoutDirection(LAYOUT_DIRECTION_RTL);
@@ -1692,7 +1819,10 @@ final class KeyboardInputView extends LinearLayout {
             card.setOnClickListener(v -> {
                 performHaptic();
                 if (isSpoken) LanguageCatalog.setSpokenLanguage(options, entry.code);
-                else LanguageCatalog.setTargetLanguage(options, entry.code);
+                else {
+                    LanguageCatalog.setTargetLanguage(options, entry.code);
+                    if (choosingVoiceTarget) options.edit().putInt("mode", 1).apply();
+                }
                 updateToolbarVisuals();
                 showStatus("נבחרה שפה: " + LanguageCatalog.shortLabel(entry.code));
                 setPanelMode(PanelMode.KEYS);
@@ -1720,7 +1850,7 @@ final class KeyboardInputView extends LinearLayout {
             card.addView(col, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
             if (selected) {
                 ImageView check = new ImageView(ime);
-                check.setImageDrawable(new BridgeUi.Icon("check", palette.actionKeyBg));
+                check.setImageDrawable(ui.materialIcon("check", palette.actionKeyBg));
                 card.addView(check, new LayoutParams(dp(18), dp(18)));
             }
             LayoutParams cLp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
@@ -1974,6 +2104,8 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void handleSpaceTap() {
+        if (finishPinyin()) return;
+        if (commandSource != null) { commitCharacter(" "); return; }
         long now = SystemClock.elapsedRealtime();
         InputConnection ic = ime.getCurrentInputConnection();
         if (doubleSpaceEnabled() && (now - lastSpaceTapMs) <= 320L && ic != null) {
@@ -1992,6 +2124,7 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void sendDpadKey(int keyCode) {
+        if (commandSource != null || !pinyin.isEmpty()) return;
         InputConnection ic = ime.getCurrentInputConnection();
         if (ic == null) return;
         ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
@@ -1999,6 +2132,17 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void commitAndSyncShift(String s) {
+        if (mode == Mode.PINYIN && s.matches("[a-z]") && !busy && !recording && EditorSelection.allowed(ime.getCurrentInputEditorInfo())) {
+            stopBackspaceRepeat();
+            if (pinyin.length() < 48) pinyin += s;
+            renderPinyin();
+            return;
+        }
+        if (mode == Mode.PINYIN) {
+            finishPinyin();
+            if (s.equals(".")) s = "。";
+            else if (s.equals(",")) s = "，";
+        }
         commitCharacter(s);
         if (mode == Mode.ENGLISH && !capsLock) {
             boolean before = shifted;
@@ -2033,6 +2177,11 @@ final class KeyboardInputView extends LinearLayout {
 
     private void commitCharacter(String s) {
         stopBackspaceRepeat();
+        if (commandSource != null) {
+            if (command.length() + s.length() <= 1200) command += s;
+            commandLabel.setText(command);
+            return;
+        }
         InputConnection ic = ime.getCurrentInputConnection();
         if (ic != null) ic.commitText(s, 1);
     }
@@ -2048,6 +2197,17 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void performBackspace() {
+        if (!pinyin.isEmpty()) {
+            pinyin = pinyin.substring(0, pinyin.length() - 1);
+            renderPinyin();
+            if (pinyin.isEmpty()) stopBackspaceRepeat();
+            return;
+        }
+        if (commandSource != null) {
+            if (!command.isEmpty()) command = command.substring(0, command.offsetByCodePoints(command.length(), -1));
+            commandLabel.setText(command);
+            return;
+        }
         InputConnection ic = ime.getCurrentInputConnection();
         if (ic == null) return;
         CharSequence selected = ic.getSelectedText(0);
@@ -2060,6 +2220,7 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void deletePreviousWord() {
+        if (commandSource != null || !pinyin.isEmpty()) { performBackspace(); return; }
         InputConnection ic = ime.getCurrentInputConnection();
         if (ic == null) return;
         CharSequence before = ic.getTextBeforeCursor(48, 0);
@@ -2078,6 +2239,8 @@ final class KeyboardInputView extends LinearLayout {
 
     private void performEnter() {
         stopBackspaceRepeat();
+        if (finishPinyin()) return;
+        if (commandSource != null) { endCommand(true); return; }
         InputConnection ic = ime.getCurrentInputConnection();
         if (ic == null) return;
         EditorInfo info = ime.getCurrentInputEditorInfo();
@@ -2163,12 +2326,13 @@ final class KeyboardInputView extends LinearLayout {
             return;
         }
         if (!client.hasAuth()) {
-            showStatus("יש להתחבר ל-Google או לסרוק QR באפליקציה.");
+            showStatus(BridgeClient.PRIVATE_PREVIEW ? "חברו את גרסת הבדיקה באפליקציה" : "יש להתחבר ל-Google או לסרוק QR באפליקציה.");
             openAppSettings.run();
             return;
         }
         try {
             if (panelMode != PanelMode.KEYS) setPanelMode(PanelMode.KEYS);
+            recordingEditor = editorGeneration;
             capture.start(ime, client.recordingDestination().scope(), () -> handler.post(() -> stopAndTranscribe(false)));
             recording = true;
             recordingStarted = SystemClock.elapsedRealtime();
@@ -2220,9 +2384,22 @@ final class KeyboardInputView extends LinearLayout {
 
         executor.execute(() -> {
             try {
-                JSONObject res = client.transcribe(audio, reqId, modeStr, lang, target, context, providers, (done, total) -> {});
+                JSONObject res = client.transcribe(audio, reqId, modeStr, lang, target, context, providers, (done, total) ->
+                        handler.post(() -> {
+                            if (!disposed && busy) voiceStateLabel.setText("translate".equals(modeStr)
+                                    ? "תמלול מלא ותרגום…" : "תמלול מלא של ההקלטה…");
+                        }));
                 String text = res.optString("output", "").trim();
                 handler.post(() -> {
+                    if ("translate".equals(modeStr) && !res.optBoolean("transformed") && !text.isEmpty()) {
+                        VoicePanel.saveCompleted(ime, appDraftPrefs, res.optString("transcript", text), true, audio.file());
+                        if (!disposed) {
+                            busy = false;
+                            updateToolbarVisuals();
+                            showStatus("התרגום נכשל. המקור נשמר באפליקציה");
+                        }
+                        return;
+                    }
                     if (disposed) {
                         if (!text.isEmpty()) saveTranscriptToAppDraftAndClipboard(text);
                         CaptureStorage.complete(ime, appDraftPrefs, appDraftPrefs.edit(), audio.file());
@@ -2235,9 +2412,8 @@ final class KeyboardInputView extends LinearLayout {
                         CaptureStorage.complete(ime, appDraftPrefs, appDraftPrefs.edit(), audio.file());
                         return;
                     }
-                    lastCommitted = text;
                     InputConnection ic = ime.getCurrentInputConnection();
-                    boolean canInsertDirect = ic != null
+                    boolean canInsertDirect = ic != null && recordingEditor == editorGeneration
                             && !fromScreenOffLimit
                             && ScreenRecordingGuard.isDeviceInteractive(ime)
                             && !ScreenRecordingGuard.isKeyguardLocked(ime);
@@ -2276,67 +2452,182 @@ final class KeyboardInputView extends LinearLayout {
         });
     }
 
-    private void polishActiveText() {
+    private void toggleTranslation() {
+        int next = options.getInt("mode", 0) == 1 ? 0 : 1;
+        options.edit().putInt("mode", next).apply();
+        handler.removeCallbacks(hideIdleBannerSoon);
+        idleStatusBanner.setVisibility(GONE);
+        idleIconsGroup.setVisibility(VISIBLE);
+        updateToolbarVisuals();
+        if (next == 0) headerTranslateBtn.setContentDescription("תרגום קולי");
+    }
+
+    private boolean pinyinEnabled() { return options.getBoolean("kb-pinyin", BridgeClient.PRIVATE_PREVIEW); }
+
+    private void loadPinyin() {
+        executor.execute(() -> {
+            PinyinLexicon.load(ime.getApplicationContext());
+            handler.post(() -> { if (!disposed && !pinyin.isEmpty()) renderPinyin(); });
+        });
+    }
+
+    private void renderPinyin() {
+        candidateRow.removeAllViews();
+        updateToolbarVisuals();
+        if (pinyin.isEmpty()) return;
+        addCandidate(new PinyinLexicon.Choice(pinyin, pinyin.length()), true);
+        for (var choice : PinyinLexicon.choices(pinyin)) addCandidate(choice, false);
+        candidates.scrollTo(0, 0);
+    }
+
+    private void addCandidate(PinyinLexicon.Choice choice, boolean literal) {
+        TextView option = new TextView(ime);
+        option.setText(choice.word());
+        option.setTextSize(literal ? 15 : 21);
+        option.setSingleLine();
+        option.setGravity(Gravity.CENTER);
+        option.setTextColor(palette.label);
+        option.setPadding(dp(13), 0, dp(13), 0);
+        if (literal) option.setBackground(pillSurface(palette.modKeyBg, 0, 16));
+        option.setOnClickListener(v -> {
+            performHaptic();
+            choosePinyin(choice);
+        });
+        candidateRow.addView(option, new LayoutParams(-2, dp(40)));
+    }
+
+    private void choosePinyin(PinyinLexicon.Choice choice) {
+        if (choice.consumed() > pinyin.length()) return;
+        pinyin = pinyin.substring(choice.consumed());
+        commitCharacter(choice.word());
+        renderPinyin();
+    }
+
+    private void cancelPinyin() {
+        // Switching layouts is not a selection of the top candidate.
+        if (pinyin.isEmpty()) return;
+        pinyin = "";
+        renderPinyin();
+    }
+
+    private boolean finishPinyin() {
+        if (pinyin.isEmpty()) return false;
+        var choices = PinyinLexicon.choices(pinyin);
+        choosePinyin(!choices.isEmpty() && choices.get(0).consumed() == pinyin.length() ? choices.get(0)
+                : new PinyinLexicon.Choice(pinyin, pinyin.length()));
+        return true;
+    }
+
+    private void renderAi() {
+        inlineBody.removeAllViews();
+        TextView title = sectionTitle("כלי AI לטקסט המסומן או לכל השדה");
+        title.setPadding(dp(4), 0, dp(4), dp(2));
+        inlineBody.addView(title);
+        LinearLayout row = null;
+        for (int i = 0; i < WritingAction.MENU.length; i++) {
+            WritingAction action = WritingAction.MENU[i];
+            if (i % 2 == 0) {
+                row = new LinearLayout(ime);
+                row.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+                inlineBody.addView(row, new LayoutParams(-1, dp(42)));
+            }
+            String label = action == WritingAction.TRANSLATE
+                    ? "תרגום ל" + LanguageCatalog.shortLabel(LanguageCatalog.getTargetLanguage(options)) : action.label;
+            Button b = ui.button(label, action.icon, false);
+            b.setTextSize(13);
+            b.setTextColor(palette.label);
+            b.setMinWidth(0);
+            b.setMinHeight(0);
+            b.setSingleLine();
+            b.setEllipsize(TextUtils.TruncateAt.END);
+            b.setPadding(dp(9), 0, dp(9), 0);
+            b.setBackground(pillSurface(palette.cardBg, palette.cardStroke, 15));
+            Drawable icon = ui.materialIcon(action.icon, palette.label);
+            icon.setBounds(0, 0, dp(20), dp(20));
+            b.setCompoundDrawablesRelative(icon, null, null, null);
+            b.setOnClickListener(v -> {
+                setPanelMode(PanelMode.KEYS);
+                beginEdit(action);
+            });
+            if (action == WritingAction.TRANSLATE) b.setOnLongClickListener(v -> {
+                choosingVoiceTarget = false;
+                setPanelMode(PanelMode.PICK_TARGET_LANG);
+                return true;
+            });
+            LayoutParams lp = new LayoutParams(0, dp(38), 1);
+            lp.setMargins(dp(3), dp(2), dp(3), dp(2));
+            row.addView(b, lp);
+        }
+        TextView note = sectionTitle("התרגום עם Google פועל במכשיר · עברית וסינית");
+        note.setPadding(dp(4), dp(2), dp(4), 0);
+        note.setGravity(Gravity.CENTER);
+        note.setTextSize(11);
+        inlineBody.addView(note);
+    }
+
+    private void polishActiveText() { beginEdit(WritingAction.POLISH); }
+
+    private void beginEdit(WritingAction action) {
         if (busy || recording) return;
-        InputConnection ic = ime.getCurrentInputConnection();
-        if (ic == null) return;
-        ExtractedText extracted = ic.getExtractedText(new ExtractedTextRequest(), 0);
-        String rawExt = (extracted != null && extracted.text != null) ? extracted.text.toString() : "";
-        String sanitized = BridgeAccessibilityService.sanitizeEditableText(
-                rawExt,
-                ime.getCurrentInputEditorInfo() != null ? ime.getCurrentInputEditorInfo().hintText : null,
-                false,
-                extracted != null ? extracted.selectionStart : -1,
-                extracted != null ? extracted.selectionEnd : -1,
-                false).trim();
-        String full = !sanitized.isEmpty() ? sanitized : lastCommitted.trim();
-        if (full.isEmpty()) {
-            showStatus("כתבו או הכתיבו טקסט כדי ללטש");
+        var selected = EditorSelection.capture(ime);
+        if (selected == null || selected.source().trim().isEmpty()) {
+            showStatus("בחרו טקסט או כתבו הודעה בשדה רגיל");
             return;
         }
-        if (!client.hasAuth()) {
-            showStatus("יש להתחבר לענן באפליקציה");
+        if (action != WritingAction.OFFLINE && !client.hasAuth()) {
+            showStatus("יש להתחבר באפליקציה");
             return;
         }
+        if (action == WritingAction.CUSTOM) {
+            commandSource = selected;
+            command = "";
+            commandLabel.setText("");
+            updateToolbarVisuals();
+            return;
+        }
+        runEdit(action, selected, "");
+    }
+
+    private void endCommand(boolean submit) {
+        EditorSelection selection = commandSource;
+        if (selection == null) return;
+        if (submit && command.trim().isEmpty()) return;
+        String instruction = command;
+        command = "";
+        commandLabel.setText("");
+        commandSource = null;
+        updateToolbarVisuals();
+        if (submit && selection.equals(EditorSelection.capture(ime))) runEdit(WritingAction.CUSTOM, selection, instruction);
+        else if (submit) showStatus("השדה השתנה. ההוראה בוטלה");
+    }
+
+    private void runEdit(WritingAction action, EditorSelection selection, String instruction) {
         busy = true;
         updateToolbarVisuals();
-        voiceStateLabel.setText("מלטש ניסוח...");
-
-        final String lang = LanguageCatalog.getSpokenLanguage(options);
-        final String target = LanguageCatalog.getTargetLanguage(options);
-        final String context = options.getString("context", "");
-
+        voiceStateLabel.setText(action.label + "…");
+        int generation = editorGeneration;
+        String lang = action == WritingAction.TRANSLATE ? "auto" : LanguageCatalog.getSpokenLanguage(options);
+        String target = LanguageCatalog.getTargetLanguage(options);
+        String context = options.getString("context", "");
         executor.execute(() -> {
             try {
-                JSONObject res = client.rewrite(full, UUID.randomUUID().toString(), "polish", lang, target, context);
-                String polished = res.optString("output", "").trim();
+                String output = action.execute(client, selection.source(), instruction, lang, target, context);
                 handler.post(() -> {
                     if (disposed) return;
                     busy = false;
                     updateToolbarVisuals();
-                    if (!polished.isEmpty()) {
-                        InputConnection cur = ime.getCurrentInputConnection();
-                        if (cur != null) {
-                            ExtractedText nowExt = cur.getExtractedText(new ExtractedTextRequest(), 0);
-                            if (nowExt != null && nowExt.text != null) {
-                                cur.beginBatchEdit();
-                                cur.setSelection(0, nowExt.text.length());
-                                cur.commitText(polished, 1);
-                                cur.endBatchEdit();
-                            } else {
-                                cur.commitText(polished, 1);
-                            }
-                            lastCommitted = polished;
-                            showStatus("הניסוח לוטש");
-                        }
+                    if (generation != editorGeneration || !selection.replace(ime, output)) {
+                        showStatus("השדה השתנה. הטקסט נשאר כפי שהוא");
+                    } else {
+                        showStatus(action == WritingAction.OFFLINE ? ui.translationBadge(palette.dark) : "הטקסט עודכן");
                     }
                 });
-            } catch (Exception err) {
+            } catch (Exception error) {
                 handler.post(() -> {
                     if (disposed) return;
                     busy = false;
                     updateToolbarVisuals();
-                    showStatus("הליטוש לא הושלם");
+                    showStatus(action == WritingAction.OFFLINE ? OfflineTranslation.error(error) : "הפעולה נכשלה. המקור נשמר");
                 });
             }
         });
@@ -2351,7 +2642,7 @@ final class KeyboardInputView extends LinearLayout {
         return checked;
     }
 
-    private void showStatus(String msg) {
+    private void showStatus(CharSequence msg) {
         idleStatusBanner.setText(msg);
         idleIconsGroup.setVisibility(GONE);
         idleStatusBanner.setVisibility(VISIBLE);
@@ -2441,6 +2732,9 @@ final class KeyboardInputView extends LinearLayout {
 
     private int dp(float v) { return ui.dp(v); }
 
+    // The input method uses a framework theme, not an AppCompat activity theme.
+    // AppCompat arrived transitively with the translator and is not the key renderer.
+    @android.annotation.SuppressLint("AppCompatCustomView")
     private static final class KeyView extends Button {
         private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private String hintGlyph = "";
@@ -2466,7 +2760,7 @@ final class KeyboardInputView extends LinearLayout {
             super.onDraw(canvas);
             if (!hintGlyph.isEmpty()) {
                 float d = getResources().getDisplayMetrics().density;
-                canvas.drawText(hintGlyph, getWidth() - 4.5f * d, 11f * d, hintPaint);
+                canvas.drawText(hintGlyph, getWidth() - 6f * d, 15.5f * d, hintPaint);
             }
         }
     }

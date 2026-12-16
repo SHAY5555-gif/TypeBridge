@@ -214,9 +214,9 @@ public final class MessageHintBugAndGboardUiTest extends InstrumentationTestCase
     }
 
     private LinearLayout findFirstLinearKeyContainer(KeyboardInputView kb) {
-        // KeyboardInputView children: [0]=headerStrip, [1]=quickPunctBar, [2]=keyContainer, [3]=inlineHost
-        if (kb.getChildCount() >= 3 && kb.getChildAt(2) instanceof LinearLayout) {
-            return (LinearLayout) kb.getChildAt(2);
+        // Status and translation rows can change position independently of the keys.
+        for (int i = 0; i < kb.getChildCount(); i++) {
+            if (kb.getChildAt(i) instanceof TypingSurface keys) return keys;
         }
         return null;
     }

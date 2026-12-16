@@ -64,7 +64,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         getInstrumentation().waitForIdleSync();
     }
     @Override protected void tearDown() throws Exception {
-        if(activity!=null) { getInstrumentation().runOnMainSync(()->activity.finish()); getInstrumentation().waitForIdleSync(); }
+        if(activity!=null) finishAndAwaitDraft();
         running=false; if(server!=null)server.close();
         for(var entry:saved.entrySet()) {
             SharedPreferences.Editor edit=context.getSharedPreferences(entry.getKey(),0).edit().clear();
@@ -188,11 +188,16 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         assertEquals(1,sends.get());assertTrue(receiptQueries.get()>0);assertEquals(value,text());
     }
 
-    private String prepareMultipart(String id) throws Exception {
-        getInstrumentation().runOnMainSync(()->activity.finish());
+    private void finishAndAwaitDraft() throws InterruptedException {
+        if (!activity.isDestroyed()) getInstrumentation().runOnMainSync(()->activity.finish());
         long until=android.os.SystemClock.elapsedRealtime()+10000;
         while(!activity.isDestroyed() && android.os.SystemClock.elapsedRealtime()<until) Thread.sleep(50);
         assertTrue("Previous Activity finished writing its draft",activity.isDestroyed());
+        getInstrumentation().waitForIdleSync();
+    }
+
+    private String prepareMultipart(String id) throws Exception {
+        finishAndAwaitDraft();
         String value="x ".repeat(BridgeClient.PASTE_PART_LIMIT/2)+"Synthetic suffix";
         BridgeClient client=new BridgeClient(context);
         String target="desktop-ui-test";

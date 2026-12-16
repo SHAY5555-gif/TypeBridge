@@ -113,14 +113,16 @@ test('edits keep paragraphs, honor custom instructions, and do not reuse a prior
   assert.equal(r.output, '• אחת\n• שתיים');
 });
 
-test('a partial and a close cannot be mistaken for a final commit, and duplicate timestamp events are ignored', async () => {
+test('a partial and a close cannot be mistaken for a final commit, and only aligned commits are consumed', async () => {
   for (const committed of [false, true]) {
     class Socket extends EventTarget {
       constructor() { super(); queueMicrotask(() => this.dispatchEvent(new Event('open'))); }
       close() {}
       send(raw) {
         const msg = JSON.parse(raw);
-        const emit = (message_type, text) => this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ message_type, text }) }));
+        const emit = (message_type, text) => this.dispatchEvent(new MessageEvent('message', {
+          data: JSON.stringify({ message_type, text, words: [{ type: 'word', start: 0, end: 0.01 }] }),
+        }));
         if (!msg.commit) return emit('partial_transcript', 'hello');
         if (!committed) return this.dispatchEvent(new Event('close'));
         emit('committed_transcript', 'hello there');
@@ -130,10 +132,39 @@ test('a partial and a close cannot be mistaken for a final commit, and duplicate
     const manager = createLiveStreamManager({ getApiKey: () => 'fixture', WebSocketImpl: Socket });
     const { sessionId } = manager.startSession();
     await Promise.resolve();
-    assert.equal(manager.pushChunk(sessionId, { pcmBase64: 'AAAA' }).partialText, 'hello');
+    assert.equal(manager.pushChunk(sessionId, { pcmBase64: 'AAAAAA==' }).partialText, 'hello');
     if (committed) assert.equal((await manager.finishSession(sessionId)).rawText, 'hello there');
     else await assert.rejects(manager.finishSession(sessionId), /LIVE_INCOMPLETE/);
     assert.throws(() => manager.pushChunk(sessionId), /LIVE_SESSION_NOT_FOUND/);
+    manager.closeAll();
+  }
+});
+
+test('missing speech at either end or between timed words fails closed, quiet pauses do not', async () => {
+  const first = { type: 'word', start: 0.05, end: 1 };
+  const last = { type: 'word', start: 2, end: 3 };
+  for (const [words, pause, accepted] of [
+    [[first], true, false], [[last], true, false], [[first, last], false, false],
+    [[], true, false], [[{ ...first, end: 300 }], true, false], [[first, last], true, true],
+  ]) {
+    class Socket extends EventTarget {
+      constructor() { super(); queueMicrotask(() => this.dispatchEvent(new Event('open'))); }
+      close() {}
+      send(raw) {
+        if (!JSON.parse(raw).commit) return;
+        this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({
+          message_type: 'committed_transcript_with_timestamps', text: 'hello', words,
+        }) }));
+      }
+    }
+    const manager = createLiveStreamManager({ getApiKey: () => 'fixture', WebSocketImpl: Socket });
+    const { sessionId } = manager.startSession();
+    const loud = Buffer.alloc(32000, 5).toString('base64');
+    manager.pushChunk(sessionId, { pcmBase64: loud });
+    manager.pushChunk(sessionId, { pcmBase64: pause ? Buffer.alloc(32000).toString('base64') : loud });
+    const result = manager.finishSession(sessionId, { tailPcmBase64: loud });
+    if (accepted) assert.equal((await result).rawText, 'hello');
+    else await assert.rejects(result, /LIVE_REQUIRES_FULL/);
     manager.closeAll();
   }
 });

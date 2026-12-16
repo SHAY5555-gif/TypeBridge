@@ -55,7 +55,7 @@ const DEFAULT_SNAPSHOT = {
     cloudSyncEnabled: true,
     doubleTapCtrlToggle: false,
     casualStyle: 'casual',
-    liveMode: 'per_language',
+    liveMode: 'always',
     liveLanguages: ['en'],
     isCurrentLanguageLive: false,
     pasteTargetMode: 'local',

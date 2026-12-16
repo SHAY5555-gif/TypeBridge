@@ -9,6 +9,13 @@ import java.util.HashMap;
 
 @SuppressWarnings("deprecation")
 public final class RemotePairingTest extends InstrumentationTestCase {
+    private static String checkPairedStatus(JSONObject status) throws Exception {
+        // A paired device receives the minimal status view, never the admin view.
+        assertEquals(2, status.length());
+        assertNotNull(status.getJSONArray("providers"));
+        return status.getJSONObject("desktop").getString("id");
+    }
+
     public void testEncryptedConnectionWithoutDesktopInput() throws Exception {
         Context context=getInstrumentation().getTargetContext();
         var prefs=context.getSharedPreferences("connection",0);
@@ -28,14 +35,13 @@ public final class RemotePairingTest extends InstrumentationTestCase {
                 assertEquals("queued", delivery.getString("state"));
             }
             JSONObject status=client.status();
-            assertEquals("TypeBridge",status.getString("name"));
-            assertTrue(status.getString("version").matches("\\d+\\.\\d+\\.\\d+"));
+            String receiver = checkPairedStatus(status);
             assertTrue(client.token().length()>=32);
             assertEquals(qr.getString("relay"),client.url());
             assertEquals(qr.getString("room"),prefs.getString("room",""));
             client.save(client.url(),client.token());
             assertEquals(qr.getString("room"),prefs.getString("room",""));
-            assertEquals(status.getString("version"),client.status().getString("version"));
+            assertEquals(receiver, checkPairedStatus(client.status()));
             // Status and pairing only. Never enqueue text to the user's foreground.
             JSONObject expired=new JSONObject(qr.toString()).put("expiresAt",1);
             String expiredRaw="typebridge://pair?data="+RemoteCrypto.encode(expired.toString().getBytes(StandardCharsets.UTF_8));
@@ -63,7 +69,8 @@ public final class RemotePairingTest extends InstrumentationTestCase {
         Context context=getInstrumentation().getTargetContext();
         BridgeClient client=new BridgeClient(context);
         JSONObject status=client.status();
-        assertEquals("TypeBridge",status.getString("name"));
+        if (client.hasEncryptedDesktop()) checkPairedStatus(status);
+        else assertEquals("TypeBridge",status.getString("name"));
         boolean qwen=false, scribe=false;
         var providers=status.getJSONArray("providers");
         for(int i=0;i<providers.length();i++) {

@@ -64,6 +64,16 @@ On Windows, `./scripts/build-android.ps1 -WithDeviceTests` runs those Gradle tas
 
 For distribution, provide the existing keystore and `release.properties` in a private directory selected by `TYPEBRIDGE_ANDROID_SIGNING_DIR`. The fallback location is the ignored `android/signing/`. Build with `gradle -p android assembleRelease bundleRelease`. The APK in `app/build/outputs/apk/release` is for direct installation. Google Play takes the AAB in `app/build/outputs/bundle/release`. For the new Play listing use `gradle -p android -PmobileStore assembleRelease bundleRelease` and generate its black 512 px store icon with `node scripts/generate-android-icons.mjs` (output `.local/play-store-assets/icon-512.png`). Use `-MobileStore` with the USB connection script for this package. Verify the APK with `apksigner verify --verbose --print-certs`. Check package ID, version code and certificate before any in-place update. Direct and Play installs can use different app-signing keys. Uninstalling can erase recordings and drafts.
 
+### Live dictation and keyboard testing
+
+With ElevenLabs selected alone, dictation starts streaming during capture. A local check compares word timestamps with audio activity before accepting the final text. Mixed or unclear text, missing speech, incomplete streams and failed checks use the full local recording. Audio activity is a heuristic and may include background noise. In the Android app, disable live dictation to use the full recording every time. The desktop respects existing choices. See [the data flow](docs/PRIVACY.md) before enabling providers.
+
+For a side-by-side test build use `assemblePreview -PpreviewOrigin=https://preview.example.invalid` with your own protected Preview origin. Pair only with a private test code. The test app has separate storage and a separate keyboard registration. The protected API supports voice and editing without a desktop delivery queue.
+
+For a portable Windows trial, run `./scripts/package-windows.ps1 -Preview` from a clean commit. Extract the ZIP and start `TypeBridgePreview.exe`. It uses a separate local profile, receiver and provider store. Configure the test providers in Settings. Cloud connections, startup registration and automatic updates are disabled. Exit the regular desktop app before using global shortcuts in the trial.
+
+On Android, tap the translation icon to toggle voice translation. Tap the target banner to change languages. Use AI to translate or edit selected text, or the whole field if nothing is selected. Fast translation for Chinese and Hebrew uses Qwen MT when enabled. [Google Translate](https://cloud.google.com/translate) powers the separate on-device translation action. Download both language models in Settings before going offline. This offline action translates typed text between Hebrew and Chinese. Voice, online translation and other AI actions need network access.
+
 ## iPhone
 
 Open `ios/TypeBridge.xcodeproj` in Xcode. Version 1.0 is the native Swift recording and remote-paste companion. Scan or paste a desktop invitation, record or type a draft, review it, then send it to the active field on the paired computer. The standalone keyboard is planned for a later update.

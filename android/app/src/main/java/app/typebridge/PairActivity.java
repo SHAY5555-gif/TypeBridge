@@ -17,13 +17,15 @@ public final class PairActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (BridgeClient.PRIVATE_PREVIEW) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         BridgeUi ui = new BridgeUi(this);
         LinearLayout content = ui.column();
         content.setPadding(32, 60, 32, 40);
         content.setBackgroundColor(BridgeUi.PAPER);
         content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        content.addView(ui.text("חיבור למחשב אורח", 26, BridgeUi.INK));
-        status = ui.text("סרקו קוד QR כדי לחבר את הטלפון למחשב אחר. לחיבור אוטומטי למחשבים שלכם מספיק להתחבר לאותו חשבון Google.", 15, BridgeUi.MUTED);
+        content.addView(ui.text(BridgeClient.PRIVATE_PREVIEW ? "TypeBridge Preview" : "חיבור למחשב אורח", 26, BridgeUi.INK));
+        status = ui.text(BridgeClient.PRIVATE_PREVIEW ? "סרקו את קוד החיבור הפרטי של גרסת הבדיקה."
+                : "סרקו קוד QR כדי לחבר את הטלפון למחשב אחר. לחיבור אוטומטי למחשבים שלכם מספיק להתחבר לאותו חשבון Google.", 15, BridgeUi.MUTED);
         content.addView(status);
         scanner = new DecoratedBarcodeView(this);
         scanner.setStatusText("");
@@ -44,6 +46,24 @@ public final class PairActivity extends Activity {
     }
 
     private void accept(String raw) {
+        if (BridgeClient.PRIVATE_PREVIEW && raw != null && raw.startsWith("tbp1.")) {
+            consumed = true;
+            scanner.pause();
+            status.setText("בודק את קוד החיבור…");
+            new Thread(() -> {
+                try {
+                    new BridgeClient(this).connectPreview(raw);
+                    runOnUiThread(() -> { Toast.makeText(this, "גרסת הבדיקה מחוברת", Toast.LENGTH_SHORT).show(); finish(); });
+                } catch (Exception e) {
+                    runOnUiThread(() -> {
+                        status.setText("החיבור נכשל. בדקו את הרשת ואת תוקף הקוד.");
+                        consumed = false;
+                        if (!isFinishing() && !isDestroyed() && hasWindowFocus()) scanner.resume();
+                    });
+                }
+            }, "TypeBridge-preview").start();
+            return;
+        }
         if (RemoteCrypto.isCloudQr(raw)) {
             final RemoteCrypto.CloudQrInvite invite;
             try { invite = RemoteCrypto.parseCloudQr(raw); }

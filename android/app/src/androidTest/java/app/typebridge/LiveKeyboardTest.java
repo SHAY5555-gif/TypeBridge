@@ -1,0 +1,232 @@
+package app.typebridge;
+
+import android.content.Context;
+import android.inputmethodservice.InputMethodService;
+import android.os.SystemClock;
+import android.test.InstrumentationTestCase;
+import android.text.InputType;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import java.util.ArrayList;
+import java.util.List;
+
+@SuppressWarnings("deprecation")
+public final class LiveKeyboardTest extends InstrumentationTestCase {
+    private Context context() { return getInstrumentation().getTargetContext(); }
+
+    private static final class Host extends InputMethodService {
+        private final EditorInfo info = new EditorInfo();
+        private final EditText editor;
+        private final InputConnection connection;
+        Host(Context context) {
+            attachBaseContext(context);
+            editor = new EditText(context);
+            editor.setInputType(InputType.TYPE_CLASS_TEXT);
+            connection = editor.onCreateInputConnection(info);
+        }
+        @Override public EditorInfo getCurrentInputEditorInfo() { return info; }
+        @Override public InputConnection getCurrentInputConnection() { return connection; }
+    }
+
+    public void testSkippedSpeechForcesFullRecordingEvenWhenTheTextLooksClear() throws Exception {
+        byte[] loud = new byte[32000];
+        java.util.Arrays.fill(loud, (byte) 5);
+        byte[] quiet = new byte[32000];
+        org.json.JSONArray first = new org.json.JSONArray("[{\"type\":\"word\",\"start\":0,\"end\":1}]");
+        org.json.JSONArray last = new org.json.JSONArray("[{\"type\":\"word\",\"start\":2,\"end\":3}]");
+        for (int missing = 0; missing < 4; missing++) {
+            SpeechCoverage sample = new SpeechCoverage();
+            sample.add(loud, loud.length);
+            sample.add(missing == 2 ? loud : quiet, loud.length);
+            sample.add(loud, loud.length);
+            if (missing != 0) sample.account(first);
+            if (missing != 1) sample.account(last);
+            assertEquals(missing == 3, sample.complete());
+        }
+        SpeechCoverage invalid = new SpeechCoverage();
+        invalid.account(null);
+        assertFalse(invalid.complete());
+    }
+
+    public void testPinyinPrefixesAndPhrases() {
+        PinyinLexicon.load(context());
+        assertEquals("你好", PinyinLexicon.choices("nihao").get(0).word());
+        assertEquals("谢谢", PinyinLexicon.choices("xiexie").get(0).word());
+        assertTrue(PinyinLexicon.choices("nihao").contains(new PinyinLexicon.Choice("你", 2)));
+        assertTrue(PinyinLexicon.choices("").isEmpty());
+    }
+
+    public void testSelectedTextCannotOverwriteNewerTextOrPasswords() throws Throwable {
+        runTestOnUiThread(() -> {
+            Host host = new Host(context());
+            host.editor.setText("left middle right");
+            host.editor.setSelection(5, 11);
+            EditorSelection selected = EditorSelection.capture(host);
+            assertNotNull(selected);
+            assertEquals("middle", selected.source());
+            assertTrue(selected.replace(host, "center"));
+            assertEquals("left center right", host.editor.getText().toString());
+            assertFalse(selected.replace(host, "stale"));
+            host.editor.setSelection(3);
+            EditorSelection all = EditorSelection.capture(host);
+            assertEquals("left center right", all.source());
+            host.editor.append("!");
+            assertFalse(all.replace(host, "stale"));
+            for (int variation : new int[]{InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                    InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD}) {
+                host.info.inputType = InputType.TYPE_CLASS_TEXT | variation;
+                assertNull(EditorSelection.capture(host));
+            }
+            host.info.inputType = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD;
+            assertNull(EditorSelection.capture(host));
+        });
+    }
+
+    private static void touch(TypingSurface keys, long down, int delay, int action, int... ids) {
+        var props = new MotionEvent.PointerProperties[ids.length];
+        var coords = new MotionEvent.PointerCoords[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            props[i] = new MotionEvent.PointerProperties();
+            props[i].id = ids[i];
+            props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            coords[i] = new MotionEvent.PointerCoords();
+            coords[i].x = ids[i] * 100 + 50;
+            coords[i].y = 40;
+            coords[i].pressure = 1;
+        }
+        MotionEvent event = MotionEvent.obtain(down, down + delay, action, ids.length, props, coords,
+                0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+        try { assertTrue(keys.dispatchTouchEvent(event)); }
+        finally { event.recycle(); }
+    }
+
+    public void testOverlappingPointersCommitInDownOrderAndCancelCleanly() throws Throwable {
+        runTestOnUiThread(() -> {
+            TypingSurface keys = new TypingSurface(context());
+            keys.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            List<Integer> committed = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                final int letter = i;
+                View key = new View(context());
+                key.setOnTouchListener((v, event) -> {
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP) committed.add(letter);
+                    return true;
+                });
+                keys.addView(key, new LinearLayout.LayoutParams(100, 80));
+            }
+            keys.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(80, View.MeasureSpec.EXACTLY));
+            keys.layout(0, 0, 300, 80);
+            for (boolean reverse : new boolean[]{true, false}) {
+                long start = SystemClock.uptimeMillis();
+                touch(keys, start, 0, MotionEvent.ACTION_DOWN, 0);
+                touch(keys, start, 3, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 0, 1);
+                assertEquals(java.util.Collections.singletonList(0), committed);
+                touch(keys, start, 8, MotionEvent.ACTION_POINTER_UP | ((reverse ? 1 : 0) << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 0, 1);
+                touch(keys, start, 11, MotionEvent.ACTION_UP, reverse ? 0 : 1);
+                assertEquals(java.util.Arrays.asList(0, 1), committed);
+                committed.clear();
+            }
+            long start = SystemClock.uptimeMillis();
+            touch(keys, start, 0, MotionEvent.ACTION_DOWN, 0);
+            touch(keys, start, 2, MotionEvent.ACTION_POINTER_DOWN | 256, 0, 1);
+            touch(keys, start, 5, MotionEvent.ACTION_POINTER_DOWN | 512, 0, 1, 2);
+            touch(keys, start, 9, MotionEvent.ACTION_CANCEL, 0, 1, 2);
+            assertEquals(java.util.Arrays.asList(0, 1), committed);
+        });
+    }
+
+    private static View find(View root, String desc) {
+        if (desc.contentEquals(String.valueOf(root.getContentDescription()))) return root;
+        if (root instanceof android.widget.TextView text && desc.contentEquals(text.getText())) return root;
+        if (root instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View match = find(group.getChildAt(i), desc);
+                if (match != null) return match;
+            }
+        }
+        return null;
+    }
+
+    public void testKeyFeedbackResetsImmediatelyOnRelease() throws Throwable {
+        runTestOnUiThread(() -> {
+            var key = new BridgeUi(context()).gboardKeyDrawable(0xffffffff, 0xff333333, 6, true, 0x66000000);
+            var bitmap = android.graphics.Bitmap.createBitmap(90, 120, android.graphics.Bitmap.Config.ARGB_8888);
+            var canvas = new android.graphics.Canvas(bitmap);
+            key.setBounds(0, 0, 90, 120);
+            key.draw(canvas);
+            int idle = bitmap.getPixel(45, 60);
+            key.setState(new int[]{android.R.attr.state_pressed});
+            key.draw(canvas);
+            assertTrue(idle != bitmap.getPixel(45, 60));
+            key.setState(new int[0]);
+            key.setVisible(false, false);
+            key.setVisible(true, true);
+            key.draw(canvas);
+            assertEquals(idle, bitmap.getPixel(45, 60));
+        });
+    }
+
+    public void testLeavingPinyinDoesNotSelectAnUnconfirmedWord() throws Throwable {
+        PinyinLexicon.load(context());
+        runTestOnUiThread(() -> {
+            var options = context().getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+            int previous = options.getInt("kb-lang", 0);
+            boolean had = options.contains("kb-lang");
+            Host host = new Host(context());
+            KeyboardInputView keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.setModeForPreview(KeyboardInputView.Mode.PINYIN);
+                assertTrue(find(keyboard, "n").performClick());
+                assertTrue(find(keyboard, "החלפת שפה").performClick());
+                assertEquals("", host.editor.getText().toString());
+                assertTrue(find(keyboard, "ש").performClick());
+                assertEquals("ש", host.editor.getText().toString());
+            } finally {
+                keyboard.dispose();
+                if (had) options.edit().putInt("kb-lang", previous).apply();
+                else options.edit().remove("kb-lang").apply();
+            }
+        });
+    }
+
+    public void testTranslationStateAndToolbarSurviveRecreation() throws Throwable {
+        runTestOnUiThread(() -> {
+            var options = context().getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+            int previous = options.getInt("mode", 0);
+            boolean had = options.contains("mode");
+            options.edit().putInt("mode", 0).apply();
+            Host host = new Host(context());
+            KeyboardInputView keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                assertNotNull(find(keyboard, "כלי AI"));
+                View translate = find(keyboard, "תרגום קולי");
+                assertNotNull(translate);
+                assertFalse(translate.isSelected());
+                assertTrue(translate.performClick());
+                assertTrue(translate.isSelected());
+                assertEquals(1, options.getInt("mode", -1));
+                String active = translate.getContentDescription().toString();
+                assertTrue(active.contains(LanguageCatalog.shortLabel(LanguageCatalog.getTargetLanguage(options))));
+                keyboard.dispose();
+                keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+                View restored = find(keyboard, active);
+                assertNotNull(restored);
+                assertTrue(restored.isSelected());
+                assertTrue(restored.performClick());
+                assertFalse(restored.isSelected());
+                assertEquals(0, options.getInt("mode", -1));
+            } finally {
+                keyboard.dispose();
+                if (had) options.edit().putInt("mode", previous).apply();
+                else options.edit().remove("mode").apply();
+            }
+        });
+    }
+}
