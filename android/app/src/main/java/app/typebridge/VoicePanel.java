@@ -102,6 +102,7 @@ final class VoicePanel extends LinearLayout {
         LayoutParams historySpace = new LayoutParams(dp(42), dp(42)); historySpace.setMarginStart(dp(8));
         header.addView(historyButton, historySpace);
         TextView brand = label(BridgeClient.PRIVATE_PREVIEW ? "TypeBridge Preview" : "TypeBridge", BridgeClient.PRIVATE_PREVIEW ? 17 : 21, BridgeUi.INK); brand.setTypeface(ui.medium); brand.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        BridgeUi.fitLabel(brand, 10, BridgeClient.PRIVATE_PREVIEW ? 17 : 21);
         header.addView(brand, new LayoutParams(0, dp(42), 1));
         ImageView mark = new ImageView(context);
         mark.setImageDrawable(ui.materialIcon("mic_filled", BridgeUi.ACCENT));
@@ -148,7 +149,10 @@ final class VoicePanel extends LinearLayout {
 
         choices = row();
         languageButton = ui.button("", null, false); modeButton = ui.button("", null, false);
-        languageButton.setTextSize(13.5f); modeButton.setTextSize(13.5f);
+        for (Button b : new Button[]{languageButton, modeButton}) {
+            b.setPadding(dp(8), 0, dp(8), 0);
+            BridgeUi.fitLabel(b, 10, 14);
+        }
         languageButton.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x220B57D0), ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 20, 1f), ui.surface(Color.BLACK, 20)));
         modeButton.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x220B57D0), ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 20, 1f), ui.surface(Color.BLACK, 20)));
         languageButton.setContentDescription("שפת הדיבור"); modeButton.setContentDescription("מצב כתיבה");
@@ -157,7 +161,8 @@ final class VoicePanel extends LinearLayout {
         choices.addView(languageButton, weight(40)); LayoutParams option = weight(40); option.setMarginStart(dp(8)); choices.addView(modeButton, option);
         addView(choices);
         engineButton = ui.button("", null, false);
-        engineButton.setTextSize(13f);
+        engineButton.setPadding(dp(10), 0, dp(10), 0);
+        BridgeUi.fitLabel(engineButton, 10, 13);
         engineButton.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x220B57D0), ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 20, 1f), ui.surface(Color.BLACK, 20)));
         engineButton.setContentDescription("מנוע תמלול");
         engineButton.setOnClickListener(v -> chooseEngine());
@@ -282,7 +287,7 @@ final class VoicePanel extends LinearLayout {
     private LayoutParams weight(int height) { return new LayoutParams(0, height < 0 ? height : dp(height), 1); }
     private String language() { return LanguageCatalog.getSpokenLanguage(preferences); }
     private String target() { return LanguageCatalog.getTargetLanguage(preferences); }
-    private String targetLabel() { return LanguageCatalog.shortLabel(target()); }
+    private String targetLabel() { return BridgeUi.compactLanguage(target()); }
     private String providerLabel(String id) {
         for (String[] provider : PROVIDERS) {
             if (provider[0].equals(id)) {
@@ -306,7 +311,7 @@ final class VoicePanel extends LinearLayout {
     }
     private void refreshChoices() {
         modeIndex = Math.max(0, Math.min(2, preferences.getInt("mode", 0)));
-        languageButton.setText(LanguageCatalog.shortLabel(language()) + "  ⌄");
+        languageButton.setText(BridgeUi.compactLanguage(language()) + "  ⌄");
         modeButton.setText((modeIndex==1 ? "תרגום ל" + targetLabel() : modeIndex==2 ? "תמלול מלוטש" : "תמלול") + "  ⌄");
         engineButton.setText(engineSummary() + "  ⌄");
     }

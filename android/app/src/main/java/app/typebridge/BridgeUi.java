@@ -329,6 +329,17 @@ final class BridgeUi {
         return v;
     }
 
+    static void fitLabel(TextView label, int minSp, int maxSp) {
+        label.setMaxLines(1);
+        label.setHorizontallyScrolling(false);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setAutoSizeTextTypeUniformWithConfiguration(minSp, maxSp, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+    }
+
+    static String compactLanguage(String code) {
+        return "zh".equals(code) ? "סינית" : LanguageCatalog.shortLabel(code);
+    }
+
     Button button(String text, String icon, boolean primary) {
         Button b = new Button(context);
         b.setText(text);

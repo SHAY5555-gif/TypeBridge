@@ -456,8 +456,7 @@ final class KeyboardInputView extends LinearLayout {
         translationBanner.setAllCaps(false);
         translationBanner.setTextSize(13);
         translationBanner.setTypeface(ui.medium);
-        translationBanner.setSingleLine();
-        translationBanner.setEllipsize(TextUtils.TruncateAt.END);
+        BridgeUi.fitLabel(translationBanner, 10, 13);
         translationBanner.setPadding(dp(10), 0, dp(10), 0);
         translationBanner.setStateListAnimator(null);
         translationBanner.setOnClickListener(v -> {
@@ -671,9 +670,9 @@ final class KeyboardInputView extends LinearLayout {
         translationBanner.setTextColor(palette.label);
         String target = LanguageCatalog.getTargetLanguage(options);
         boolean fast = ("zh".equals(target) || "he".equals(target)) && options.getBoolean("fast-chinese", false);
-        String destination = "zh".equals(target) ? "סינית" : targetName;
+        String destination = BridgeUi.compactLanguage(target);
         String translationLabel = "תרגום קולי ל" + destination + (fast ? " · Qwen" : "");
-        translationBanner.setText(voiceStripActive ? translationLabel : translationLabel + "   ·   שינוי שפה  ⌄");
+        translationBanner.setText(voiceStripActive ? translationLabel : translationLabel + "  ·  שינוי שפה ⌄");
         headerTranslateBtn.setSelected(translating);
         headerTranslateBtn.setContentDescription(translating ? "כיבוי תרגום קולי ל" + targetName : "תרגום קולי");
         voiceHeaderRow.setVisibility(voiceStripActive ? VISIBLE : GONE);
@@ -2532,15 +2531,15 @@ final class KeyboardInputView extends LinearLayout {
                 inlineBody.addView(row, new LayoutParams(-1, dp(42)));
             }
             String label = action == WritingAction.TRANSLATE
-                    ? "תרגום ל" + LanguageCatalog.shortLabel(LanguageCatalog.getTargetLanguage(options)) : action.label;
+                    ? "תרגום ל" + BridgeUi.compactLanguage(LanguageCatalog.getTargetLanguage(options)) : action.label;
             Button b = ui.button(label, action.icon, false);
             b.setTextSize(13);
             b.setTextColor(palette.label);
             b.setMinWidth(0);
             b.setMinHeight(0);
-            b.setSingleLine();
-            b.setEllipsize(TextUtils.TruncateAt.END);
-            b.setPadding(dp(9), 0, dp(9), 0);
+            b.setPadding(dp(7), 0, dp(7), 0);
+            b.setCompoundDrawablePadding(dp(5));
+            BridgeUi.fitLabel(b, 10, 13);
             b.setBackground(pillSurface(palette.cardBg, palette.cardStroke, 15));
             Drawable icon = ui.materialIcon(action.icon, palette.label);
             icon.setBounds(0, 0, dp(20), dp(20));

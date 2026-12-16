@@ -196,6 +196,37 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         });
     }
 
+    public void testNarrowAiMenuShowsChineseDestinationAndActions() throws Throwable {
+        runTestOnUiThread(() -> {
+            android.content.res.Configuration config = new android.content.res.Configuration(context().getResources().getConfiguration());
+            config.fontScale = 1.3f;
+            config.screenWidthDp = 320;
+            Context narrow = context().createConfigurationContext(config);
+            var options = narrow.getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+            String previous = options.getString("target-code", null);
+            options.edit().putString("target-code", "zh").apply();
+            Host host = new Host(narrow);
+            KeyboardInputView keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                assertTrue(find(keyboard, "כלי AI").performClick());
+                int width = Math.round(320 * narrow.getResources().getDisplayMetrics().density);
+                keyboard.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                keyboard.layout(0, 0, width, keyboard.getMeasuredHeight());
+                for (WritingAction action : WritingAction.MENU) {
+                    String label = action == WritingAction.TRANSLATE ? "תרגום לסינית" : action.label;
+                    android.widget.TextView button = (android.widget.TextView) find(keyboard, label);
+                    assertNotNull(label, button);
+                    assertNotNull(label, button.getLayout());
+                    assertEquals(label, 0, button.getLayout().getEllipsisCount(0));
+                }
+            } finally {
+                keyboard.dispose();
+                options.edit().putString("target-code", previous).apply();
+            }
+        });
+    }
+
     public void testTranslationStateAndToolbarSurviveRecreation() throws Throwable {
         runTestOnUiThread(() -> {
             var options = context().getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
