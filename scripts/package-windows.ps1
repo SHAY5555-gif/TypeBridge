@@ -37,7 +37,8 @@ $projectFile = Join-Path $sourceRoot 'desktop/App/TypeBridge.Desktop.csproj'
 $projectXml = [xml](Get-Content -LiteralPath $projectFile -Raw)
 $version = $projectXml.Project.PropertyGroup.Version
 if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'A numeric Windows release version is required' }
-$properties = if ($Preview) { @('-p:TypeBridgePreview=true') } else { @() }
+$properties = @()
+if ($Preview) { $properties += '-p:TypeBridgePreview=true' }
 & dotnet publish $projectFile -c Release -r win-x64 --self-contained true -o $app --nologo @properties
 if ($LASTEXITCODE -ne 0) { throw 'Desktop publish failed' }
 Copy-Item -LiteralPath (Join-Path $sourceRoot 'server') -Destination $app -Recurse
