@@ -29,6 +29,39 @@ struct MacPairingLinkClaim {
     }
 }
 
+/// The child writes this line only after binding the loopback socket.
+/// A busy Preview port must never receive a probe or another app's credentials.
+final class MacPreviewListener {
+    let output = Pipe()
+    private let marker: Data
+    private let lock = NSLock()
+    private var prefix = Data()
+
+    init(port: Int) {
+        marker = Data("TypeBridge listening at http://127.0.0.1:\(port)\n".utf8)
+        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let chunk = handle.availableData
+            guard !chunk.isEmpty else {
+                handle.readabilityHandler = nil
+                return
+            }
+            self?.receive(chunk)
+        }
+    }
+
+    private func receive(_ chunk: Data) {
+        lock.lock()
+        defer { lock.unlock() }
+        prefix.append(chunk.prefix(marker.count - prefix.count))
+    }
+
+    var isReady: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return prefix == marker
+    }
+}
+
 public final class MacBridgeService {
     public let rootDir: String
     public let dataDir: String
@@ -79,7 +112,7 @@ public final class MacBridgeService {
     private var updateCheckRunning = false
 
     public func checkForUpdate(force: Bool = false) async {
-        if updateCheckRunning { return }
+        if MacDesktopProfile.isPreview || updateCheckRunning { return }
         updateCheckRunning = true
         defer { updateCheckRunning = false }
         lastUpdateCheck = Date()
@@ -100,6 +133,9 @@ public final class MacBridgeService {
     }
 
     public func installUpdate() async throws {
+        if MacDesktopProfile.isPreview {
+            throw NSError(domain: "TypeBridgeUpdate", code: 403, userInfo: [NSLocalizedDescriptionKey: "NO_UPDATE_AVAILABLE"])
+        }
         if updateInstalling { return }
         if !updateAvailable { await checkForUpdate(force: true) }
         guard updateAvailable else {
@@ -149,6 +185,7 @@ public final class MacBridgeService {
     private let pairingToken: String
     private let urlSession: URLSession
     private var runtimeProcess: Process?
+    private var previewListener: MacPreviewListener?
     private var pollTask: Task<Void, Never>?
     private var stopped = false
 
@@ -209,7 +246,11 @@ public final class MacBridgeService {
         self.preferences = Self.loadPreferences(dataDir: dataDir)
         logEvent("SERVICE_INIT", "port=\(port)")
 
-        // Seed Keychain from inherited process environment on first run if present
+        if !MacDesktopProfile.isPreview { Self.seedProviderSecrets() }
+        wireShortcutMonitor()
+    }
+
+    private static func seedProviderSecrets() {
         var secrets = MacKeychainStore.readSecrets()
         var seeded = false
         for envKey in [
@@ -227,9 +268,6 @@ public final class MacBridgeService {
         if seeded {
             MacKeychainStore.saveSecrets(secrets)
         }
-
-
-        wireShortcutMonitor()
     }
 
     private static func loadPreferences(dataDir: String) -> MacPreferences {
@@ -276,7 +314,11 @@ public final class MacBridgeService {
         shortcutMonitor.onHoldReleased = { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self = self, self.isDictating, !self.activeHandsFree else { return }
-                Task { await self.stopAndTranscribe() }
+                let id = self.activeRecordingId
+                Task { @MainActor in
+                    guard self.activeRecordingId == id, !self.activeHandsFree else { return }
+                    await self.stopAndTranscribe()
+                }
             }
         }
         shortcutMonitor.onToggleTriggered = { [weak self] binding in
@@ -387,12 +429,13 @@ public final class MacBridgeService {
     public func startRuntimeIfNeeded() throws {
         if let proc = runtimeProcess, proc.isRunning { return }
 
-        var env = ProcessInfo.processInfo.environment
+        var env = MacDesktopProfile.environment(dataDir: dataDir)
         env.merge(Self.loopbackEnvironment(dataDir: dataDir, port: port)) { _, local in local }
         for (k, v) in MacKeychainStore.readSecrets() where !v.isEmpty {
             env[k] = v
         }
-        runtimeProcess = try Self.launchRuntime(rootDir: rootDir, dataDir: dataDir, environment: env)
+        previewListener = MacDesktopProfile.isPreview ? MacPreviewListener(port: port) : nil
+        runtimeProcess = try Self.launchRuntime(rootDir: rootDir, dataDir: dataDir, environment: env, listener: previewListener)
     }
 
     static func loopbackEnvironment(dataDir: String, port: Int) -> [String: String] {
@@ -415,7 +458,8 @@ public final class MacBridgeService {
 
     // Launch configuration is supplied by the caller. The self-test can use the
     // same Node entry point without creating a service or accessing Keychain.
-    static func launchRuntime(rootDir: String, dataDir: String, environment: [String: String], resolvedNode: String? = nil) throws -> Process {
+    static func launchRuntime(rootDir: String, dataDir: String, environment: [String: String],
+                              resolvedNode: String? = nil, listener: MacPreviewListener? = nil) throws -> Process {
         let node = resolvedNode ?? runtimeNode(rootDir: rootDir)
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: node ?? "/usr/bin/env")
@@ -434,6 +478,7 @@ public final class MacBridgeService {
             proc.standardError = logHandle
         }
 
+        if let listener { proc.standardOutput = listener.output }
         try proc.run()
         return proc
     }
@@ -447,7 +492,8 @@ public final class MacBridgeService {
                 // A runtime left over from an older build (for example after an update) must not be reused.
                 let bundleVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
                 let runningVersion = (existing["version"] as? String) ?? ""
-                if !bundleVersion.isEmpty, !runningVersion.isEmpty, bundleVersion != runningVersion, self.runtimeProcess == nil {
+                if !MacDesktopProfile.isPreview, !bundleVersion.isEmpty, !runningVersion.isEmpty,
+                   bundleVersion != runningVersion, self.runtimeProcess == nil {
                     self.logEvent("RUNTIME_STALE", "running=\(runningVersion) bundle=\(bundleVersion)")
                     MacUpdater.run("/usr/bin/pkill", ["-9", "-f", "TypeBridge.app/Contents/Resources/app/runtime/node"])
                     try? await Task.sleep(nanoseconds: 600_000_000)
@@ -521,7 +567,7 @@ public final class MacBridgeService {
                         await self.refreshAllState()
                         await self.recoverPendingFailedRecordingsIfReady()
                     }
-                    if Date().timeIntervalSince(self.lastUpdateCheck) >= 6 * 3600
+                    if !MacDesktopProfile.isPreview, Date().timeIntervalSince(self.lastUpdateCheck) >= 6 * 3600
                         && Date().timeIntervalSince(serviceStarted) >= 20 {
                         Task { await self.checkForUpdate() }
                     }
@@ -530,6 +576,11 @@ public final class MacBridgeService {
                     self.connected = false
                     self.statusText = "ממתין לשירות המקומי..."
                     if self.runtimeProcess?.isRunning != true {
+                        if MacDesktopProfile.isPreview, self.previewListener?.isReady == false {
+                            self.statusText = "שירות הבדיקה לא עלה. בדקו שאין עותק נוסף של Preview ופתחו מחדש."
+                            await MainActor.run { self.onChanged?() }
+                            return
+                        }
                         try? self.startRuntimeIfNeeded()
                     }
                     await MainActor.run { self.onChanged?() }
@@ -704,6 +755,7 @@ public final class MacBridgeService {
 
     public func startRecording(toolKind: String = "dictate", presetId: String = "", handsFree: Bool = true, meetingMode: Bool = false) {
         if isDictating { return }
+        if MacDesktopProfile.isPreview && !handsFree && !shortcutMonitor.hasActiveHold { return }
         let micAuth = AVCaptureDevice.authorizationStatus(for: .audio)
         if micAuth == .notDetermined {
             AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
@@ -1184,7 +1236,8 @@ public final class MacBridgeService {
             if preferences.retainTranscription(output: output, transcript: (res["transcript"] as? String) ?? output) {
                 savePreferences()
             }
-            if canPaste && pasteToTarget && canDeliver(target) {
+            let retryEnabled = !MacDesktopProfile.isPreview || (settings.instantPaste && preferences.instantPaste)
+            if canPaste && pasteToTarget && retryEnabled && canDeliver(target) {
                 await deliverOrPasteOutput(output, insert: insert)
             } else {
                 lastActivity = canPaste ? "תומלל מחדש בהצלחה" : "העיבוד נכשל · המקור נשמר בטיוטה"
@@ -1366,6 +1419,9 @@ public final class MacBridgeService {
     }
 
     public func requestJson(_ route: String, method: String = "POST", body: [String: Any]? = nil, timeout: TimeInterval = 20) async throws -> [String: Any] {
+        if MacDesktopProfile.isPreview && (runtimeProcess?.isRunning != true || previewListener?.isReady != true) {
+            throw NSError(domain: "TypeBridgeRuntime", code: 503, userInfo: [NSLocalizedDescriptionKey: "PREVIEW_NOT_READY"])
+        }
         guard let url = URL(string: "http://127.0.0.1:\(port)\(route)") else {
             throw NSError(domain: "TypeBridgeHTTP", code: 400, userInfo: [NSLocalizedDescriptionKey: "INVALID_URL"])
         }

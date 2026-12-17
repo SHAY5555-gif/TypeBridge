@@ -36,7 +36,7 @@ jobs:
       - name: Build native macOS app and run self-tests
         run: ./scripts/build-macos.sh
       - name: Package preview macOS installer
-        run: ./scripts/package-macos.sh --output "$RUNNER_TEMP/macos-release"
+        run: ./scripts/package-macos.sh --preview --output "$RUNNER_TEMP/macos-release"
       - name: Upload macOS universal DMG artifact
         uses: actions/upload-artifact@v4
         with:

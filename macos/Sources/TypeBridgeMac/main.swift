@@ -63,11 +63,16 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
+    func applicationDidResignActive(_ notification: Notification) {
+        if MacDesktopProfile.isPreview { service.shortcutMonitor.resetLocalInput() }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         service.shutdown()
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
+        guard !MacDesktopProfile.isPreview else { return }
         for url in urls where url.scheme == "typebridge" {
             if url.host == "pair" {
                 // The runtime stores one guest session. Finish each claim and selection before starting the next.
@@ -121,16 +126,17 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setupMenuBarStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let btn = statusItem.button {
-            if let sym = NSImage(systemSymbolName: "waveform.circle.fill", accessibilityDescription: "TypeBridge") {
+            let symbol = MacDesktopProfile.isPreview ? "waveform.circle" : "waveform.circle.fill"
+            if let sym = NSImage(systemSymbolName: symbol, accessibilityDescription: MacDesktopProfile.displayName) {
                 sym.isTemplate = true
                 btn.image = sym
             } else {
-                btn.title = "TB"
+                btn.title = MacDesktopProfile.isPreview ? "TB P" : "TB"
             }
-            btn.toolTip = "TypeBridge Studio"
+            btn.toolTip = MacDesktopProfile.windowTitle
         }
 
-        let menu = NSMenu(title: "TypeBridge")
+        let menu = NSMenu(title: MacDesktopProfile.displayName)
         menu.delegate = self
 
         updateMenuItem = NSMenuItem(title: "עדכון זמין", action: #selector(menuInstallUpdate), keyEquivalent: "")
@@ -144,7 +150,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateSeparatorItem.isHidden = true
         menu.addItem(updateSeparatorItem)
 
-        let openItem = NSMenuItem(title: "פתיחת TypeBridge Studio", action: #selector(menuOpenStudio), keyEquivalent: "o")
+        let openItem = NSMenuItem(title: "פתיחת \(MacDesktopProfile.windowTitle)", action: #selector(menuOpenStudio), keyEquivalent: "o")
         openItem.target = self
         menu.addItem(openItem)
 
@@ -166,7 +172,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pauseItem.target = self
         menu.addItem(pauseItem)
 
-        let quitItem = NSMenuItem(title: "יציאה מ-TypeBridge", action: #selector(menuQuit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "יציאה מ-\(MacDesktopProfile.displayName)", action: #selector(menuQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -385,6 +391,23 @@ enum MacSelfTests {
         }
 
         if MacPreferences().liveMode != "always" { failures.append("Unexpected live default") }
+        if MacDesktopProfile.isPreview {
+            var defaults = MacPreferences()
+            let runtime = MacDesktopProfile.environment(dataDir: outputDir)
+            if !MacDesktopProfile.validPreviewBundle || MacDesktopProfile.displayName != "TypeBridge Preview"
+                || MacDesktopProfile.keychainService != "app.typebridge.macos.preview.providers"
+                || defaults.instantPaste || defaults.floatingBarVisible || defaults.cloudSyncEnabled
+                || runtime["TYPEBRIDGE_DISABLE_CLOUD"] != "1" || runtime["TYPEBRIDGE_REMOTE"] != "0"
+                || Set(runtime.keys) != ["PATH", "HOME", "TYPEBRIDGE_DISABLE_CLOUD", "TYPEBRIDGE_REMOTE"] {
+                failures.append("Invalid Preview profile")
+            }
+            defaults.cloudSyncEnabled = true
+            defaults.normalizeInPlace()
+            if defaults.cloudSyncEnabled { failures.append("Preview enabled cloud sync") }
+        } else if MacDesktopProfile.keychainService != "app.typebridge.macos.providers"
+                    || !MacPreferences().instantPaste || !MacPreferences().cloudSyncEnabled {
+            failures.append("Unexpected standard profile")
+        }
         do {
             var fields = try JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs)) as! [String: Any]
             fields.removeValue(forKey: "livePolicyVersion")
@@ -525,8 +548,10 @@ enum MacSelfTests {
         env["HOME"] = scratch.path
         env["TMPDIR"] = scratch.path
         let child: Process
+        let listener = MacDesktopProfile.isPreview ? MacPreviewListener(port: port) : nil
         do {
-            child = try MacBridgeService.launchRuntime(rootDir: runtimeRoot.path, dataDir: scratch.path, environment: env, resolvedNode: node)
+            child = try MacBridgeService.launchRuntime(rootDir: runtimeRoot.path, dataDir: scratch.path,
+                                                       environment: env, resolvedNode: node, listener: listener)
         } catch {
             return "Failed to launch local Node runtime"
         }
@@ -556,6 +581,10 @@ enum MacSelfTests {
         let deadline = DispatchTime.now() + 20
         while DispatchTime.now() < deadline {
             guard child.isRunning else { return "Local Node runtime exited before /api/status was verified" }
+            if listener?.isReady == false {
+                Thread.sleep(forTimeInterval: 0.05)
+                continue
+            }
             let completed = DispatchSemaphore(value: 0)
             let result = OSAllocatedUnfairLock(initialState: StatusResult.retry)
             session.dataTask(with: request) { data, response, error in
@@ -611,6 +640,13 @@ private func resolveDefaultRootDir() -> String {
 }
 
 let args = CommandLine.arguments
+if args.contains("--expect-preview") && (!args.contains("--self-test") || !MacDesktopProfile.isPreview) {
+    exit(2)
+}
+if MacDesktopProfile.isPreview && !MacDesktopProfile.validPreviewBundle {
+    fputs("Preview bundle identity mismatch.\n", stderr)
+    exit(2)
+}
 
 if args.contains("--bounce-focus") {
     guard args.count == 4, args[1] == "--bounce-focus", let pid = Int32(args[2]), pid > 0,
@@ -618,7 +654,15 @@ if args.contains("--bounce-focus") {
     exit(WindowsAppPaste.bounce(pid: pid, number: number))
 }
 
-let rootDir = cliOption(args, "--root", fallback: resolveDefaultRootDir())
+let rootDir: String
+if MacDesktopProfile.isPreview {
+    guard let payload = Bundle.main.resourceURL?.appendingPathComponent("app"),
+          FileManager.default.fileExists(atPath: payload.appendingPathComponent("server/index.mjs").path),
+          FileManager.default.isExecutableFile(atPath: payload.appendingPathComponent("runtime/node").path) else { exit(2) }
+    rootDir = payload.path
+} else {
+    rootDir = cliOption(args, "--root", fallback: resolveDefaultRootDir())
+}
 
 if args.contains("--self-test") {
     let defaultOutput = (NSTemporaryDirectory() as NSString).appendingPathComponent("typebridge-mac-test")
@@ -638,9 +682,13 @@ if args.contains("--insert") {
 }
 
 let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-    .appendingPathComponent("TypeBridge").path
-let dataDir = cliOption(args, "--data", fallback: appSupport)
-let port = Int(cliOption(args, "--port", fallback: "4318")) ?? 4318
+    .appendingPathComponent(MacDesktopProfile.displayName).path
+let dataDir = MacDesktopProfile.isPreview ? appSupport : cliOption(args, "--data", fallback: appSupport)
+let port = MacDesktopProfile.isPreview ? MacDesktopProfile.previewPort : (Int(cliOption(args, "--port", fallback: "4318")) ?? 4318)
+if MacDesktopProfile.isPreview, let attrs = try? FileManager.default.attributesOfItem(atPath: dataDir),
+   attrs[.type] as? FileAttributeType != .typeDirectory {
+    exit(2)
+}
 let showWindow = !args.contains("--tray")
 
 let app = NSApplication.shared

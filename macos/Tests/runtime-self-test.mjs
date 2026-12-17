@@ -9,7 +9,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const [binaryPath, portArg = '0', normalOutputPath] = process.argv.slice(2);
+const [binaryPath, portArg = '0', normalOutputPath, mode] = process.argv.slice(2);
+const preview = mode === '--expect-preview';
+assert.ok(!mode || preview, 'Unknown self-test mode');
 const requestedPort = Number(portArg);
 assert.ok(process.platform === 'darwin' && binaryPath && Number.isInteger(requestedPort)
   && requestedPort >= 0 && requestedPort <= 65535,
@@ -29,7 +31,9 @@ async function checkLoopbackPort(port) {
 }
 
 async function runSelfTest(executable, testRoot, output, port, extraEnv = {}) {
-  const child = spawn(executable, ['--root', testRoot, '--self-test', output, '--port', String(port)], {
+  const args = ['--root', testRoot, '--self-test', output, '--port', String(port)];
+  if (preview) args.push('--expect-preview');
+  const child = spawn(executable, args, {
     cwd: scratch, stdio: ['ignore', 'inherit', 'pipe'],
     env: {
       PATH: '/usr/bin:/bin', HOME: scratch, TMPDIR: scratch,
@@ -141,12 +145,38 @@ createServer((request, response) => {
   console.log(`PATH-only runtime: timeout failed as expected and the child released the port (${Math.round(elapsed)} ms).`);
 }
 
-const scratch = await mkdtemp(join(await realpath(tmpdir()), 'typebridge-mac-runtime-'));
-try {
+const scratch = preview
+  ? await mkdtemp(join(resolve(normalOutputPath), 'profile-check-'))
+  : await mkdtemp(join(await realpath(tmpdir()), 'typebridge-mac-runtime-'));
+if (preview) {
+  // The separate app must ignore --root and self-test its own bundled runtime.
   const port = await checkLoopbackPort(requestedPort);
-  await checkRealRuntime(port);
-  await checkPathOnlyRuntime(port);
-  assert.deepEqual((await readdir(scratch)).filter(name => name.startsWith('typebridge-runtime-')), []);
-} finally {
-  await rm(scratch, { recursive: true });
+  const report = join(scratch, 'proof');
+  const run = await runSelfTest(binary, join(scratch, 'missing-runtime'), report, port);
+  assert.equal(run.status, 0, 'The packaged Preview failed its isolation check');
+  assert.deepEqual(await reportIn(report), { passed: true, failures: [] });
+  await checkLoopbackPort(port);
+  let contacted = false;
+  const busy = createServer(socket => { contacted = true; socket.destroy(); });
+  await new Promise((ready, reject) => {
+    busy.once('error', reject);
+    busy.listen({ host: '127.0.0.1', port: 0, exclusive: true }, ready);
+  });
+  try {
+    const conflict = await runSelfTest(binary, scratch, join(scratch, 'busy'), busy.address().port);
+    assert.equal(conflict.status, 1, 'Preview must refuse a busy port');
+    assert.equal(contacted, false, 'Preview contacted another process');
+  } finally {
+    await new Promise(done => busy.close(done));
+  }
+  console.log('Preview identity, defaults, port ownership and bundled runtime passed.');
+} else {
+  try {
+    const port = await checkLoopbackPort(requestedPort);
+    await checkRealRuntime(port);
+    await checkPathOnlyRuntime(port);
+    assert.deepEqual((await readdir(scratch)).filter(name => name.startsWith('typebridge-runtime-')), []);
+  } finally {
+    await rm(scratch, { recursive: true });
+  }
 }

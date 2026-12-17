@@ -4,13 +4,20 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT=""
 RELEASE_MODE=0
+PREVIEW_MODE=0
 ARCH_MODE="universal"
+APP_NAME="TypeBridge"
+EXECUTABLE="TypeBridge"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --output)
       OUTPUT="$2"
       shift 2
+      ;;
+    --preview)
+      PREVIEW_MODE=1
+      shift
       ;;
     --release)
       RELEASE_MODE=1
@@ -26,6 +33,23 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "$PREVIEW_MODE" -eq 1 ]]; then
+  if [[ "$RELEASE_MODE" -ne 0 || "$ARCH_MODE" != "universal" ]]; then
+    echo "ERROR: A separate Preview must be a universal test build." >&2
+    exit 1
+  fi
+  HEAD_SHA="$(git -C "$ROOT" rev-parse HEAD)"
+  PREVIEW_STATUS="$(git -C "$ROOT" status --porcelain)"
+  if [[ -n "$PREVIEW_STATUS" ]]; then
+    echo "ERROR: Preview packaging requires a clean commit." >&2
+    exit 1
+  fi
+  APP_NAME="TypeBridge Preview"
+  EXECUTABLE="TypeBridgePreview"
+  unset APPLE_SIGNING_IDENTITY APPLE_CERTIFICATE_P12_BASE64 APPLE_CERTIFICATE_PASSWORD
+  unset APPLE_API_KEY_P8_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER_ID APPLE_NOTARY_KEYCHAIN_PROFILE
+fi
 
 NOTARY_MODE=""
 if [[ -n "${APPLE_API_KEY_P8_BASE64:-}" && -n "${APPLE_API_KEY_ID:-}" && -n "${APPLE_API_ISSUER_ID:-}" ]]; then
@@ -65,14 +89,16 @@ if [[ -e "$OUTPUT" ]]; then
 fi
 mkdir -p "$OUTPUT"
 
-# Secrets belong in a new owner-only directory outside the artifacts.
-SIGNING_DIR="$(mktemp -d /private/tmp/typebridge-signing.XXXXXXXX)"
-TEMP_KEYCHAIN="$SIGNING_DIR/signing.keychain-db"
-cleanup_signing_secrets() {
-  if [[ -f "$TEMP_KEYCHAIN" ]]; then security delete-keychain "$TEMP_KEYCHAIN" >/dev/null 2>&1 || true; fi
-  rm -rf "$SIGNING_DIR"
-}
-trap cleanup_signing_secrets EXIT
+if [[ "$PREVIEW_MODE" -eq 0 ]]; then
+  # Secrets belong in a new owner-only directory outside the artifacts.
+  SIGNING_DIR="$(mktemp -d /private/tmp/typebridge-signing.XXXXXXXX)"
+  TEMP_KEYCHAIN="$SIGNING_DIR/signing.keychain-db"
+  cleanup_signing_secrets() {
+    if [[ -f "$TEMP_KEYCHAIN" ]]; then security delete-keychain "$TEMP_KEYCHAIN" >/dev/null 2>&1 || true; fi
+    rm -rf "$SIGNING_DIR"
+  }
+  trap cleanup_signing_secrets EXIT
+fi
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -102,7 +128,7 @@ if [[ ! -x "$BUILT_BIN" ]]; then
   exit 1
 fi
 
-APP_BUNDLE="$OUTPUT/TypeBridge.app"
+APP_BUNDLE="$OUTPUT/$APP_NAME.app"
 CONTENTS="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
 RESOURCES_DIR="$CONTENTS/Resources"
@@ -110,11 +136,18 @@ APP_PAYLOAD="$RESOURCES_DIR/app"
 RUNTIME_DIR="$APP_PAYLOAD/runtime"
 
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$RUNTIME_DIR"
-cp "$BUILT_BIN" "$MACOS_DIR/TypeBridge"
-chmod 755 "$MACOS_DIR/TypeBridge"
+cp "$BUILT_BIN" "$MACOS_DIR/$EXECUTABLE"
+chmod 755 "$MACOS_DIR/$EXECUTABLE"
 cp "$ICON_PATH" "$RESOURCES_DIR/AppIcon.icns"
 
 sed "s/__VERSION__/$VERSION/g" "$ROOT/macos/Info.plist.template" > "$CONTENTS/Info.plist"
+if [[ "$PREVIEW_MODE" -eq 1 ]]; then
+  plutil -replace CFBundleDisplayName -string "$APP_NAME" "$CONTENTS/Info.plist"
+  plutil -replace CFBundleName -string "$APP_NAME" "$CONTENTS/Info.plist"
+  plutil -replace CFBundleIdentifier -string app.typebridge.macos.preview "$CONTENTS/Info.plist"
+  plutil -replace CFBundleExecutable -string "$EXECUTABLE" "$CONTENTS/Info.plist"
+  plutil -remove CFBundleURLTypes "$CONTENTS/Info.plist"
+fi
 
 if [[ "$RELEASE_MODE" -eq 1 ]]; then
   git -C "$ROOT" archive "$HEAD_SHA" -- server web licenses package.json LICENSE docs/DESKTOP.md | tar -x -C "$APP_PAYLOAD"
@@ -180,7 +213,7 @@ else
   fi
 fi
 chmod 755 "$RUNTIME_DIR/node"
-rm -rf "$NODE_DL"
+if [[ "$PREVIEW_MODE" -eq 0 ]]; then rm -rf "$NODE_DL"; fi
 
 COMMIT_SHA="$(git -C "$ROOT" rev-parse HEAD)"
 DIRTY_NOW="$(git -C "$ROOT" status --porcelain | wc -l | tr -d ' ')"
@@ -188,8 +221,8 @@ IS_DIRTY="false"
 if [[ "$DIRTY_NOW" != "0" ]]; then
   IS_DIRTY="true"
 fi
-if [[ "$RELEASE_MODE" -eq 1 && ( "$IS_DIRTY" == "true" || "$COMMIT_SHA" != "$HEAD_SHA" ) ]]; then
-  echo "ERROR: Release source changed during packaging." >&2
+if [[ ( "$RELEASE_MODE" -eq 1 || "$PREVIEW_MODE" -eq 1 ) && ( "$IS_DIRTY" == "true" || "$COMMIT_SHA" != "$HEAD_SHA" ) ]]; then
+  echo "ERROR: Source changed during packaging." >&2
   exit 1
 fi
 
@@ -250,6 +283,7 @@ cat > "$APP_PAYLOAD/build-info.json" <<EOF
   "platform": "macos",
   "arch": "$ARCH_MODE",
   "node": "$NODE_VERSION",
+  "preview": $( [[ "$PREVIEW_MODE" -eq 1 ]] && echo "true" || echo "false" ),
   "signedWithDeveloperId": $( [[ -n "$SIGN_IDENTITY" ]] && echo "true" || echo "false" )
 }
 EOF
@@ -268,7 +302,7 @@ fi
 
 if [[ "$ARCH_MODE" == "universal" ]]; then
   echo "==> Verifying Universal Mach-O architectures..."
-  APP_ARCHS="$(lipo -archs "$MACOS_DIR/TypeBridge")"
+  APP_ARCHS="$(lipo -archs "$MACOS_DIR/$EXECUTABLE")"
   NODE_ARCHS="$(lipo -archs "$RUNTIME_DIR/node")"
   echo "TypeBridge archs: $APP_ARCHS | Node archs: $NODE_ARCHS"
   if [[ "$APP_ARCHS" != *"arm64"* || "$APP_ARCHS" != *"x86_64"* || "$NODE_ARCHS" != *"arm64"* || "$NODE_ARCHS" != *"x86_64"* ]]; then
@@ -278,13 +312,26 @@ if [[ "$ARCH_MODE" == "universal" ]]; then
 fi
 
 DMG_NAME="TypeBridge-$VERSION-macos-$ARCH_MODE.dmg"
+if [[ "$PREVIEW_MODE" -eq 1 ]]; then
+  DMG_NAME="TypeBridge-$VERSION-macos-$ARCH_MODE-preview.dmg"
+  node "$ROOT/macos/Tests/runtime-self-test.mjs" "$MACOS_DIR/$EXECUTABLE" 0 "$OUTPUT" --expect-preview
+fi
 DMG_PATH="$OUTPUT/$DMG_NAME"
 DMG_STAGE="$OUTPUT/dmg-stage"
 mkdir -p "$DMG_STAGE"
-cp -R "$APP_BUNDLE" "$DMG_STAGE/TypeBridge.app"
+cp -R "$APP_BUNDLE" "$DMG_STAGE/$APP_NAME.app"
 ln -s /Applications "$DMG_STAGE/Applications"
 
-if [[ -z "$SIGN_IDENTITY" ]]; then
+if [[ "$PREVIEW_MODE" -eq 1 ]]; then
+  cat > "$DMG_STAGE/TypeBridge Preview.txt" <<'TXT'
+Open TypeBridge Preview to try dictation alongside TypeBridge.
+History, preferences, microphone access and provider keys are separate.
+Configure a test provider in Preview. Use the recording button in Studio.
+Shortcuts work only in the Preview window. If your regular keyboard shortcut
+is active, use the button to avoid triggering both copies.
+Synchronization and automatic updates are disabled. Instant paste starts off.
+TXT
+elif [[ -z "$SIGN_IDENTITY" ]]; then
   cat > "$DMG_STAGE/First Launch on Mac.txt" <<'TXT'
 TypeBridge for macOS - First Launch Guide
 =========================================
@@ -303,8 +350,8 @@ TXT
 fi
 
 echo "==> Creating compressed macOS installer disk image ($DMG_NAME)..."
-hdiutil create -volname "TypeBridge $VERSION" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH"
-rm -rf "$DMG_STAGE"
+hdiutil create -volname "$APP_NAME $VERSION" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH"
+if [[ "$PREVIEW_MODE" -eq 0 ]]; then rm -rf "$DMG_STAGE"; fi
 
 if [[ -n "$SIGN_IDENTITY" ]]; then
   codesign ${SIGN_OPTIONS[@]+"${SIGN_OPTIONS[@]}"} --force --timestamp --sign "$SIGN_IDENTITY" "$DMG_PATH"
@@ -330,7 +377,7 @@ if [[ "$RELEASE_MODE" -eq 1 && "$IS_NOTARIZED" != "true" ]]; then
   exit 1
 fi
 hdiutil verify "$DMG_PATH"
-rm -rf "$APP_BUNDLE"
+if [[ "$PREVIEW_MODE" -eq 0 ]]; then rm -rf "$APP_BUNDLE"; fi
 
 (
   cd "$OUTPUT"

@@ -71,13 +71,14 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
             backing: .buffered,
             defer: false
         )
-        title = "TypeBridge Studio"
+        title = MacDesktopProfile.windowTitle
         minSize = NSSize(width: 860, height: 600)
         isReleasedWhenClosed = false
         center()
 
         let webRoot = Self.resolveWebDirectory(rootDir: service.rootDir)
         let config = WKWebViewConfiguration()
+        if MacDesktopProfile.isPreview { config.websiteDataStore = .nonPersistent() }
         config.setURLSchemeHandler(LocalSchemeHandler(webRoot: webRoot), forURLScheme: "typebridge-app")
 
         let bridgeScript = """
@@ -900,7 +901,8 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
         let node = [bundledNode, "/opt/homebrew/bin/node", "/usr/local/bin/node"].first {
             FileManager.default.isExecutableFile(atPath: $0)
         } ?? "node"
-        let mcpConfig = ["mcpServers": ["typebridge": [
+        let mcpName = MacDesktopProfile.isPreview ? "typebridge-preview" : "typebridge"
+        let mcpConfig = ["mcpServers": [mcpName: [
             "command": node,
             "args": [mcpPath],
             "env": ["TYPEBRIDGE_MCP_PORT": String(service.port), "TYPEBRIDGE_DATA": dataPath],
@@ -911,6 +913,7 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
         return [
             "version": version,
             "platform": "macos",
+            "preview": MacDesktopProfile.isPreview,
             "update": [
                 "available": service.updateAvailable,
                 "latest": service.updateLatestVersion,

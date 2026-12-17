@@ -27,6 +27,7 @@ Verify from Studio, the floating capsule and the configured shortcut. Use separa
 | DESK-LIVE-05 | Open AI tools on a draft. Try translation, summary, shorten, paragraphs, bullets, emoji and a custom instruction. Undo. Test blank input, changing drafts and repeated actions. New edits must survive an older result. | PASS |
 | DESK-LIVE-06 | Change the remote destination while a job is pending. Retain the result without automatic insertion into a different device. Recheck PASTE-101 through PASTE-104 before release. | NEEDS-VERIFY |
 | DESK-LIVE-07 | For Hebrew or Chinese select fast translation. Verify opt-in, provider availability, per-clip settings, translation on both recognition paths, retry and manual AI translation. Check that a failed translation preserves the source. | NEEDS-VERIFY |
+| DESK-LIVE-08 | Open TypeBridge Preview from its separate Mac bundle. Confirm the Preview badge, isolated settings and history, no imported provider keys and no default paste. Use the Studio button twice. Verify that shortcuts stay local to Preview and the standard app still opens pairing links. | NEEDS-VERIFY |
 
 See [desktop Preview results](reports/2026-12-17-desktop-live.md) for test methods, synthetic data and the remaining physical checks. A pass for controls covers the isolated Studio and native service fixtures only.
 

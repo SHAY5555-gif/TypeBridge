@@ -11,6 +11,7 @@ This report covers the isolated Windows and macOS desktop changes on top of the 
 | DESK-LIVE-05 | Exercise the draft dialog, presets, custom instructions, undo, empty input and an edit followed by a deliberate restore. Change account during a request and replay it. | A stale answer did not replace a newer edit. The server rejected replies for a previous account. Studio used a controlled editor for these checks. |
 | DESK-LIVE-06 | Change a destination before delivery, including during guest target resolution. | A changed destination blocked delivery. The separate phone and desktop paste checks remain mandatory on the exact release candidate. |
 | DESK-LIVE-07 | Toggle the optional Hebrew and Chinese translator, reload, disable mid-recording and test without a configured key. Exercise live, full, retry and manual translation. | Each recording kept its initial engine. The unavailable engine retained the source without silently using another translator. A controlled MT adapter was used. Verify the actual configured provider separately. |
+| DESK-LIVE-08 | Check a separate Mac Preview identity and exercise the local input monitor and runtime with synthetic fixtures. | A mismatched identity, a registered pairing scheme and a regular bundle failed the Preview check. An occupied port saw no connection. Focus loss released only the active hold and cancelled a pending timer. Check the window, microphone and real keyboard with both apps installed separately. |
 
 ## Repeatable checks
 
