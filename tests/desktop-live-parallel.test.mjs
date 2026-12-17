@@ -219,6 +219,20 @@ test('fast Chinese uses the chosen MT engine for a confirmed stream, a saved WAV
   assert.equal((await f.send('/api/transcribe', { ...clip, translationEngine: '' })).status, 409);
 });
 
+test('desktop MT cannot send an unsupported target to the provider from a draft', async t => {
+  let called = 0;
+  const f = await fixture(t, { translateQwen: async () => { called++; return 'unexpected'; } });
+  for (const targetLanguage of ['en', 'fr']) {
+    const result = await f.send('/api/rewrite', {
+      requestId: 'draft-language-' + targetLanguage, text: 'בוקר טוב', mode: 'translate', language: 'he',
+      targetLanguage, translationEngine: 'qwen-mt-flash',
+    });
+    assert.equal(result.status, 400);
+    assert.equal(result.body.error, 'INVALID_TRANSLATION_ENGINE');
+  }
+  assert.equal(called, 0);
+});
+
 test('a delayed draft edit cannot replace text after the desktop account changes', async t => {
   let current = { signedIn: true, sub: 'first', isOwner: false };
   const started = gate();

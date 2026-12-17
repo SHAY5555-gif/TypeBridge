@@ -1653,6 +1653,9 @@ export function createServer({ token, registry = null, process = processRecordin
       let input;
       try {
         input = enrichInput(isRewrite ? validateRewrite(body) : validateInput(transcribePayload, processingScope.localRegistry.adapters.map(item => item.id)));
+        if (isAdmin && isRewrite && input.translationEngine && !['he', 'zh'].includes(input.targetLanguage)) {
+          throw new ProviderError('INVALID_TRANSLATION_ENGINE', 400);
+        }
         if (!isRewrite && isAdmin) selectRecordingTranslation(input, body.translationEngine);
       } catch (validationError) {
         if (!isRewrite && preSavedFile && body.requestId && !operations.has(owner + ':' + body.requestId)) {
