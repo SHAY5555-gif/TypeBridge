@@ -20,6 +20,16 @@ When upgrading an existing MCP connection, preserve any content created in the o
 - **Safe fallback:** if the tunnel is unavailable the sender falls back to the queued cloud delivery with the same request ID, and the desktop confirms a duplicate copy without pasting twice.
 - **Update button:** when a newer release is published, the macOS menu bar menu, the Windows tray menu and the Studio sidebar show an Update button with a down arrow. One click downloads the release, verifies its SHA-256 (and the Apple signature on macOS), swaps the app and relaunches it.
 
+## Testing live dictation alongside the installed app
+
+Use a clean checkout and a new output directory. Run `scripts/package-macos.sh --preview --output <directory>` on macOS or `scripts/package-windows.ps1 -Preview -Output <directory>` on Windows. Choose the package with `preview` in the filename. Pull request builds for macOS also produce the separate Preview.
+
+TypeBridge Preview keeps its own recordings, preferences and provider keys. It uses loopback port 14318. Configure a test speech provider in Preview. Open Studio, record a short phrase and press Stop. Immediately start another phrase. Confirm that both entries appear once in History in recording order.
+
+On macOS, open `TypeBridge Preview.app`. Its menu bar icon is an outlined waveform. Global shortcuts, automatic updates and device synchronization are off. The capsule starts hidden and instant paste starts off. The regular app still handles pairing links. Use the on-screen record button while the regular app is running to avoid triggering its shortcuts. The Mac test build is ad-hoc signed and has no notarization ticket.
+
+Windows Preview leaves system shortcuts with the regular app. The floating bar, voice activation and automatic paste start off. Use **Record on computer** in Studio, then **Another recording** while the previous one is processing. Both Preview apps show an automatic paste switch on Home. Enable it only for a disposable field. When the switch is off during the start or finish of a recording or a retry, review the text in the draft instead. Preview makes no requests to another process occupying its local port.
+
 ## macOS Gatekeeper, Cloud Long-Recording Chunking & Auto-Recovery (`0.10.3`)
 
 - The public macOS installer verifies the release checksum, Gatekeeper acceptance, notarization and the signed bundle identifier `app.typebridge.macos`. On a first installation the official GitHub release supplies the publisher identity. The installer displays the Apple Developer team for comparison with an independently trusted release. Upgrades require the same verified signing team as the installed app. macOS quarantine protections remain in place.

@@ -213,8 +213,10 @@ public final class MacShortcutMonitor {
 
     public func start() {
         stop()
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
-            _ = self?.processEvent(event)
+        if !MacDesktopProfile.isPreview {
+            globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
+                _ = self?.processEvent(event)
+            }
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
             let swallow = self?.processEvent(event) ?? false
@@ -233,6 +235,27 @@ public final class MacShortcutMonitor {
         }
         pendingHold?.cancel()
         pendingHold = nil
+    }
+
+    var hasActiveHold: Bool { activeHoldBinding != nil }
+
+    // A local event monitor cannot see key releases outside Preview.
+    func resetLocalInput() {
+        pendingHold?.cancel()
+        pendingHold = nil
+        fnDown = false
+        currentModifiers = ParsedMacGesture(ctrl: false, option: false, shift: false, cmd: false, keyCode: nil)
+        lastBareCtrlUpTime = 0
+        ctrlTapCandidate = false
+        pressPeak = nil
+        pressSawKey = false
+        lastTap = nil
+        let held = activeHoldBinding
+        activeHoldBinding = nil
+        let cancelled = captureCancelCallback
+        cancelCapture()
+        cancelled?()
+        if let held { onHoldReleased?(held) }
     }
 
     public func beginCapture(onCaptured: @escaping (String) -> Void, onCancelled: @escaping () -> Void) {

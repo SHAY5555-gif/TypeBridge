@@ -71,13 +71,14 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
             backing: .buffered,
             defer: false
         )
-        title = "TypeBridge Studio"
+        title = MacDesktopProfile.windowTitle
         minSize = NSSize(width: 860, height: 600)
         isReleasedWhenClosed = false
         center()
 
         let webRoot = Self.resolveWebDirectory(rootDir: service.rootDir)
         let config = WKWebViewConfiguration()
+        if MacDesktopProfile.isPreview { config.websiteDataStore = .nonPersistent() }
         config.setURLSchemeHandler(LocalSchemeHandler(webRoot: webRoot), forURLScheme: "typebridge-app")
 
         let bridgeScript = """
@@ -273,6 +274,7 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
 
         case "updateDraft":
             await MainActor.run {
+                service.draftEdited()
                 service.preferences.draftText = (payload["text"] as? String) ?? ""
                 service.savePreferences()
             }
@@ -280,6 +282,7 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
 
         case "clearDraft":
             await MainActor.run {
+                service.draftEdited()
                 service.preferences.draftText = ""
                 service.preferences.rawDraftText = ""
                 service.savePreferences()
@@ -298,22 +301,39 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
         case "polishDraft":
             let text = ((payload["text"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let mode = (payload["mode"] as? String) ?? "polish"
+            let instruction = (payload["instruction"] as? String) ?? ""
+            let (settings, revision) = await MainActor.run { (service.preferences, service.draftRevision) }
             if !text.isEmpty {
+                guard settings.draftText.trimmingCharacters(in: .whitespacesAndNewlines) == text else {
+                    throw NSError(domain: "TypeBridge", code: 409, userInfo: [NSLocalizedDescriptionKey: "DRAFT_CHANGED"])
+                }
                 let res = try await service.requestJson(
                     "/api/rewrite",
                     body: [
-                        "requestId": "mac-rew-\(Int(Date().timeIntervalSince1970 * 1000))",
+                        "requestId": "mac-rew-\(UUID().uuidString)",
                         "text": text,
                         "mode": mode,
-                        "language": service.preferences.language,
-                        "targetLanguage": service.preferences.targetLanguage,
-                        "presetId": service.preferences.selectedPresetId,
+                        "language": settings.language,
+                        "targetLanguage": settings.targetLanguage,
+                        "translationEngine": settings.translationEngine(for: mode),
+                        "presetId": instruction.isEmpty && mode == "polish" ? settings.selectedPresetId : "",
+                        "presetPrompt": instruction,
                     ],
                     timeout: 120
                 )
-                let out = (res["output"] as? String) ?? text
-                await MainActor.run {
-                    service.preferences.rawDraftText = text
+                guard settings.matchesTranslation(res, for: mode) else {
+                    throw NSError(domain: "TypeBridge", code: 502, userInfo: [NSLocalizedDescriptionKey: "TRANSLATION_UNAVAILABLE"])
+                }
+                guard let out = res["output"] as? String, !out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      res["transformed"] as? Bool != false else {
+                    throw NSError(domain: "TypeBridge", code: 502, userInfo: [NSLocalizedDescriptionKey: "REWRITE_FAILED"])
+                }
+                try await MainActor.run {
+                    guard service.draftRevision == revision, service.preferences.draftText == settings.draftText else {
+                        throw NSError(domain: "TypeBridge", code: 409, userInfo: [NSLocalizedDescriptionKey: "DRAFT_CHANGED"])
+                    }
+                    service.draftEdited()
+                    service.preferences.rawDraftText = settings.draftText
                     service.preferences.draftText = out
                     service.savePreferences()
                 }
@@ -323,6 +343,7 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
         case "undoPolish":
             await MainActor.run {
                 if !service.preferences.rawDraftText.isEmpty {
+                    service.draftEdited()
                     service.preferences.draftText = service.preferences.rawDraftText
                     service.savePreferences()
                 }
@@ -345,8 +366,8 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
             return ["ok": true]
 
         case "retranscribeHistory":
-            if let id = payload["id"] as? String, !id.isEmpty {
-                await service.retranscribeHistoryItem(id: id)
+            if let message = await service.retranscribeHistoryItem(id: payload["id"] as? String ?? "") {
+                throw NSError(domain: "TypeBridge", code: 409, userInfo: [NSLocalizedDescriptionKey: message])
             }
             return ["ok": true]
 
@@ -738,6 +759,9 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
         if let tgt = patch["targetLanguage"] as? String, !tgt.isEmpty {
             service.preferences.targetLanguage = tgt
         }
+        if let fast = patch["fastChinese"] as? Bool {
+            service.preferences.fastChinese = fast
+        }
         if let mode = patch["mode"] as? String, !mode.isEmpty {
             service.preferences.mode = mode
         }
@@ -789,7 +813,9 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
             let id = (item["id"] as? String) ?? ((item["requestId"] as? String) ?? "")
             let status = (item["status"] as? String) ?? "completed"
             let failed = status == "failed"
-            let outText = (item["output"] as? String) ?? ((item["transcript"] as? String) ?? "")
+            let output = item["output"] as? String ?? ""
+            let outText = output.isEmpty ? (item["transcript"] as? String ?? "") : output
+            let needsReview = item["needsReview"] as? Bool == true
             let body = failed ? "התמלול נכשל. ההקלטה שמורה לשחזור." : outText
             let source = ((item["source"] as? String) == "phone") ? "טלפון" : "מחשב"
             let providers = ((item["providers"] as? [String]) ?? []).joined(separator: ", ")
@@ -802,7 +828,7 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
                 "outputText": outText,
                 "status": failed ? "failed" : "completed",
                 "errorCode": (item["error"] as? String) ?? "",
-                "statusLabel": failed ? "נכשל · שמור" : "הושלם",
+                "statusLabel": failed ? "נכשל · שמור" : (needsReview ? "דורש בדיקה" : "הושלם"),
                 "hasAudio": (item["hasAudio"] as? Bool) ?? false,
                 "cloudSynced": (item["cloudId"] as? String)?.isEmpty == false,
             ]
@@ -875,7 +901,8 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
         let node = [bundledNode, "/opt/homebrew/bin/node", "/usr/local/bin/node"].first {
             FileManager.default.isExecutableFile(atPath: $0)
         } ?? "node"
-        let mcpConfig = ["mcpServers": ["typebridge": [
+        let mcpName = MacDesktopProfile.isPreview ? "typebridge-preview" : "typebridge"
+        let mcpConfig = ["mcpServers": [mcpName: [
             "command": node,
             "args": [mcpPath],
             "env": ["TYPEBRIDGE_MCP_PORT": String(service.port), "TYPEBRIDGE_DATA": dataPath],
@@ -886,6 +913,7 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
         return [
             "version": version,
             "platform": "macos",
+            "preview": MacDesktopProfile.isPreview,
             "update": [
                 "available": service.updateAvailable,
                 "latest": service.updateLatestVersion,
@@ -901,6 +929,9 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
             "isDictating": service.isDictating,
             "isMeetingRecording": service.isMeetingRecording,
             "isTranscribing": service.isTranscribing,
+            "pendingRecordings": service.pendingRecordings,
+            "retryingHistoryId": service.retryingHistoryId,
+            "liveState": service.liveState,
             "canUndoPolish": !p.rawDraftText.isEmpty && p.rawDraftText != p.draftText,
             "playingHistoryId": service.playingHistoryId,
             "capturingShortcutId": capturingShortcutId,
@@ -913,6 +944,7 @@ public final class StudioMainWindow: NSWindow, WKScriptMessageHandler, WKNavigat
                 "language": p.language,
                 "mode": p.mode,
                 "targetLanguage": p.targetLanguage,
+                "fastChinese": p.fastChinese == true,
                 "selectedMicrophoneId": p.selectedMicrophoneId,
                 "selectedPresetId": p.selectedPresetId,
                 "floatingBarMode": p.floatingBarMode,

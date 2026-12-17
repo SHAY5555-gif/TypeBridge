@@ -93,22 +93,25 @@ namespace TypeBridge.Desktop
             return InsertAtCurrentFocus(text, window, IntPtr.Zero, IntPtr.Zero, control);
         }
 
-        public InsertionResult InsertAtCurrentFocus(string text, int waitModifierMs, IntPtr barWindow, IntPtr mainWindow, out IntPtr window)
+        public InsertionResult InsertAtCurrentFocus(string text, int waitModifierMs, IntPtr barWindow, IntPtr mainWindow,
+            out IntPtr window, Func<bool> allowed = null)
         {
             window = IntPtr.Zero;
+            if (allowed != null && !allowed()) return Blocked("PREVIEW_PASTE_DISABLED");
             if (string.IsNullOrWhiteSpace(text) || text.Length > 200000) return Blocked("INVALID_TEXT");
             if (!WaitForModifiersReleased(waitModifierMs, delegate(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }))
                 return Blocked("MODIFIER_KEY_HELD");
+            if (allowed != null && !allowed()) return Blocked("PREVIEW_PASTE_DISABLED");
             window = GetForegroundWindow();
-            return InsertAtCurrentFocus(text, window, barWindow, mainWindow);
+            return InsertAtCurrentFocus(text, window, barWindow, mainWindow, null, allowed);
         }
 
         internal InsertionResult InsertAtCurrentFocus(string text, IntPtr window, IntPtr barWindow, IntPtr mainWindow,
-            IntPtr? receivedControl = null)
+            IntPtr? receivedControl = null, Func<bool> allowed = null)
         {
             if (window == IntPtr.Zero) return Blocked("NO_INPUT_FIELD");
             if (window == barWindow || IsShellNonEditorWindow(window)) return Blocked("NO_EDITABLE_INPUT_FIELD");
-            return RoutePasteTarget(WindowProcessName(window), delegate { return InsertInLocalEditor(text, window, mainWindow, receivedControl); });
+            return RoutePasteTarget(WindowProcessName(window), delegate { return InsertInLocalEditor(text, window, mainWindow, receivedControl, allowed); });
         }
 
         internal static InsertionResult RoutePasteTarget(string processName, Func<InsertionResult> insertInLocalEditor)
@@ -131,7 +134,7 @@ namespace TypeBridge.Desktop
             }
         }
 
-        private InsertionResult InsertInLocalEditor(string text, IntPtr window, IntPtr mainWindow, IntPtr? receivedControl)
+        private InsertionResult InsertInLocalEditor(string text, IntPtr window, IntPtr mainWindow, IntPtr? receivedControl, Func<bool> allowed)
         {
             if (IsTerminalWindow(window)) return Blocked("UNSUPPORTED_INPUT_FIELD");
             IntPtr control = receivedControl ?? FocusHandle(window);
@@ -170,7 +173,9 @@ namespace TypeBridge.Desktop
             Func<bool> beforeSend = delegate
             {
                 if (!sameWindow() || !SameFocus(window, targetId)) return false;
-                if (!receivedControl.HasValue) return true;
+                // Recheck just before each local write. Waiting for the next clip's
+                // shortcut or the editor may have outlived the user's opt-in.
+                if (!receivedControl.HasValue) return allowed == null || allowed();
                 string rejection;
                 return ResolveEditable(focused, out rejection) != null && ReadText(focused) == previousText
                     && SameFocus(window, targetId) && sameWindow()

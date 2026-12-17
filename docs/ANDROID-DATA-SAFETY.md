@@ -2,6 +2,8 @@
 
 Version 0.11.5, package `com.typebridge.mobile`, December 16, 2026. Scope is the internal testing track. The existing public version and its Play disclosures have a separate release process.
 
+Desktop update assessed December 17, 2026. Parallel processing, live defaults and the new editing controls are desktop changes. They add no Android permissions, recipients, data types or retention rules to build 40. The phone's existing live, editing and optional MT routes remain covered below.
+
 | Feature | Data and recipient | Purpose and retention checks |
 |---|---|---|
 | Live dictation | Microphone audio goes directly to ElevenLabs using a single-use ticket. The connected service receives the final text. A configured Gemini decision model sees that text. | User-initiated transcription and clarity assessment. Turning off live dictation skips the stream. A failed check or incomplete result can send the full recording to the configured speech pipeline. Treat both routes as off-device processing. |

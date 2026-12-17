@@ -304,8 +304,45 @@ export function createServer({ token, registry = null, process = processRecordin
     return !localRegistry.adapters.some((a) => a.configured);
   }
 
+  function selectRecordingTranslation(input, engine) {
+    if (engine === undefined || engine === '') return;
+    if (engine !== 'qwen-mt-flash' || input.mode !== 'translate' || !['zh', 'he'].includes(input.targetLanguage)) {
+      throw new ProviderError('INVALID_TRANSLATION_ENGINE', 400);
+    }
+    if (input.deliverToDesktop) throw new ProviderError('REVIEW_REQUIRED', 400);
+    input.translationEngine = engine;
+    input.fingerprint += ':' + engine;
+  }
+
+  // A user-selected MT engine translates the transcript once, including on
+  // full-file recovery. Do not send audio, selection or dictionary to MT.
+  async function translateRecording(input, opts, scope) {
+    const speech = await executeTranscribe({
+      ...input, mode: 'dictation', translationEngine: '', presetId: '', presetPrompt: '',
+    }, opts);
+    requireProviderScope(scope);
+    if (speech.emptyAfterVoiceCommandStrip) return { ...speech, mode: 'translate' };
+    const original = speech.transcript || speech.output || '';
+    try {
+      const params = validateRewrite({
+        requestId: input.requestId, text: original, language: input.language, targetLanguage: input.targetLanguage,
+        mode: 'translate', translationEngine: input.translationEngine,
+      });
+      const translated = await rewriteText(params, scope.localRegistry, { timeoutMs: 16000 });
+      requireProviderScope(scope);
+      return { ...speech, mode: 'translate', transcript: original, output: translated.output,
+        transformed: true, judge: translated.judge, latencyMs: (speech.latencyMs || 0) + translated.latencyMs };
+    } catch (error) {
+      requireProviderScope(scope);
+      if (['PROVIDER_SELECTION_CHANGED', 'HOSTED_PROCESSING_CONSENT_REQUIRED'].includes(error?.code)) throw error;
+      return { ...speech, mode: 'translate', transcript: original, output: original, transformed: false,
+        judge: null, needsReview: true, warnings: [...(speech.warnings || []), 'REWRITE_FAILED'] };
+    }
+  }
+
   async function executeTranscribe(input, opts = {}) {
     requireProviderScope(opts);
+    if (input.translationEngine) return translateRecording(input, opts, opts);
     if (shouldRouteTranscribeToCloud(input, opts)) {
       return cloudLink.transcribeViaCloud(input, opts);
     }
@@ -349,6 +386,7 @@ export function createServer({ token, registry = null, process = processRecordin
 
   async function executeRewrite(input, opts = {}) {
     requireProviderScope(opts);
+    if (input.translationEngine && opts.desktopRequest) return rewriteText(input, opts.localRegistry, opts);
     const available = input.translationEngine === 'qwen-mt-flash'
       ? opts.localRegistry.translateQwen : opts.localRegistry.judge?.configured;
     if (!available && opts.hostedScope && canUseHostedFallback()) {
@@ -1315,18 +1353,45 @@ export function createServer({ token, registry = null, process = processRecordin
             return;
           }
         }
-        requireProviderScope(fin.processingScope);
-        const verdict = fin.processingScope.hostedLive
-          ? await cloudLink.speechViaCloud('/api/speech/resolve', {
-            requestId: reqId, text: rawTranscript, mode: 'dictation', committed: true,
-          }, fin.processingScope.hostedScope)
-          : await reviewLiveText(rawTranscript, fin.processingScope.localRegistry);
-        requireProviderScope(fin.processingScope);
-        if (!verdict.accepted) throw new ProviderError('LIVE_REQUIRES_FULL', 409);
+        const scope = fin.processingScope;
+        requireProviderScope(scope);
+        const mode = body.mode || 'dictation';
+        if (!['dictation', 'translate', 'polish'].includes(mode)) throw new ProviderError('INVALID_MODE', 400);
+        const language = typeof body.language === 'string' ? body.language : 'en';
+        const targetLanguage = typeof body.targetLanguage === 'string' ? body.targetLanguage : 'en';
+        const presetId = mode === 'polish' && typeof body.presetId === 'string' ? body.presetId.slice(0, 80) : '';
         const cleaned = cleanDictationText(rawTranscript, style);
-        if (!cleaned.trim()) {
-          throw new ProviderError('EMPTY_TRANSCRIPT', 502);
+        if (!cleaned.trim()) throw new ProviderError('EMPTY_TRANSCRIPT', 502);
+        const fast = mode === 'translate' && body.translationEngine === 'qwen-mt-flash';
+        if (body.translationEngine && (!fast || !['he', 'zh'].includes(targetLanguage))) {
+          throw new ProviderError('INVALID_TRANSLATION_ENGINE', 400);
         }
+        const params = mode === 'dictation' ? null : enrichInput(validateRewrite({
+          requestId: reqId, text: cleaned, mode, language, targetLanguage, presetId, appContext: body.appContext,
+          translationEngine: fast ? body.translationEngine : '',
+        }));
+        const verdict = scope.hostedLive
+          ? await cloudLink.speechViaCloud('/api/speech/resolve', {
+            ...(fast ? {} : params), requestId: reqId, text: rawTranscript, mode: fast ? 'dictation' : mode, committed: true,
+          }, scope.hostedScope)
+          : await reviewLiveText(rawTranscript, scope.localRegistry);
+        requireProviderScope(scope);
+        if (verdict?.accepted !== true) throw new ProviderError('LIVE_REQUIRES_FULL', 409);
+
+        // Use the reviewed text as input. A failed edit is a recoverable draft,
+        // never a successful translation and never a reason to insert the source.
+        let edit = null;
+        if (params) {
+          try {
+            edit = fast ? await rewriteText(params, scope.localRegistry, { timeoutMs: 16000 })
+              : scope.hostedLive ? verdict : await executeRewrite(params, { ...scope, timeoutMs: 27000 });
+          } catch (error) {
+            if (['PROVIDER_SELECTION_CHANGED', 'HOSTED_PROCESSING_CONSENT_REQUIRED'].includes(error?.code)) throw error;
+          }
+          requireProviderScope(scope);
+        }
+        if (response.destroyed) return;
+        const transformed = !params || Boolean(edit?.transformed !== false && typeof edit?.output === 'string' && edit.output.trim());
         const audioFile = typeof body.audioFile === 'string' && body.audioFile.trim()
           ? path.basename(body.audioFile.trim())
           : '';
@@ -1335,25 +1400,25 @@ export function createServer({ token, registry = null, process = processRecordin
         const published = upsertHistory(finalizeTranscriptResult({
           id: reqId,
           requestId: reqId,
-          mode: 'dictation',
-          language: typeof body.language === 'string' ? body.language : 'en',
-          targetLanguage: typeof body.targetLanguage === 'string' ? body.targetLanguage : 'en',
+          mode,
+          language,
+          targetLanguage,
           appContext: body.appContext || null,
-          presetId: '',
+          presetId,
           transcript: cleaned,
-          output: cleaned,
-          uncertainties: [],
-          corrections: [],
-          warnings: [],
+          output: edit && transformed ? edit.output : cleaned,
+          uncertainties: edit?.uncertainties || [],
+          corrections: edit?.corrections || [],
+          warnings: transformed ? [] : ['REWRITE_FAILED'],
           candidates: [{ provider: 'elevenlabs', model: fin.model, text: cleaned, latencyMs: fin.latencyMs }],
           providers: ['elevenlabs'],
           audioFile,
           mimeType: 'audio/wav',
           hasAudio: Boolean(audioFile),
-          needsReview: false,
-          transformed: true,
+          needsReview: !transformed || Boolean(edit?.needsReview),
+          transformed,
           live: true,
-          judge: null,
+          judge: edit?.judge || null,
           status: 'completed',
           error: '',
           providerErrors: [],
@@ -1486,6 +1551,7 @@ export function createServer({ token, registry = null, process = processRecordin
           stopPhrase: typeof body.stopPhrase === 'string' ? body.stopPhrase : (entry?.stopPhrase || ''),
           casualStyle: typeof body.casualStyle === 'string' ? body.casualStyle : (entry?.casualStyle || 'clean'),
         }, processingScope.localRegistry.adapters.map(item => item.id)));
+        selectRecordingTranslation(input, body.translationEngine);
         if (active >= 2) throw new ProviderError('SERVER_BUSY', 429);
         const desktopTarget = input.deliverToDesktop ? desktop.requireConnected(input.desktopTargetId) : null;
         pendingHistoryRetries.add(id);
@@ -1551,9 +1617,11 @@ export function createServer({ token, registry = null, process = processRecordin
       }
       if (!['/api/transcribe', '/api/rewrite'].includes(url.pathname) || request.method !== 'POST') throw new ProviderError('NOT_FOUND', 404);
       const isRewrite = url.pathname === '/api/rewrite';
+      const draftAccount = isAdmin && isRewrite ? providerAccountScope(accountManager.getAccount()) : '';
       const processingScope = captureProcessingScope();
       const scope = isAdmin && !isRewrite ? automaticSyncScope() : null;
       const body = await bodyJson(request);
+      if (draftAccount && draftAccount !== providerAccountScope(accountManager.getAccount())) throw new ProviderError('PROVIDER_SELECTION_CHANGED', 409);
       const candidateOpKey = typeof body.requestId === 'string' ? `${owner}:${body.requestId}` : '';
       let preSavedFile = '';
       let transcribePayload = body;
@@ -1585,6 +1653,10 @@ export function createServer({ token, registry = null, process = processRecordin
       let input;
       try {
         input = enrichInput(isRewrite ? validateRewrite(body) : validateInput(transcribePayload, processingScope.localRegistry.adapters.map(item => item.id)));
+        if (isAdmin && isRewrite && input.translationEngine && !['he', 'zh'].includes(input.targetLanguage)) {
+          throw new ProviderError('INVALID_TRANSLATION_ENGINE', 400);
+        }
+        if (!isRewrite && isAdmin) selectRecordingTranslation(input, body.translationEngine);
       } catch (validationError) {
         if (!isRewrite && preSavedFile && body.requestId && !operations.has(owner + ':' + body.requestId)) {
           upsertHistory(makeFailedHistoryEntry({
@@ -1621,9 +1693,9 @@ export function createServer({ token, registry = null, process = processRecordin
           if (oldest) operations.delete(oldest[0]);
         }
         active++;
-        operation = { fingerprint: input.fingerprint, done: false };
+        operation = { fingerprint: input.fingerprint, draftAccount, done: false };
         operations.set(operationKey, operation);
-        const opOpts = { ...processingScope, postTransform: store.applyDictionaryAndSnippets };
+        const opOpts = { ...processingScope, desktopRequest: isAdmin, postTransform: store.applyDictionaryAndSnippets };
         operation.promise = (isRewrite ? executeRewrite(input, opOpts) : executeTranscribe(input, opOpts)).then(result => {
           if (!isAdmin && !devices.isActive(owner)) throw new ProviderError('DEVICE_REVOKED', 401);
           if (isRewrite) {
@@ -1691,6 +1763,10 @@ export function createServer({ token, registry = null, process = processRecordin
           .finally(() => { operation.done = true; active--; });
       }
       const result = await operation.promise;
+      // Include a repeated request that finds the earlier answer in the operation cache.
+      if (operation.draftAccount && operation.draftAccount !== providerAccountScope(accountManager.getAccount())) {
+        throw new ProviderError('PROVIDER_SELECTION_CHANGED', 409);
+      }
       reply(response, result.status, result.data);
     } catch (error) {
       reply(response, error.status || 500, { error: error.code || 'INTERNAL_ERROR' });

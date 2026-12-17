@@ -889,6 +889,11 @@ export function createCloudLink({
         body: wantsGuest ? { useGuest: true } : { desktopTargetId, useGuest: false },
       });
       const recipient = target.id;
+      // A pending recording may outlive the guest pairing shown at capture time.
+      // Check before either the fast channel or the encrypted queue receives text.
+      if ((desktopTargetId && desktopTargetId !== recipient) || (wantsGuest && bearer !== guestTargetToken)) {
+        throw new ProviderError('DELIVERY_TARGET_CHANGED', 409);
+      }
       const payload = { id: requestId, recipient, text };
       if (target.fast) {
         try {

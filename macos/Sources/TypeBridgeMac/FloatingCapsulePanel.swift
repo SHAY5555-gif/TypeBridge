@@ -28,6 +28,7 @@ public final class FloatingCapsulePanel: NSPanel {
     private var barViews: [NSView] = []
     private let stopButton = NSButton(title: "סיום", target: nil, action: nil)
     private let cancelButton = NSButton(title: "ביטול", target: nil, action: nil)
+    private let nextButton = NSButton(title: "הקלטה נוספת", target: nil, action: nil)
 
     private var currentState: FloatingCapsuleState = .collapsed
     private var displayMode: String = "pill"
@@ -103,6 +104,8 @@ public final class FloatingCapsulePanel: NSPanel {
         configurePillButton(cancelButton, primary: false, action: #selector(handleCancelClicked))
         shellView.addSubview(stopButton)
         shellView.addSubview(cancelButton)
+        configurePillButton(nextButton, primary: true, action: #selector(menuToggleRecord))
+        shellView.addSubview(nextButton)
 
         applyState(.collapsed)
         positionAtBottomCenter()
@@ -225,6 +228,12 @@ public final class FloatingCapsulePanel: NSPanel {
         }
     }
 
+    public func showFullRecordingFallback() {
+        guard currentState == .recording else { return }
+        subLabel.stringValue = "מקליט · תמלול מלא בסיום"
+        updateLivePreview("")
+    }
+
     public func updateLivePreview(_ preview: String) {
         let clean = preview.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         let clipped = clean.count > 66 ? String(clean.suffix(64)) : clean
@@ -300,6 +309,7 @@ public final class FloatingCapsulePanel: NSPanel {
             self.messageLabel.isHidden = true
             self.stopButton.isHidden = true
             self.cancelButton.isHidden = true
+            self.nextButton.isHidden = true
             for b in self.barViews { b.isHidden = true }
         }
         hideAll()
@@ -345,7 +355,16 @@ public final class FloatingCapsulePanel: NSPanel {
             cancelButton.frame = NSRect(x: width - 118, y: (height - 24) / 2, width: 48, height: 24)
             stopButton.frame = NSRect(x: width - 64, y: (height - 24) / 2, width: 48, height: 24)
 
-        case .processing, .feedback:
+        case .processing:
+            width = 360
+            height = 44
+            radius = 22
+            nextButton.isHidden = false
+            nextButton.frame = NSRect(x: 12, y: 9, width: 104, height: 26)
+            messageLabel.isHidden = false
+            messageLabel.frame = NSRect(x: 126, y: 12, width: width - 142, height: 20)
+
+        case .feedback:
             width = 330
             height = 42
             radius = 21

@@ -117,6 +117,8 @@ public sealed class DesktopAudioRecorder : IDisposable
     {
         public byte[] PcmCopy;
         public byte[] RecordingPcmCopy;
+        public string RecordingId;
+        public long RecordingOffset;
         public long TotalAfterChunk;
         public double SmoothedRms;
         public double[] Bars;
@@ -154,7 +156,7 @@ public sealed class DesktopAudioRecorder : IDisposable
 
     public event Action<double, double[], TimeSpan> AudioLevelChanged;
     public event Action<byte[], int, long, double> MonitorPcmCaptured;
-    public event Action<byte[]> RecordingPcmCaptured;
+    public event Action<string, long, byte[]> RecordingPcmCaptured;
 
     public bool IsRecording
     {
@@ -400,7 +402,7 @@ public sealed class DesktopAudioRecorder : IDisposable
 
         if (preRollRecordingSeed != null)
         {
-            try { RecordingPcmCaptured?.Invoke(preRollRecordingSeed); } catch { }
+            try { RecordingPcmCaptured?.Invoke(recordingId, 0, preRollRecordingSeed); } catch { }
         }
         EmitPendingChunks(drainedChunks);
     }
@@ -758,6 +760,8 @@ public sealed class DesktopAudioRecorder : IDisposable
                     {
                         PcmCopy = pcmCopy,
                         RecordingPcmCopy = recPcmCopy,
+                        RecordingId = liveRecordingId,
+                        RecordingOffset = pcmByteCount - recorded,
                         TotalAfterChunk = totalMonitoredPcmBytes,
                         SmoothedRms = smoothed,
                         Bars = emitLevel ? ComputeWaveformBars(smoothed, random) : null,
@@ -791,7 +795,7 @@ public sealed class DesktopAudioRecorder : IDisposable
             }
             if (chunk.RecordingPcmCopy != null)
             {
-                try { RecordingPcmCaptured?.Invoke(chunk.RecordingPcmCopy); } catch { }
+                try { RecordingPcmCaptured?.Invoke(chunk.RecordingId, chunk.RecordingOffset, chunk.RecordingPcmCopy); } catch { }
             }
             if (chunk.EmitLevel)
             {

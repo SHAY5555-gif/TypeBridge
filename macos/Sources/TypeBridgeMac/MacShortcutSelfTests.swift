@@ -49,6 +49,28 @@ enum MacShortcutSelfTests {
             }
         }
 
+        // Preview may lose focus before the key-up event or the hold timer.
+        do {
+            let (monitor, counts) = makeMonitor()
+            monitor.processEvent(flags(.function, keyCode: fnKey, at: 180)!)
+            monitor.resetLocalInput()
+            spin(0.25)
+            if counts.holdStarted != 0 { failures.append("Deferred hold survived deactivation") }
+            monitor.processEvent(flags(.function, keyCode: fnKey, at: 181)!)
+            spin(0.25)
+            monitor.resetLocalInput()
+            monitor.resetLocalInput()
+            if counts.holdStarted != 1 || counts.holdReleased != 1 || monitor.hasActiveHold {
+                failures.append("Local hold was not released exactly once")
+            }
+            monitor.isRecordingActive = true
+            monitor.isHandsFreeActive = true
+            monitor.resetLocalInput()
+            if counts.cancels != 0 || counts.holdReleased != 1 {
+                failures.append("Window deactivation affected a hands-free recording")
+            }
+        }
+
         // Holding Fn records until it is let go.
         do {
             let (monitor, counts) = makeMonitor()

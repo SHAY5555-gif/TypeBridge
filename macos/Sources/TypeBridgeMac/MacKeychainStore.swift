@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 public enum MacKeychainStore {
-    private static let serviceName = "app.typebridge.macos.providers"
+    private static let serviceName = MacDesktopProfile.keychainService
     private static let accountName = "provider-secrets"
 
     public static func readSecrets() -> [String: String] {

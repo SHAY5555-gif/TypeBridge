@@ -618,6 +618,13 @@ public sealed class FloatingBarWindow : Window
         EnsureVisibilityForActiveState();
     }
 
+    public void ShowFullRecordingFallback()
+    {
+        if (currentState != FloatingBarState.Recording) return;
+        recordingEngineText.Text = "· תמלול מלא בסיום";
+        UpdateLivePreview("");
+    }
+
     public void UpdateLivePreview(string previewText)
     {
         string clean = (previewText ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
@@ -753,7 +760,7 @@ public sealed class FloatingBarWindow : Window
         bool showQueue = state == FloatingBarState.Processing || (state == FloatingBarState.Recording && pendingRecordings > 0);
         queueStatus.Visibility = showQueue ? Visibility.Visible : Visibility.Collapsed;
         processingText.Text = pendingRecordings > 1
-            ? $"{processingMessage} · בהמתנה: {pendingRecordings - 1}" : processingMessage;
+            ? $"בעיבוד · {pendingRecordings} הקלטות" : processingMessage;
         feedbackPanel.Visibility = state == FloatingBarState.Feedback ? Visibility.Visible : Visibility.Collapsed;
 
         switch (state)

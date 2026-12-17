@@ -29,6 +29,8 @@ const DEFAULT_SNAPSHOT = {
   isDictating: false,
   isMeetingRecording: false,
   isTranscribing: false,
+  pendingRecordings: 0,
+  liveState: 'idle',
   canUndoPolish: false,
   playingHistoryId: '',
   capturingShortcutId: '',
@@ -276,10 +278,10 @@ export function createHubBridge() {
         if (!snapshot.isDictating) {
           waveform = { rms: 0, bars: new Array(14).fill(3), elapsedText: '0:00', voiceActive: false };
           emitWaveform();
-          if (livePreviewText) {
-            livePreviewText = '';
-            emitLivePreview();
-          }
+        }
+        if (livePreviewText && (!snapshot.isDictating || snapshot.liveState !== 'live')) {
+          livePreviewText = '';
+          emitLivePreview();
         }
         hasLiveSnapshot = true;
         emitSnapshot();
@@ -287,7 +289,7 @@ export function createHubBridge() {
       }
 
       if (msg.type === 'livePreview') {
-        livePreviewText = String(msg.text || '');
+        livePreviewText = snapshot.isDictating && snapshot.liveState === 'live' ? String(msg.text || '') : '';
         emitLivePreview();
         return;
       }

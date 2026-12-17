@@ -15144,6 +15144,8 @@ Error generating stack: ` + x.message + `
     isDictating: !1,
     isMeetingRecording: !1,
     isTranscribing: !1,
+    pendingRecordings: 0,
+    liveState: "idle",
     canUndoPolish: !1,
     playingHistoryId: "",
     capturingShortcutId: "",
@@ -15335,11 +15337,11 @@ Error generating stack: ` + x.message + `
             cloudLink: { ...snapshot.cloudLink, ...msg.data.cloudLink || {} },
             qrInvite: { ...snapshot.qrInvite, ...msg.data.qrInvite || {} },
             lens: { ...snapshot.lens, ...msg.data.lens || {} }
-          }, snapshot.isDictating || (waveform = { rms: 0, bars: new Array(14).fill(3), elapsedText: "0:00", voiceActive: !1 }, emitWaveform(), livePreviewText && (livePreviewText = "", emitLivePreview())), hasLiveSnapshot = !0, emitSnapshot();
+          }, snapshot.isDictating || (waveform = { rms: 0, bars: new Array(14).fill(3), elapsedText: "0:00", voiceActive: !1 }, emitWaveform()), livePreviewText && (!snapshot.isDictating || snapshot.liveState !== "live") && (livePreviewText = "", emitLivePreview()), hasLiveSnapshot = !0, emitSnapshot();
           return;
         }
         if (msg.type === "livePreview") {
-          livePreviewText = String(msg.text || ""), emitLivePreview();
+          livePreviewText = snapshot.isDictating && snapshot.liveState === "live" ? String(msg.text || "") : "", emitLivePreview();
           return;
         }
         if (msg.type === "waveform") {
@@ -27541,8 +27543,23 @@ Error generating stack: ` + x.message + `
   __iconData11.node;
   var Eye = createLucideIcon(__iconData11);
 
-  // node_modules/lucide-react/dist/esm/icons/file-text.mjs
+  // node_modules/lucide-react/dist/esm/icons/face-slightly-smiling.mjs
   var __iconData12 = {
+    name: "face-slightly-smiling",
+    size: 24,
+    node: [
+      ["path", { d: "M15 10V9", key: "4dkmfx" }],
+      ["path", { d: "M16.472 15a6 6 0 01-8.943 0", key: "7qomzy" }],
+      ["path", { d: "M9 10V9", key: "1lazqi" }],
+      ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }]
+    ],
+    aliases: ["smile"]
+  };
+  __iconData12.node;
+  var FaceSlightlySmiling = createLucideIcon(__iconData12);
+
+  // node_modules/lucide-react/dist/esm/icons/file-text.mjs
+  var __iconData13 = {
     name: "file-text",
     size: 24,
     node: [
@@ -27559,11 +27576,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData12.node;
-  var FileText = createLucideIcon(__iconData12);
+  __iconData13.node;
+  var FileText = createLucideIcon(__iconData13);
 
   // node_modules/lucide-react/dist/esm/icons/flame.mjs
-  var __iconData13 = {
+  var __iconData14 = {
     name: "flame",
     size: 24,
     node: [
@@ -27576,11 +27593,11 @@ Error generating stack: ` + x.message + `
       ]
     ]
   };
-  __iconData13.node;
-  var Flame = createLucideIcon(__iconData13);
+  __iconData14.node;
+  var Flame = createLucideIcon(__iconData14);
 
   // node_modules/lucide-react/dist/esm/icons/gauge.mjs
-  var __iconData14 = {
+  var __iconData15 = {
     name: "gauge",
     size: 24,
     node: [
@@ -27588,11 +27605,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M3.34 19a10 10 0 1 1 17.32 0", key: "19p75a" }]
     ]
   };
-  __iconData14.node;
-  var Gauge = createLucideIcon(__iconData14);
+  __iconData15.node;
+  var Gauge = createLucideIcon(__iconData15);
 
   // node_modules/lucide-react/dist/esm/icons/globe.mjs
-  var __iconData15 = {
+  var __iconData16 = {
     name: "globe",
     size: 24,
     node: [
@@ -27601,11 +27618,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M2 12h20", key: "9i4pu4" }]
     ]
   };
-  __iconData15.node;
-  var Globe = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var Globe = createLucideIcon(__iconData16);
 
   // node_modules/lucide-react/dist/esm/icons/keyboard.mjs
-  var __iconData16 = {
+  var __iconData17 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -27620,11 +27637,11 @@ Error generating stack: ` + x.message + `
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData16.node;
-  var Keyboard = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var Keyboard = createLucideIcon(__iconData17);
 
   // node_modules/lucide-react/dist/esm/icons/languages.mjs
-  var __iconData17 = {
+  var __iconData18 = {
     name: "languages",
     size: 24,
     node: [
@@ -27636,11 +27653,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData17.node;
-  var Languages = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var Languages = createLucideIcon(__iconData18);
 
   // node_modules/lucide-react/dist/esm/icons/link-2.mjs
-  var __iconData18 = {
+  var __iconData19 = {
     name: "link-2",
     size: 24,
     node: [
@@ -27649,11 +27666,27 @@ Error generating stack: ` + x.message + `
       ["line", { x1: "8", x2: "16", y1: "12", y2: "12", key: "1jonct" }]
     ]
   };
-  __iconData18.node;
-  var Link2 = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var Link2 = createLucideIcon(__iconData19);
+
+  // node_modules/lucide-react/dist/esm/icons/list.mjs
+  var __iconData20 = {
+    name: "list",
+    size: 24,
+    node: [
+      ["path", { d: "M3 5h.01", key: "18ugdj" }],
+      ["path", { d: "M3 12h.01", key: "nlz23k" }],
+      ["path", { d: "M3 19h.01", key: "noohij" }],
+      ["path", { d: "M8 5h13", key: "1pao27" }],
+      ["path", { d: "M8 12h13", key: "1za7za" }],
+      ["path", { d: "M8 19h13", key: "m83p4d" }]
+    ]
+  };
+  __iconData20.node;
+  var List = createLucideIcon(__iconData20);
 
   // node_modules/lucide-react/dist/esm/icons/log-out.mjs
-  var __iconData19 = {
+  var __iconData21 = {
     name: "log-out",
     size: 24,
     node: [
@@ -27662,11 +27695,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", key: "1uf3rs" }]
     ]
   };
-  __iconData19.node;
-  var LogOut = createLucideIcon(__iconData19);
+  __iconData21.node;
+  var LogOut = createLucideIcon(__iconData21);
 
   // node_modules/lucide-react/dist/esm/icons/mail.mjs
-  var __iconData20 = {
+  var __iconData22 = {
     name: "mail",
     size: 24,
     node: [
@@ -27674,11 +27707,11 @@ Error generating stack: ` + x.message + `
       ["rect", { x: "2", y: "4", width: "20", height: "16", rx: "2", key: "izxlao" }]
     ]
   };
-  __iconData20.node;
-  var Mail = createLucideIcon(__iconData20);
+  __iconData22.node;
+  var Mail = createLucideIcon(__iconData22);
 
   // node_modules/lucide-react/dist/esm/icons/message-square.mjs
-  var __iconData21 = {
+  var __iconData23 = {
     name: "message-square",
     size: 24,
     node: [
@@ -27691,11 +27724,11 @@ Error generating stack: ` + x.message + `
       ]
     ]
   };
-  __iconData21.node;
-  var MessageSquare = createLucideIcon(__iconData21);
+  __iconData23.node;
+  var MessageSquare = createLucideIcon(__iconData23);
 
   // node_modules/lucide-react/dist/esm/icons/mic.mjs
-  var __iconData22 = {
+  var __iconData24 = {
     name: "mic",
     size: 24,
     node: [
@@ -27704,11 +27737,11 @@ Error generating stack: ` + x.message + `
       ["rect", { x: "9", y: "2", width: "6", height: "13", rx: "3", key: "s6n7sd" }]
     ]
   };
-  __iconData22.node;
-  var Mic = createLucideIcon(__iconData22);
+  __iconData24.node;
+  var Mic = createLucideIcon(__iconData24);
 
   // node_modules/lucide-react/dist/esm/icons/moon.mjs
-  var __iconData23 = {
+  var __iconData25 = {
     name: "moon",
     size: 24,
     node: [
@@ -27721,11 +27754,11 @@ Error generating stack: ` + x.message + `
       ]
     ]
   };
-  __iconData23.node;
-  var Moon = createLucideIcon(__iconData23);
+  __iconData25.node;
+  var Moon = createLucideIcon(__iconData25);
 
   // node_modules/lucide-react/dist/esm/icons/monitor.mjs
-  var __iconData24 = {
+  var __iconData26 = {
     name: "monitor",
     size: 24,
     node: [
@@ -27734,11 +27767,11 @@ Error generating stack: ` + x.message + `
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData24.node;
-  var Monitor = createLucideIcon(__iconData24);
+  __iconData26.node;
+  var Monitor = createLucideIcon(__iconData26);
 
   // node_modules/lucide-react/dist/esm/icons/pause.mjs
-  var __iconData25 = {
+  var __iconData27 = {
     name: "pause",
     size: 24,
     node: [
@@ -27746,11 +27779,24 @@ Error generating stack: ` + x.message + `
       ["rect", { x: "5", y: "3", width: "5", height: "18", rx: "1", key: "1wsw3u" }]
     ]
   };
-  __iconData25.node;
-  var Pause = createLucideIcon(__iconData25);
+  __iconData27.node;
+  var Pause = createLucideIcon(__iconData27);
+
+  // node_modules/lucide-react/dist/esm/icons/pilcrow.mjs
+  var __iconData28 = {
+    name: "pilcrow",
+    size: 24,
+    node: [
+      ["path", { d: "M13 4v16", key: "8vvj80" }],
+      ["path", { d: "M17 4v16", key: "7dpous" }],
+      ["path", { d: "M19 4H9.5a4.5 4.5 0 0 0 0 9H13", key: "sh4n9v" }]
+    ]
+  };
+  __iconData28.node;
+  var Pilcrow = createLucideIcon(__iconData28);
 
   // node_modules/lucide-react/dist/esm/icons/pin.mjs
-  var __iconData26 = {
+  var __iconData29 = {
     name: "pin",
     size: 24,
     node: [
@@ -27764,11 +27810,11 @@ Error generating stack: ` + x.message + `
       ]
     ]
   };
-  __iconData26.node;
-  var Pin = createLucideIcon(__iconData26);
+  __iconData29.node;
+  var Pin = createLucideIcon(__iconData29);
 
   // node_modules/lucide-react/dist/esm/icons/play.mjs
-  var __iconData27 = {
+  var __iconData30 = {
     name: "play",
     size: 24,
     node: [
@@ -27781,11 +27827,11 @@ Error generating stack: ` + x.message + `
       ]
     ]
   };
-  __iconData27.node;
-  var Play = createLucideIcon(__iconData27);
+  __iconData30.node;
+  var Play = createLucideIcon(__iconData30);
 
   // node_modules/lucide-react/dist/esm/icons/plus.mjs
-  var __iconData28 = {
+  var __iconData31 = {
     name: "plus",
     size: 24,
     node: [
@@ -27793,11 +27839,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData28.node;
-  var Plus = createLucideIcon(__iconData28);
+  __iconData31.node;
+  var Plus = createLucideIcon(__iconData31);
 
   // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-  var __iconData29 = {
+  var __iconData32 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -27807,11 +27853,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData29.node;
-  var RefreshCw = createLucideIcon(__iconData29);
+  __iconData32.node;
+  var RefreshCw = createLucideIcon(__iconData32);
 
   // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-  var __iconData30 = {
+  var __iconData33 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -27819,11 +27865,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData30.node;
-  var RotateCcw = createLucideIcon(__iconData30);
+  __iconData33.node;
+  var RotateCcw = createLucideIcon(__iconData33);
 
   // node_modules/lucide-react/dist/esm/icons/scan-search.mjs
-  var __iconData31 = {
+  var __iconData34 = {
     name: "scan-search",
     size: 24,
     node: [
@@ -27835,11 +27881,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "m16 16-1.9-1.9", key: "1dq9hf" }]
     ]
   };
-  __iconData31.node;
-  var ScanSearch = createLucideIcon(__iconData31);
+  __iconData34.node;
+  var ScanSearch = createLucideIcon(__iconData34);
 
   // node_modules/lucide-react/dist/esm/icons/send.mjs
-  var __iconData32 = {
+  var __iconData35 = {
     name: "send",
     size: 24,
     node: [
@@ -27853,11 +27899,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "m21.854 2.147-10.94 10.939", key: "12cjpa" }]
     ]
   };
-  __iconData32.node;
-  var Send = createLucideIcon(__iconData32);
+  __iconData35.node;
+  var Send = createLucideIcon(__iconData35);
 
   // node_modules/lucide-react/dist/esm/icons/shield-check.mjs
-  var __iconData33 = {
+  var __iconData36 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -27871,11 +27917,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData33.node;
-  var ShieldCheck = createLucideIcon(__iconData33);
+  __iconData36.node;
+  var ShieldCheck = createLucideIcon(__iconData36);
 
   // node_modules/lucide-react/dist/esm/icons/sliders-vertical.mjs
-  var __iconData34 = {
+  var __iconData37 = {
     name: "sliders-vertical",
     size: 24,
     node: [
@@ -27891,11 +27937,11 @@ Error generating stack: ` + x.message + `
     ],
     aliases: ["sliders"]
   };
-  __iconData34.node;
-  var SlidersVertical = createLucideIcon(__iconData34);
+  __iconData37.node;
+  var SlidersVertical = createLucideIcon(__iconData37);
 
   // node_modules/lucide-react/dist/esm/icons/smartphone.mjs
-  var __iconData35 = {
+  var __iconData38 = {
     name: "smartphone",
     size: 24,
     node: [
@@ -27903,11 +27949,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M12 18h.01", key: "mhygvu" }]
     ]
   };
-  __iconData35.node;
-  var Smartphone = createLucideIcon(__iconData35);
+  __iconData38.node;
+  var Smartphone = createLucideIcon(__iconData38);
 
   // node_modules/lucide-react/dist/esm/icons/sparkles.mjs
-  var __iconData36 = {
+  var __iconData39 = {
     name: "sparkles",
     size: 24,
     node: [
@@ -27924,20 +27970,20 @@ Error generating stack: ` + x.message + `
     ],
     aliases: ["stars"]
   };
-  __iconData36.node;
-  var Sparkles = createLucideIcon(__iconData36);
+  __iconData39.node;
+  var Sparkles = createLucideIcon(__iconData39);
 
   // node_modules/lucide-react/dist/esm/icons/square.mjs
-  var __iconData37 = {
+  var __iconData40 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData37.node;
-  var Square = createLucideIcon(__iconData37);
+  __iconData40.node;
+  var Square = createLucideIcon(__iconData40);
 
   // node_modules/lucide-react/dist/esm/icons/sun.mjs
-  var __iconData38 = {
+  var __iconData41 = {
     name: "sun",
     size: 24,
     node: [
@@ -27952,11 +27998,25 @@ Error generating stack: ` + x.message + `
       ["path", { d: "m19.07 4.93-1.41 1.41", key: "1shlcs" }]
     ]
   };
-  __iconData38.node;
-  var Sun = createLucideIcon(__iconData38);
+  __iconData41.node;
+  var Sun = createLucideIcon(__iconData41);
+
+  // node_modules/lucide-react/dist/esm/icons/text-align-end.mjs
+  var __iconData42 = {
+    name: "text-align-end",
+    size: 24,
+    node: [
+      ["path", { d: "M21 5H3", key: "1fi0y6" }],
+      ["path", { d: "M21 12H9", key: "dn1m92" }],
+      ["path", { d: "M21 19H7", key: "4cu937" }]
+    ],
+    aliases: ["align-right"]
+  };
+  __iconData42.node;
+  var TextAlignEnd = createLucideIcon(__iconData42);
 
   // node_modules/lucide-react/dist/esm/icons/trash.mjs
-  var __iconData39 = {
+  var __iconData43 = {
     name: "trash",
     size: 24,
     node: [
@@ -27968,11 +28028,11 @@ Error generating stack: ` + x.message + `
     ],
     aliases: ["trash-2"]
   };
-  __iconData39.node;
-  var Trash = createLucideIcon(__iconData39);
+  __iconData43.node;
+  var Trash = createLucideIcon(__iconData43);
 
   // node_modules/lucide-react/dist/esm/icons/undo-2.mjs
-  var __iconData40 = {
+  var __iconData44 = {
     name: "undo-2",
     size: 24,
     node: [
@@ -27980,11 +28040,11 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11", key: "f3b9sd" }]
     ]
   };
-  __iconData40.node;
-  var Undo2 = createLucideIcon(__iconData40);
+  __iconData44.node;
+  var Undo2 = createLucideIcon(__iconData44);
 
   // node_modules/lucide-react/dist/esm/icons/upload.mjs
-  var __iconData41 = {
+  var __iconData45 = {
     name: "upload",
     size: 24,
     node: [
@@ -27993,11 +28053,36 @@ Error generating stack: ` + x.message + `
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData41.node;
-  var Upload = createLucideIcon(__iconData41);
+  __iconData45.node;
+  var Upload = createLucideIcon(__iconData45);
+
+  // node_modules/lucide-react/dist/esm/icons/wand-sparkles.mjs
+  var __iconData46 = {
+    name: "wand-sparkles",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72",
+          key: "ul74o6"
+        }
+      ],
+      ["path", { d: "m14 7 3 3", key: "1r5n42" }],
+      ["path", { d: "M5 6v4", key: "ilb8ba" }],
+      ["path", { d: "M19 14v4", key: "blhpug" }],
+      ["path", { d: "M10 2v2", key: "7u0qdc" }],
+      ["path", { d: "M7 8H3", key: "zfb6yr" }],
+      ["path", { d: "M21 16h-4", key: "1cnmox" }],
+      ["path", { d: "M11 3H9", key: "1obp7u" }]
+    ],
+    aliases: ["wand-2"]
+  };
+  __iconData46.node;
+  var WandSparkles = createLucideIcon(__iconData46);
 
   // node_modules/lucide-react/dist/esm/icons/x.mjs
-  var __iconData42 = {
+  var __iconData47 = {
     name: "x",
     size: 24,
     node: [
@@ -28005,10 +28090,10 @@ Error generating stack: ` + x.message + `
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData42.node;
-  var X = createLucideIcon(__iconData42);
+  __iconData47.node;
+  var X = createLucideIcon(__iconData47);
 
-  // ui-src/primitives.jsx
+  // ui-src/recording-controls.mjs
   var dictationOrbPrimitive = definePrimitive({
     name: "dictation-orb",
     options: {
@@ -28033,7 +28118,7 @@ Error generating stack: ` + x.message + `
     api: ({ store, options }) => ({
       toggle() {
         let s = store.get();
-        s.disabled || options.onToggle?.(!s.recording);
+        s.disabled || options().onToggle?.(!s.recording);
       }
     }),
     slots: (slot) => ({
@@ -28042,21 +28127,17 @@ Error generating stack: ` + x.message + `
         attrs: (s) => ({
           type: "button",
           "aria-pressed": s.recording ? "true" : "false",
-          "aria-busy": s.transcribing ? "true" : void 0,
+          "aria-busy": s.disabled && s.transcribing ? "true" : void 0,
           disabled: s.disabled || void 0,
           "data-recording": s.recording ? "" : void 0,
           "data-transcribing": s.transcribing ? "" : void 0,
           "data-voice-active": s.voiceActive ? "" : void 0
         }),
-        handlers: ({ api }) => ({
-          onClick() {
-            api.toggle();
-          }
-        })
+        press: ({ api }) => api.toggle()
       })
     }),
     agent: { actions: ["toggle"] }
-  }), orbParts = createParts(dictationOrbPrimitive, { root: "button" }), DictationOrbButton = orbParts.Root, shortcutCapturePrimitive = definePrimitive({
+  }), shortcutCapturePrimitive = definePrimitive({
     name: "shortcut-capture",
     options: {
       capturing: "boolean",
@@ -28078,10 +28159,10 @@ Error generating stack: ` + x.message + `
     api: ({ store, options }) => ({
       toggleCapture() {
         let s = store.get();
-        s.disabled || options.onToggleCapture?.(!s.capturing);
+        s.disabled || options().onToggleCapture?.(!s.capturing);
       },
       cancelCapture() {
-        store.get().capturing && options.onCancelCapture?.();
+        store.get().capturing && options().onCancelCapture?.();
       }
     }),
     slots: (slot) => ({
@@ -28094,18 +28175,19 @@ Error generating stack: ` + x.message + `
           "data-capturing": s.capturing ? "" : void 0,
           "data-has-gesture": s.gesture ? "" : void 0
         }),
-        handlers: ({ api, store }) => ({
-          onClick() {
-            api.toggleCapture();
-          },
-          onKeyDown(event) {
+        press: ({ api }) => api.toggleCapture(),
+        on: {
+          keydown(event, { api, store }) {
             store.get().capturing && event.key === "Escape" && (event.preventDefault(), event.stopPropagation(), api.cancelCapture());
           }
-        })
+        }
       })
     }),
     agent: { actions: ["toggleCapture", "cancelCapture"] }
-  }), shortcutParts = createParts(shortcutCapturePrimitive, { root: "button" }), ShortcutCapturePill = shortcutParts.Root;
+  });
+
+  // ui-src/primitives.jsx
+  var orbParts = createParts(dictationOrbPrimitive, { root: "button" }), DictationOrbButton = orbParts.Root, shortcutParts = createParts(shortcutCapturePrimitive, { root: "button" }), ShortcutCapturePill = shortcutParts.Root;
 
   // server/languages.mjs
   var WORLD_LANGUAGES = [
@@ -28534,19 +28616,20 @@ Error generating stack: ` + x.message + `
     function notify2(title, description = "") {
       hubToaster(title, { description });
     }
-    function notifyDelivery(receipt, targetName) {
-      if (receipt?.state === "inserted") return notify2("הטקסט הודבק ביעד", targetName);
-      if (["queued", "claimed"].includes(receipt?.state)) return notify2("הטיוטה ממתינה לאישור מהיעד", targetName);
+    function notifyDelivery(receipt, targetName2) {
+      if (receipt?.state === "inserted") return notify2("הטקסט הודבק ביעד", targetName2);
+      if (["queued", "claimed"].includes(receipt?.state)) return notify2("הטיוטה ממתינה לאישור מהיעד", targetName2);
       if (receipt?.state === "blocked")
-        return receipt.reason === "CLIPBOARD_ONLY" ? notify2("הטקסט נמצא בלוח של מכשיר היעד", "הדביקו אותו בשדה הרצוי במכשיר היעד.") : receipt.reason === "REMOTE_SESSION_MANUAL_PASTE_REQUIRED" ? notify2("נדרשת הדבקה ידנית בחלון המרוחק", "העתיקו את הטיוטה והדביקו בשדה הרצוי.") : ["INVALID_TEXT", "REQUEST_TOO_LARGE", "PAYLOAD_TOO_LARGE"].includes(receipt.reason) ? notify2("הטיוטה לא נשלחה", "בדקו שיש טקסט בטיוטה וקצרו אותה אם היא ארוכה מדי.") : notify2("הטיוטה לא הודבקה", targetName);
-      if (receipt?.state === "expired") return notify2("בקשת ההדבקה פגה", targetName);
+        return receipt.reason === "CLIPBOARD_ONLY" ? notify2("הטקסט נמצא בלוח של מכשיר היעד", "הדביקו אותו בשדה הרצוי במכשיר היעד.") : receipt.reason === "REMOTE_SESSION_MANUAL_PASTE_REQUIRED" ? notify2("נדרשת הדבקה ידנית בחלון המרוחק", "העתיקו את הטיוטה והדביקו בשדה הרצוי.") : ["INVALID_TEXT", "REQUEST_TOO_LARGE", "PAYLOAD_TOO_LARGE"].includes(receipt.reason) ? notify2("הטיוטה לא נשלחה", "בדקו שיש טקסט בטיוטה וקצרו אותה אם היא ארוכה מדי.") : notify2("הטיוטה לא הודבקה", targetName2);
+      if (receipt?.state === "expired") return notify2("בקשת ההדבקה פגה", targetName2);
       notify2("לא התקבל אישור הדבקה", "בדקו את שדה היעד לפני ניסיון נוסף.");
     }
     async function retranscribeHistory(id) {
       try {
         await bridge2.invoke("retranscribeHistory", { id }), notify2("תמלול מחדש הושלם");
       } catch (error) {
-        notify2("התמלול מחדש לא הושלם", bridge2.isWebView ? error.message : historyErrorMessage(error, "בדקו את החיבור לשרת ואת הגדרות ספק התמלול."));
+        let fallback = bridge2.isWebView && error.message ? error.message : "בדקו את החיבור לשרת ואת הגדרות ספק התמלול.";
+        notify2("התמלול מחדש לא הושלם", historyErrorMessage(error, fallback));
       }
     }
     async function runAction2(key, fn) {
@@ -28565,7 +28648,59 @@ Error generating stack: ` + x.message + `
     ), targetLangItems = (0, import_react5.useMemo)(
       () => buildLanguageItems(!1, prefs.targetLanguage || "en"),
       [prefs.targetLanguage]
-    ), presetSelectItems = (0, import_react5.useMemo)(() => [
+    ), [writingOpen, setWritingOpen] = (0, import_react5.useState)(!1), [instruction, setInstruction] = (0, import_react5.useState)(""), [writingBusy, setWritingBusy] = (0, import_react5.useState)(!1), targetName = WORLD_LANGUAGES.find((entry) => entry.code === prefs.targetLanguage)?.hebrewName || prefs.targetLanguage || "אנגלית", pending2 = snap.pendingRecordings || (snap.isTranscribing ? 1 : 0), liveLabel = {
+      connecting: "מתחבר לתמלול בזמן אמת",
+      live: "זמן אמת",
+      fallback: "החיבור לא הושלם. ההקלטה תתומלל במלואה בסיום.",
+      full: "ההקלטה תתומלל במלואה בסיום"
+    }[snap.liveState], edits = [
+      { id: "translate", label: "תרגום ל" + targetName, icon: Languages, prompt: "" },
+      { id: "summary", label: "תקציר", icon: FileText, prompt: "Summarize the key points concisely in the original language. Preserve names, dates, amounts and decisions." },
+      { id: "shorten", label: "קיצור", icon: TextAlignEnd, prompt: "Make this noticeably shorter without losing the request or its details. Preserve tone." },
+      { id: "paragraphs", label: "סידור לפסקאות", icon: Pilcrow, prompt: "Organize the source into readable paragraphs. Use actual blank lines and a list if useful. Preserve every fact." },
+      { id: "bullets", label: "תבליטים", icon: List, prompt: "Format the ideas as a plain text bulleted list. Start each item on a new line with •. Keep actionable details." },
+      { id: "emoji", label: "הוספת אימוג׳ים", icon: FaceSlightlySmiling, prompt: "Format this message with natural line breaks and a few relevant emojis. Preserve meaning and tone." }
+    ];
+    async function editDraft(mode, prompt) {
+      if (!(writingBusy || !draftLocal.trim())) {
+        setWritingBusy(!0);
+        try {
+          await bridge2.invoke("polishDraft", { text: draftLocal, mode, instruction: prompt }), setWritingOpen(!1), setInstruction(""), notify2(mode === "translate" ? "הטיוטה תורגמה" : "הטיוטה עודכנה");
+        } catch (error) {
+          error?.message === "DRAFT_CHANGED" ? notify2("הטיוטה השתנתה", "השינויים שלך נשמרו. אפשר להפעיל את הכלי שוב על הנוסח החדש.") : ["TRANSLATION_UNAVAILABLE", "TRANSLATION_INCOMPLETE", "INVALID_QWEN_REGION"].includes(error?.message) ? notify2("התרגום המהיר לא הושלם", "המקור נשמר. בדקו את חיבור Qwen או כבו תרגום מהיר ונסו שוב.") : notify2("הפעולה לא הושלמה", error?.message === "REWRITE_FAILED" ? "הטיוטה המקורית נשמרה" : error?.message || "נסו שוב בעוד רגע");
+        } finally {
+          setWritingBusy(!1);
+        }
+      }
+    }
+    let targetPicker = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+      "select",
+      {
+        className: "tb-select-trigger tb-quick-target",
+        "aria-label": "שפת יעד לתרגום",
+        value: prefs.targetLanguage || "en",
+        disabled: writingBusy,
+        onChange: (event) => bridge2.invoke("updatePreferences", { targetLanguage: event.target.value }),
+        children: targetLangItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: item.value, children: WORLD_LANGUAGES.find((language) => language.code === item.value)?.hebrewName || item.label }, item.value))
+      }
+    ), qwenAvailable = !!snap.providerKeys?.providers?.qwen?.configured, fastTranslation = bridge2.isWebView && ["zh", "he"].includes(prefs.targetLanguage) && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-fast-translation", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+        Switch,
+        {
+          className: "tb-switch",
+          "aria-label": "תרגום מהיר עם Qwen MT",
+          checked: prefs.fastChinese === !0,
+          disabled: writingBusy || !qwenAvailable && !prefs.fastChinese,
+          onCheckedChange: (fastChinese) => bridge2.invoke("updatePreferences", { fastChinese }),
+          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+        "תרגום מהיר עם ",
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("bdi", { children: "Qwen MT" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-queue-status", children: qwenAvailable ? "לתרגום לעברית או לסינית, הטקסט נשלח ל-Alibaba Cloud. עד 9,000 תווים." : "נדרש חיבור Qwen בהגדרות הספקים." })
+    ] }), presetSelectItems = (0, import_react5.useMemo)(() => [
       { value: "__none__", label: "ללא תבנית קבועה" },
       ...(snap.presets || []).map((p) => ({
         value: p.id,
@@ -29016,7 +29151,7 @@ Error generating stack: ` + x.message + `
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("header", { className: "tb-page-header", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "מרכז ההכתבה החיה" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם." })
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: snap.preview ? "אפשר להתחיל הקלטה נוספת בזמן שהתמלול הקודם מסתיים. ההיסטוריה נשמרת במחשב הזה." : "הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם." })
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-header-pills", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
@@ -29033,7 +29168,10 @@ Error generating stack: ` + x.message + `
                         ]
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    snap.preview ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("button", { type: "button", className: "tb-btn", onClick: () => setActiveTab("settings"), children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SlidersVertical, { size: 14, strokeWidth: 1.8 }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הגדרות תמלול" })
+                    ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
                       "button",
                       {
                         type: "button",
@@ -29098,7 +29236,22 @@ Error generating stack: ` + x.message + `
                     ] })
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-strip", children: [
+                snap.preview ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-strip", "data-testid": "preview-dictation", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-shortcut-chips", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הקליטו מהכפתור למטה. קיצורי המערכת נשארים בגרסה הרגילה." }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { id: "preview-paste-label", children: "הדבקה אוטומטית לשדה הפעיל" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      Switch,
+                      {
+                        className: "tb-switch",
+                        "aria-labelledby": "preview-paste-label",
+                        checked: !!prefs.instantPaste,
+                        onCheckedChange: (next2) => bridge2.invoke("updatePreferences", { instantPaste: next2 }),
+                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                      }
+                    )
+                  ] })
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-strip", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-chips", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "החזקה לדיבור:" }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("kbd", { className: "tb-kbd", children: snap.shortcutHints?.holdGesture || "Ctrl+Win" }),
@@ -29252,14 +29405,38 @@ Error generating stack: ` + x.message + `
                       )
                     ] })
                   ] }),
-                  snap.isDictating && (livePreview || prefs.isCurrentLanguageLive && (prefs.mode || "dictation") === "dictation") && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-live-preview-box", "data-testid": "live-preview-box", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", "data-tone": "positive", dir: "ltr", children: "LIVE" }),
+                  bridge2.isWebView && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-live-controls", "data-testid": "desktop-live-mode", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                        SegmentedControl,
+                        {
+                          className: "tb-segmented",
+                          value: prefs.liveMode || "always",
+                          onValueChange: (value) => value && bridge2.invoke("updatePreferences", { liveMode: value }),
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "always", children: "זמן אמת" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "per_language", children: "לפי שפה" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "off", children: "תמלול מלא" })
+                          ]
+                        }
+                      ),
+                      prefs.mode === "translate" && targetPicker
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { role: "status", className: "tb-queue-status", "data-testid": "pending-transcriptions", children: pending2 > 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Clock, { size: 14 }),
+                      pending2 === 1 ? "הקלטה אחת בעיבוד" : pending2 + " הקלטות בעיבוד"
+                    ] }) : snap.isDictating ? "שינוי הגדרות יחול על ההקלטה הבאה" : prefs.selectedProviders?.length !== 1 || prefs.selectedProviders[0] !== "elevenlabs" ? "זמן אמת זמין כשבוחרים רק ב-ElevenLabs" : prefs.liveMode === "off" || prefs.liveMode === "per_language" && !prefs.isCurrentLanguageLive ? "תמלול מלא בסיום הדיבור" : "תמלול מלא אוטומטי כשיש ערבוב שפות או מילים לא ברורות" })
+                  ] }),
+                  prefs.mode === "translate" && fastTranslation,
+                  snap.isDictating && liveLabel && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-live-preview-box", "data-testid": "live-preview-box", children: [
+                    snap.liveState === "live" && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", children: liveLabel }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                       "span",
                       {
                         className: livePreview ? "tb-live-preview-text" : "tb-live-preview-text tb-live-preview-muted",
                         dir: "auto",
-                        children: livePreview || "מאזין ומציג תצוגה מקדימה חיה תוך כדי הדיבור..."
+                        children: snap.liveState === "live" ? livePreview || "מקשיב לדיבור…" : liveLabel
                       }
                     )
                   ] }),
@@ -29284,14 +29461,29 @@ Error generating stack: ` + x.message + `
                         {
                           type: "button",
                           className: "tb-btn tb-btn-primary",
-                          disabled: !draftLocal.trim() || busyAction === "polish",
-                          onClick: () => runAction2("polish", async () => {
-                            let mode = prefs.mode === "translate" ? "translate" : "polish";
-                            await bridge2.invoke("polishDraft", { text: draftLocal, mode }), notify2(mode === "translate" ? "הטיוטה תורגמה" : "הניסוח לוטש בהצלחה");
-                          }),
+                          disabled: !draftLocal.trim() || writingBusy,
+                          onClick: () => {
+                            let mode = prefs.mode === "translate" ? "translate" : "polish", basic = !prefs.selectedPresetId || prefs.selectedPresetId === "polish-default";
+                            editDraft(mode, mode === "polish" && basic ? "Polish with paragraph breaks between ideas. Use bullets for real lists. Keep voice and meaning." : "");
+                          },
                           children: [
                             /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Sparkles, { size: 14 }),
                             /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: prefs.mode === "translate" ? "תרגם טיוטה" : "לטש ניסוח" })
+                          ]
+                        }
+                      ),
+                      bridge2.isWebView && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "tb-btn",
+                          "data-testid": "draft-ai",
+                          "aria-haspopup": "dialog",
+                          disabled: !draftLocal.trim() || writingBusy,
+                          onClick: () => setWritingOpen(!0),
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(WandSparkles, { size: 14 }),
+                            " כלי AI"
                           ]
                         }
                       ),
@@ -29444,11 +29636,11 @@ Error generating stack: ` + x.message + `
                       )
                     ] })
                   ] }),
-                  groupedHistory.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-empty-state", children: [
+                  groupedHistory.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-empty-state", children: snap.preview ? "התחילו עם ״הקלטה במחשב״. כל הקלטה תופיע כאן בנפרד." : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                     "עדיין אין הכתבות שמורות. התחילו להכתיב עם ",
                     snap.shortcutHints?.holdGesture || "Ctrl+Win",
                     " והן יופיעו כאן."
-                  ] }) : groupedHistory.map((grp) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
+                  ] }) }) : groupedHistory.map((grp) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-date-group-label", children: grp.label }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-history-list", children: grp.items.map((item) => {
                       let isFailed = item.status === "failed", isCanceled = item.errorCode === "RECORDING_CANCELED_SAVED", isPlaying = (bridge2.isWebView ? snap.playingHistoryId : audioRow) === item.id;
@@ -29960,8 +30152,8 @@ Error generating stack: ` + x.message + `
                 ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "תבניות AI אישיות וקיצורי מקלדת ייעודיים" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: bridge2.isWebView ? "צרו פקודות עיצוב קבועות עם קיצור מקלדת גלובלי משלהן (למשל סיכום בנקודות או מייל באנגלית)." : "אפשר להקליד קיצור לתבנית. לכידת מקשים והפעלה באמצעות הקיצור זמינות באפליקציית המחשב." })
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: snap.preview && windowsHost ? "תבניות AI אישיות" : "תבניות AI אישיות וקיצורי מקלדת ייעודיים" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: snap.preview ? "צרו הוראות עיצוב קבועות לשימוש מתוך חלון ההכתבה." : bridge2.isWebView ? "צרו פקודות עיצוב קבועות עם קיצור מקלדת גלובלי משלהן (למשל סיכום בנקודות או מייל באנגלית)." : "אפשר להקליד קיצור לתבנית. לכידת מקשים והפעלה באמצעות הקיצור זמינות באפליקציית המחשב." })
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
@@ -29984,7 +30176,8 @@ Error generating stack: ` + x.message + `
                           dir: "ltr",
                           value: presetShortcut,
                           onChange: (e) => setPresetShortcut(e.target.value),
-                          placeholder: "קיצור אופציונלי (Ctrl+Alt+2)"
+                          disabled: snap.preview && windowsHost,
+                          placeholder: snap.preview && windowsHost ? "קיצורי המערכת כבויים בבדיקה" : "קיצור אופציונלי (Ctrl+Alt+2)"
                         }
                       ),
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
@@ -29992,7 +30185,7 @@ Error generating stack: ` + x.message + `
                         {
                           className: "tb-capture-pill",
                           capturing: !!snap.capturingPresetShortcut,
-                          disabled: !bridge2.isWebView,
+                          disabled: !bridge2.isWebView || snap.preview && windowsHost,
                           gesture: presetShortcut,
                           onToggleCapture: () => bridge2.invoke("capturePresetShortcut"),
                           onCancelCapture: () => bridge2.invoke("cancelShortcutCapture"),
@@ -30877,11 +31070,11 @@ Error generating stack: ` + x.message + `
                     )
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "shortcuts-card", children: [
+                !(snap.preview && windowsHost) && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "shortcuts-card", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "קיצורי מקלדת גלובליים במערכת" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: bridge2.isWebView ? "מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש." : "קיצורי מקלדת גלובליים זמינים באפליקציית המחשב." }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: snap.preview ? "קיצורים אלה זמינים רק כשחלון הבדיקה פעיל." : bridge2.isWebView ? "מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש." : "קיצורי מקלדת גלובליים זמינים באפליקציית המחשב." }),
                       bridge2.isWebView && snap.platform === "macos" && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", "data-testid": "shortcuts-mac-hint", children: `אפשר להקליט גם את מקש Fn לבד (החזקה לדיבור), לחיצה כפולה על מקש אחד (למשל Fn פעמיים) או מקשי Ctrl ו-Option בלבד. כשההקלטה הופעלה בלחיצה כפולה, לחיצה אחת מסיימת אותה. אם Fn פותח אמוג'י או הכתבה של אפל, בחרו בהגדרות המערכת > מקלדת באפשרות "ללא פעולה" עבור מקש הגלובוס.` })
                     ] }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
@@ -31277,6 +31470,70 @@ Error generating stack: ` + x.message + `
           ]
         }
       ),
+      bridge2.isWebView && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Dialog, { open: writingOpen, onOpenChange: setWritingOpen, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(DialogBackdrop, { className: "tb-dialog-backdrop" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(DialogContent, { className: "tb-dialog-content tb-writing-dialog", "data-testid": "draft-ai-panel", dir: "rtl", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-toolbar-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(DialogTitle, { children: "כלי AI לטיוטה" }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(DialogClose, { className: "tb-icon-btn", "aria-label": "סגירה", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(X, { size: 16 }) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(DialogDescription, { children: "התוצאה תחליף את הטיוטה. אפשר לחזור לטקסט המקורי בעזרת ״בטל ליטוש״." }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-toolbar-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-field-label", children: "שפת יעד לתרגום" }),
+            targetPicker
+          ] }),
+          fastTranslation,
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-writing-options", children: edits.map(({ id, icon: Icon2, label, prompt }) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+            "button",
+            {
+              type: "button",
+              className: "tb-btn",
+              "data-testid": "draft-ai-" + id,
+              disabled: writingBusy || !draftLocal.trim(),
+              onClick: () => editDraft(id === "translate" ? "translate" : "polish", prompt),
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Icon2, { size: 16 }),
+                label
+              ]
+            },
+            id
+          )) }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("form", { onSubmit: (event) => {
+            event.preventDefault(), instruction.trim() && editDraft("polish", instruction.trim());
+          }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { htmlFor: "draft-command", className: "tb-field-label", children: "הוראה אישית" }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+              "textarea",
+              {
+                id: "draft-command",
+                className: "tb-textarea",
+                value: instruction,
+                dir: "auto",
+                onChange: (event) => setInstruction(event.target.value),
+                disabled: writingBusy,
+                rows: 3,
+                maxLength: 1200,
+                placeholder: "למשל, סדר לפי סדר עדיפויות ושמור על ניסוח יומיומי"
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-toolbar-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { role: "status", children: writingBusy ? "מעבד את הטיוטה…" : "" }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                "button",
+                {
+                  className: "tb-btn tb-btn-primary",
+                  type: "submit",
+                  disabled: writingBusy || !draftLocal.trim() || !instruction.trim(),
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Sparkles, { size: 15 }),
+                    "החל על הטיוטה"
+                  ]
+                }
+              )
+            ] })
+          ] })
+        ] })
+      ] }),
       /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Dialog, { open: lensOpen, onOpenChange: setLensOpen, children: [
         /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(DialogBackdrop, { className: "tb-dialog-backdrop" }),
         /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(DialogContent, { className: "tb-dialog-content", children: [

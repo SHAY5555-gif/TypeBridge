@@ -158,6 +158,16 @@ test('computer-to-computer guest pairing code delivers E2EE paste across differe
   assert.equal(claimRes.guestTarget.hostName, 'Studio-MacBook');
   assert.equal(claimRes.guestTarget.ttlKind, '24h');
 
+  // A recording captured for the previous guest must not reach this new pairing.
+  const stale = await fetch(`${winUrl}/api/cloud-link/send`, {
+    method: 'POST', headers: winHeaders,
+    body: JSON.stringify({ requestId: 'pc2pc-stale-001', text: 'Previous guest only',
+      desktopTargetId: 'previous-guest-id', useGuest: true, waitMs: 0 }),
+  });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).error, 'DELIVERY_TARGET_CHANGED');
+  assert.equal(relay.handoffs.size, 0);
+
   // 3. Computer A sends dictated Hebrew+English text to Computer B concurrently while Computer B polls & acks
   const secretSentence = 'שלום מהמחשב השולח ישירות לתוך ה-Mac בשיתוף מסך!';
   const sendPromise = fetch(`${winUrl}/api/cloud-link/send`, {
@@ -165,6 +175,7 @@ test('computer-to-computer guest pairing code delivers E2EE paste across differe
     headers: winHeaders,
     body: JSON.stringify({
       requestId: 'pc2pc-req-0001',
+      desktopTargetId: claimRes.guestTarget.hostDeviceId,
       text: secretSentence,
       useGuest: true,
       waitMs: 4000,

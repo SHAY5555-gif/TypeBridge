@@ -57,6 +57,7 @@ namespace TypeBridge.Desktop
                     case "INVALID_TEXT":
                     case "REQUEST_TOO_LARGE":
                     case "CLOUD_LINK_DISABLED":
+                    case "DELIVERY_TARGET_CHANGED":
                     case "RECIPIENT_UPDATE_REQUIRED":
                         return new DraftSendReceipt("blocked", error.Message, targetLabel);
                     case "GUEST_SESSION_EXPIRED":
@@ -112,12 +113,14 @@ namespace TypeBridge.Desktop
                 case "NO_EDITABLE_INPUT_FIELD": return "לא נמצא שדה טקסט לעריכה.";
                 case "DISABLED_INPUT_FIELD": return "שדה היעד מושבת.";
                 case "MODIFIER_KEY_HELD": return "שחררו את מקשי Ctrl, Alt או Shift.";
+                case "PREVIEW_PASTE_DISABLED": return "ההדבקה האוטומטית כבויה.";
                 case "FOCUS_CHANGED": return "שדה הכתיבה התחלף בזמן השליחה.";
                 case "UNSUPPORTED_INPUT_FIELD": return "היישום הזה אינו תומך בהדבקה בטוחה.";
                 case "WINDOW_REJECTED_INPUT": return "היישום דחה את הקלט או פועל בהרשאה גבוהה יותר.";
                 case "INVALID_TEXT": return "טקסט הטיוטה ריק או ארוך מדי לשליחה.";
                 case "CLOUD_LINK_DISABLED": return "החיבור למכשירים דרך הענן אינו פעיל.";
                 case "TARGET_DEVICE_NOT_FOUND": return "מחשב היעד שנבחר אינו זמין בחשבון.";
+                case "DELIVERY_TARGET_CHANGED": return "מחשב היעד השתנה. הטקסט לא נשלח.";
                 case "RECIPIENT_UPDATE_REQUIRED":
                 case "RECIPIENT_KEY_REQUIRED": return "מחשב היעד דורש גרסה עדכנית לקבלת טקסט מוצפן.";
                 case "RECEIVER_PAUSED": return "ההדבקה במחשב היעד מושהית כרגע.";

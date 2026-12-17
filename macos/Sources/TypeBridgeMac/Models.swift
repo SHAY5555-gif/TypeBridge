@@ -75,28 +75,55 @@ public struct ShortcutBindingPref: Codable, Equatable {
     }
 }
 
+/// Preview shares the dictation code and ships under its own app identity.
+/// Check both names before touching preferences, Keychain or any shortcuts.
+enum MacDesktopProfile {
+    static let previewID = "app.typebridge.macos.preview"
+    static let previewExecutable = "TypeBridgePreview"
+    static let isPreview = Bundle.main.bundleIdentifier == previewID
+        || Bundle.main.executableURL?.lastPathComponent == previewExecutable
+    static let displayName = isPreview ? "TypeBridge Preview" : "TypeBridge"
+    static let windowTitle = isPreview ? displayName : "TypeBridge Studio"
+    static let keychainService = isPreview ? "app.typebridge.macos.preview.providers" : "app.typebridge.macos.providers"
+    static let previewPort = 14318
+
+    static var validPreviewBundle: Bool {
+        Bundle.main.bundleIdentifier == previewID
+            && Bundle.main.executableURL?.lastPathComponent == previewExecutable
+            && Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") == nil
+    }
+
+    static func environment(dataDir: String) -> [String: String] {
+        guard isPreview else { return ProcessInfo.processInfo.environment }
+        return ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": dataDir,
+                "TYPEBRIDGE_DISABLE_CLOUD": "1", "TYPEBRIDGE_REMOTE": "0"]
+    }
+}
+
 public struct MacPreferences: Codable {
     public var selectedProviders: [String] = ["elevenlabs"]
     public var hasCustomProviders: Bool = false
     public var language: String = "he"
     public var mode: String = "dictation"
     public var targetLanguage: String = "en"
-    public var instantPaste: Bool = true
+    public var fastChinese: Bool? = false
+    public var instantPaste: Bool = !MacDesktopProfile.isPreview
     public var voiceActivationEnabled: Bool = false
     public var voiceWakePhrase: String = "Bridgy"
     public var voiceStopPhrase: String = "that's it"
-    public var floatingBarVisible: Bool = true
-    public var floatingBarMode: String = "pill"
+    public var floatingBarVisible: Bool = !MacDesktopProfile.isPreview
+    public var floatingBarMode: String = MacDesktopProfile.isPreview ? "hidden" : "pill"
     public var selectedMicrophoneId: Int = -1
     public var autoDuckAudio: Bool = false
     public var autoToneMatch: Bool = true
     public var autoLearnEdits: Bool = true
     public var voiceCommandOnSelection: Bool = false
-    public var cloudSyncEnabled: Bool = true
+    public var cloudSyncEnabled: Bool = !MacDesktopProfile.isPreview
     public var selectedPresetId: String = "polish-default"
     public var doubleTapCtrlToggle: Bool = true
     public var casualStyle: String = "casual"
     public var liveMode: String = "always"
+    public var livePolicyVersion: Int? = 1
     public var liveLanguages: [String] = ["en"]
     public var hasConfiguredLiveLanguages: Bool = true
     public var pasteTargetMode: String = "local"
@@ -107,6 +134,18 @@ public struct MacPreferences: Codable {
     public var rawDraftText: String = ""
 
     public init() {}
+
+    func translationEngine(for operation: String) -> String {
+        fastChinese == true && operation == "translate" && ["zh", "he"].contains(targetLanguage)
+            ? "qwen-mt-flash" : ""
+    }
+
+    func matchesTranslation(_ response: [String: Any], for operation: String) -> Bool {
+        let engine = translationEngine(for: operation)
+        guard !engine.isEmpty else { return true }
+        let judge = response["judge"] as? [String: Any]
+        return judge?["provider"] as? String == "qwen" && judge?["model"] as? String == engine
+    }
 
     mutating func retainTranscription(output: String, transcript: String) -> Bool {
         guard !output.isEmpty else { return false }
@@ -202,12 +241,24 @@ public struct MacPreferences: Codable {
         return (s == "per_language" || s == "always" || s == "off") ? s : "always"
     }
 
+    // Older desktop installs wrote this English-only list even for the default Hebrew profile.
+    // Run on decoded preferences only. A later explicit per-language choice must survive reload.
+    public mutating func upgradeLiveDefaults() {
+        guard livePolicyVersion == nil else { return }
+        if liveMode == "per_language", liveLanguages == ["en"], language == "he",
+           mode == "dictation", selectedProviders == ["elevenlabs"] {
+            liveMode = "always"
+        }
+        livePolicyVersion = 1
+    }
+
     public static func normalizePasteTargetMode(_ raw: String?) -> String {
         let s = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return (s == "device" || s == "guest") ? s : "local"
     }
 
     public mutating func normalizeInPlace() {
+        if MacDesktopProfile.isPreview { cloudSyncEnabled = false }
         if selectedProviders.isEmpty {
             selectedProviders = ["elevenlabs"]
         }

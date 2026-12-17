@@ -647,6 +647,75 @@ select {
   min-height: 124px;
   font-size: 14.5px;
 }
+.tb-live-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.tb-queue-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tb-fast-translation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tb-fast-translation .tb-switch:disabled {
+  cursor: default;
+  opacity: .65;
+}
+.tb-live-preview-box .tb-live-preview-text {
+  max-height: 6em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.tb-writing-dialog h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.tb-writing-dialog p {
+  color: var(--fg-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 6px 0 16px;
+}
+.tb-writing-options {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tb-writing-options .tb-btn {
+  justify-content: flex-start;
+  min-height: 40px;
+  white-space: normal;
+  text-align: start;
+}
+.tb-writing-dialog .tb-textarea {
+  resize: vertical;
+  min-height: 74px;
+  margin-block-end: 10px;
+}
+.tb-writing-dialog [role=status] {
+  font-size: 12.5px;
+}
+select.tb-quick-target {
+  max-width: 190px;
+  text-overflow: ellipsis;
+  color: var(--fg-primary);
+  background-color: var(--bg-card);
+  cursor: pointer;
+}
 .tb-live-preview-box {
   display: flex;
   align-items: center;

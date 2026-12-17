@@ -44,6 +44,11 @@ import {
   ToastTitle,
 } from '@ui-sdk/react/toast';
 import {
+  AlignRight,
+  List,
+  Pilcrow,
+  Smile,
+  WandSparkles,
   ArrowDownCircle,
   BookOpen,
   ChevronDown,
@@ -373,8 +378,8 @@ function Studio({ bridge }) {
       await bridge.invoke('retranscribeHistory', { id });
       notify('תמלול מחדש הושלם');
     } catch (error) {
-      notify('התמלול מחדש לא הושלם', bridge.isWebView ? error.message
-        : historyErrorMessage(error, 'בדקו את החיבור לשרת ואת הגדרות ספק התמלול.'));
+      const fallback = bridge.isWebView && error.message ? error.message : 'בדקו את החיבור לשרת ואת הגדרות ספק התמלול.';
+      notify('התמלול מחדש לא הושלם', historyErrorMessage(error, fallback));
     }
   }
 
@@ -397,6 +402,80 @@ function Studio({ bridge }) {
   const targetLangItems = useMemo(
     () => buildLanguageItems(false, prefs.targetLanguage || 'en'),
     [prefs.targetLanguage]
+  );
+
+  const [writingOpen, setWritingOpen] = useState(false);
+  const [instruction, setInstruction] = useState('');
+  const [writingBusy, setWritingBusy] = useState(false);
+
+  const targetName = WORLD_LANGUAGES.find(entry => entry.code === prefs.targetLanguage)?.hebrewName || prefs.targetLanguage || 'אנגלית';
+  const pending = snap.pendingRecordings || (snap.isTranscribing ? 1 : 0);
+  const liveLabel = {
+    connecting: 'מתחבר לתמלול בזמן אמת',
+    live: 'זמן אמת',
+    fallback: 'החיבור לא הושלם. ההקלטה תתומלל במלואה בסיום.',
+    full: 'ההקלטה תתומלל במלואה בסיום',
+  }[snap.liveState];
+  const edits = [
+    { id: 'translate', label: 'תרגום ל' + targetName, icon: Languages, prompt: '' },
+    { id: 'summary', label: 'תקציר', icon: FileText, prompt: 'Summarize the key points concisely in the original language. Preserve names, dates, amounts and decisions.' },
+    { id: 'shorten', label: 'קיצור', icon: AlignRight, prompt: 'Make this noticeably shorter without losing the request or its details. Preserve tone.' },
+    { id: 'paragraphs', label: 'סידור לפסקאות', icon: Pilcrow, prompt: 'Organize the source into readable paragraphs. Use actual blank lines and a list if useful. Preserve every fact.' },
+    { id: 'bullets', label: 'תבליטים', icon: List, prompt: 'Format the ideas as a plain text bulleted list. Start each item on a new line with •. Keep actionable details.' },
+    { id: 'emoji', label: 'הוספת אימוג׳ים', icon: Smile, prompt: 'Format this message with natural line breaks and a few relevant emojis. Preserve meaning and tone.' },
+  ];
+
+  async function editDraft(mode, prompt) {
+    if (writingBusy || !draftLocal.trim()) return;
+    setWritingBusy(true);
+    try {
+      await bridge.invoke('polishDraft', { text: draftLocal, mode, instruction: prompt });
+      setWritingOpen(false);
+      setInstruction('');
+      notify(mode === 'translate' ? 'הטיוטה תורגמה' : 'הטיוטה עודכנה');
+    } catch (error) {
+      if (error?.message === 'DRAFT_CHANGED') {
+        notify('הטיוטה השתנתה', 'השינויים שלך נשמרו. אפשר להפעיל את הכלי שוב על הנוסח החדש.');
+      } else if (['TRANSLATION_UNAVAILABLE', 'TRANSLATION_INCOMPLETE', 'INVALID_QWEN_REGION'].includes(error?.message)) {
+        notify('התרגום המהיר לא הושלם', 'המקור נשמר. בדקו את חיבור Qwen או כבו תרגום מהיר ונסו שוב.');
+      } else {
+        notify('הפעולה לא הושלמה', error?.message === 'REWRITE_FAILED' ? 'הטיוטה המקורית נשמרה' : error?.message || 'נסו שוב בעוד רגע');
+      }
+    } finally {
+      setWritingBusy(false);
+    }
+  }
+
+  const targetPicker = (
+    <select
+      className="tb-select-trigger tb-quick-target"
+      aria-label="שפת יעד לתרגום"
+      value={prefs.targetLanguage || 'en'}
+      disabled={writingBusy}
+      onChange={event => bridge.invoke('updatePreferences', { targetLanguage: event.target.value })}
+    >
+      {targetLangItems.map(item => (
+        <option key={item.value} value={item.value}>
+          {WORLD_LANGUAGES.find(language => language.code === item.value)?.hebrewName || item.label}
+        </option>
+      ))}
+    </select>
+  );
+
+  const qwenAvailable = Boolean(snap.providerKeys?.providers?.qwen?.configured);
+  const fastTranslation = bridge.isWebView && ['zh', 'he'].includes(prefs.targetLanguage) && (
+    <div className="tb-fast-translation">
+      <Switch className="tb-switch" aria-label="תרגום מהיר עם Qwen MT"
+        checked={prefs.fastChinese === true} disabled={writingBusy || (!qwenAvailable && !prefs.fastChinese)}
+        onCheckedChange={fastChinese => bridge.invoke('updatePreferences', { fastChinese })}>
+        <SwitchThumb className="tb-switch-thumb" />
+      </Switch>
+      <span>תרגום מהיר עם <bdi>Qwen MT</bdi></span>
+      <span className="tb-queue-status">
+        {qwenAvailable ? 'לתרגום לעברית או לסינית, הטקסט נשלח ל-Alibaba Cloud. עד 9,000 תווים.'
+          : 'נדרש חיבור Qwen בהגדרות הספקים.'}
+      </span>
+    </div>
   );
 
   const presetSelectItems = useMemo(() => [
@@ -980,7 +1059,8 @@ function Studio({ bridge }) {
               <div>
                 <h1 className="tb-page-title">מרכז ההכתבה החיה</h1>
                 <p className="tb-page-subtitle">
-                  הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם.
+                  {snap.preview ? 'אפשר להתחיל הקלטה נוספת בזמן שהתמלול הקודם מסתיים. ההיסטוריה נשמרת במחשב הזה.'
+                    : 'הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם.'}
                 </p>
               </div>
               <div className="tb-header-pills">
@@ -995,16 +1075,23 @@ function Studio({ bridge }) {
                   <ScanSearch size={15} strokeWidth={1.8} />
                   <span>עדשת מסך חכמה</span>
                 </button>
-                <button
-                  type="button"
-                  className="tb-btn"
-                  onClick={() => setActiveTab('cloud')}
-                >
-                  <Globe size={14} strokeWidth={1.8} />
-                  <span>
-                    {snap.account?.signedIn ? snap.account.email : 'חיבור Google וענן'}
-                  </span>
-                </button>
+                {snap.preview ? (
+                  <button type="button" className="tb-btn" onClick={() => setActiveTab('settings')}>
+                    <Sliders size={14} strokeWidth={1.8} />
+                    <span>הגדרות תמלול</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="tb-btn"
+                    onClick={() => setActiveTab('cloud')}
+                  >
+                    <Globe size={14} strokeWidth={1.8} />
+                    <span>
+                      {snap.account?.signedIn ? snap.account.email : 'חיבור Google וענן'}
+                    </span>
+                  </button>
+                )}
               </div>
             </header>
 
@@ -1051,55 +1138,74 @@ function Studio({ bridge }) {
             </section>
 
             {/* Active Shortcut & Wake Strip */}
-            <div className="tb-shortcut-strip">
-              <div className="tb-shortcut-chips">
-                <span>החזקה לדיבור:</span>
-                <kbd className="tb-kbd">{snap.shortcutHints?.holdGesture || 'Ctrl+Win'}</kbd>
-                <span>הפעלה חופשית:</span>
-                <kbd className="tb-kbd">{snap.shortcutHints?.toggleGesture || 'Ctrl+Alt+Space'}</kbd>
-                {prefs.voiceActivationEnabled && (
-                  <>
-                    <span>הפעלה קולית:</span>
-                    <kbd className="tb-kbd">
-                      "{snap.shortcutHints?.primaryWake || 'Bridgy'}" / "{snap.shortcutHints?.primaryStop || "that's it"}"
-                    </kbd>
-                  </>
-                )}
+            {snap.preview ? (
+              <div className="tb-shortcut-strip" data-testid="preview-dictation">
+                <div className="tb-shortcut-chips">
+                  <span>הקליטו מהכפתור למטה. קיצורי המערכת נשארים בגרסה הרגילה.</span>
+                </div>
+                <div className="tb-btn-group">
+                  <span id="preview-paste-label">הדבקה אוטומטית לשדה הפעיל</span>
+                  <Switch
+                    className="tb-switch"
+                    aria-labelledby="preview-paste-label"
+                    checked={Boolean(prefs.instantPaste)}
+                    onCheckedChange={(next) => bridge.invoke('updatePreferences', { instantPaste: next })}
+                  >
+                    <SwitchThumb className="tb-switch-thumb" />
+                  </Switch>
+                </div>
               </div>
-              <div className="tb-btn-group">
-                <Select
-                  items={pasteTargetItems}
-                  value={activePasteTargetValue}
-                  onValueChange={(val) => applyPasteTargetSelection(val)}
-                >
-                  <SelectTrigger className="tb-select-trigger" data-testid="paste-target-select" aria-label="יעד הדבקה">
-                    <Monitor size={13} />
-                    <SelectValue placeholder="יעד הדבקה: המחשב הזה" />
-                    <ChevronDown size={13} />
-                  </SelectTrigger>
-                  <SelectContent className="tb-select-popup" sideOffset={6}>
-                    <SelectList className="tb-select-list" />
-                  </SelectContent>
-                </Select>
-                <button
-                  type="button"
-                  className="tb-btn tb-btn-sm"
-                  onClick={() => setActiveTab('cloud')}
-                  title="חיבור ממחשב למחשב ושיתוף מסך"
-                >
-                  <Link2 size={13} />
-                  <span>מחשב למחשב</span>
-                </button>
-                <button
-                  type="button"
-                  className="tb-btn tb-btn-sm"
-                  onClick={() => setActiveTab('settings')}
-                >
-                  <Keyboard size={13} />
-                  <span>עריכת קיצורים</span>
-                </button>
+            ) : (
+              <div className="tb-shortcut-strip">
+                <div className="tb-shortcut-chips">
+                  <span>החזקה לדיבור:</span>
+                  <kbd className="tb-kbd">{snap.shortcutHints?.holdGesture || 'Ctrl+Win'}</kbd>
+                  <span>הפעלה חופשית:</span>
+                  <kbd className="tb-kbd">{snap.shortcutHints?.toggleGesture || 'Ctrl+Alt+Space'}</kbd>
+                  {prefs.voiceActivationEnabled && (
+                    <>
+                      <span>הפעלה קולית:</span>
+                      <kbd className="tb-kbd">
+                        "{snap.shortcutHints?.primaryWake || 'Bridgy'}" / "{snap.shortcutHints?.primaryStop || "that's it"}"
+                      </kbd>
+                    </>
+                  )}
+                </div>
+                <div className="tb-btn-group">
+                  <Select
+                    items={pasteTargetItems}
+                    value={activePasteTargetValue}
+                    onValueChange={(val) => applyPasteTargetSelection(val)}
+                  >
+                    <SelectTrigger className="tb-select-trigger" data-testid="paste-target-select" aria-label="יעד הדבקה">
+                      <Monitor size={13} />
+                      <SelectValue placeholder="יעד הדבקה: המחשב הזה" />
+                      <ChevronDown size={13} />
+                    </SelectTrigger>
+                    <SelectContent className="tb-select-popup" sideOffset={6}>
+                      <SelectList className="tb-select-list" />
+                    </SelectContent>
+                  </Select>
+                  <button
+                    type="button"
+                    className="tb-btn tb-btn-sm"
+                    onClick={() => setActiveTab('cloud')}
+                    title="חיבור ממחשב למחשב ושיתוף מסך"
+                  >
+                    <Link2 size={13} />
+                    <span>מחשב למחשב</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="tb-btn tb-btn-sm"
+                    onClick={() => setActiveTab('settings')}
+                  >
+                    <Keyboard size={13} />
+                    <span>עריכת קיצורים</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {activePasteTargetValue !== 'local' && (
               <div className="tb-shortcut-strip" data-testid="remote-target-banner">
@@ -1203,14 +1309,44 @@ function Studio({ bridge }) {
                 </div>
               </div>
 
-              {snap.isDictating && (livePreview || (prefs.isCurrentLanguageLive && (prefs.mode || 'dictation') === 'dictation')) && (
+              {bridge.isWebView && (
+                <div className="tb-live-controls" data-testid="desktop-live-mode">
+                  <div className="tb-btn-group">
+                    <SegmentedControl
+                      className="tb-segmented"
+                      value={prefs.liveMode || 'always'}
+                      onValueChange={value => value && bridge.invoke('updatePreferences', { liveMode: value })}
+                    >
+                      <SegmentedControlIndicator className="tb-segmented-indicator" />
+                      <SegmentedControlItem className="tb-segmented-item" value="always">זמן אמת</SegmentedControlItem>
+                      <SegmentedControlItem className="tb-segmented-item" value="per_language">לפי שפה</SegmentedControlItem>
+                      <SegmentedControlItem className="tb-segmented-item" value="off">תמלול מלא</SegmentedControlItem>
+                    </SegmentedControl>
+                    {prefs.mode === 'translate' && targetPicker}
+                  </div>
+                  <span role="status" className="tb-queue-status" data-testid="pending-transcriptions">
+                    {pending > 0 ? (
+                      <><Clock size={14} />{pending === 1 ? 'הקלטה אחת בעיבוד' : pending + ' הקלטות בעיבוד'}</>
+                    ) : snap.isDictating ? 'שינוי הגדרות יחול על ההקלטה הבאה'
+                      : (prefs.selectedProviders?.length !== 1 || prefs.selectedProviders[0] !== 'elevenlabs')
+                        ? 'זמן אמת זמין כשבוחרים רק ב-ElevenLabs'
+                        : prefs.liveMode === 'off' || (prefs.liveMode === 'per_language' && !prefs.isCurrentLanguageLive)
+                          ? 'תמלול מלא בסיום הדיבור'
+                          : 'תמלול מלא אוטומטי כשיש ערבוב שפות או מילים לא ברורות'}
+                  </span>
+                </div>
+              )}
+
+              {prefs.mode === 'translate' && fastTranslation}
+
+              {snap.isDictating && liveLabel && (
                 <div className="tb-live-preview-box" data-testid="live-preview-box">
-                  <span className="tb-badge" data-tone="positive" dir="ltr">LIVE</span>
+                  {snap.liveState === 'live' && <span className="tb-badge">{liveLabel}</span>}
                   <span
                     className={livePreview ? 'tb-live-preview-text' : 'tb-live-preview-text tb-live-preview-muted'}
                     dir="auto"
                   >
-                    {livePreview || 'מאזין ומציג תצוגה מקדימה חיה תוך כדי הדיבור...'}
+                    {snap.liveState === 'live' ? livePreview || 'מקשיב לדיבור…' : liveLabel}
                   </span>
                 </div>
               )}
@@ -1233,18 +1369,24 @@ function Studio({ bridge }) {
                   <button
                     type="button"
                     className="tb-btn tb-btn-primary"
-                    disabled={!draftLocal.trim() || busyAction === 'polish'}
-                    onClick={() =>
-                      runAction('polish', async () => {
-                        const mode = prefs.mode === 'translate' ? 'translate' : 'polish';
-                        await bridge.invoke('polishDraft', { text: draftLocal, mode });
-                        notify(mode === 'translate' ? 'הטיוטה תורגמה' : 'הניסוח לוטש בהצלחה');
-                      })
-                    }
+                    disabled={!draftLocal.trim() || writingBusy}
+                    onClick={() => {
+                      const mode = prefs.mode === 'translate' ? 'translate' : 'polish';
+                      const basic = !prefs.selectedPresetId || prefs.selectedPresetId === 'polish-default';
+                      editDraft(mode, mode === 'polish' && basic
+                        ? 'Polish with paragraph breaks between ideas. Use bullets for real lists. Keep voice and meaning.' : '');
+                    }}
                   >
                     <Sparkles size={14} />
                     <span>{prefs.mode === 'translate' ? 'תרגם טיוטה' : 'לטש ניסוח'}</span>
                   </button>
+                  {bridge.isWebView && (
+                    <button type="button" className="tb-btn" data-testid="draft-ai"
+                      aria-haspopup="dialog" disabled={!draftLocal.trim() || writingBusy}
+                      onClick={() => setWritingOpen(true)}>
+                      <WandSparkles size={14} /> כלי AI
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="tb-btn"
@@ -1382,7 +1524,8 @@ function Studio({ bridge }) {
 
               {groupedHistory.length === 0 ? (
                 <div className="tb-empty-state">
-                  עדיין אין הכתבות שמורות. התחילו להכתיב עם {snap.shortcutHints?.holdGesture || 'Ctrl+Win'} והן יופיעו כאן.
+                  {snap.preview ? 'התחילו עם ״הקלטה במחשב״. כל הקלטה תופיע כאן בנפרד.'
+                    : <>עדיין אין הכתבות שמורות. התחילו להכתיב עם {snap.shortcutHints?.holdGesture || 'Ctrl+Win'} והן יופיעו כאן.</>}
                 </div>
               ) : (
                 groupedHistory.map((grp) => (
@@ -1898,9 +2041,9 @@ function Studio({ bridge }) {
             {/* Custom AI Presets */}
             <section className="tb-card">
               <div>
-                <h2 className="tb-card-title">תבניות AI אישיות וקיצורי מקלדת ייעודיים</h2>
+                <h2 className="tb-card-title">{snap.preview && windowsHost ? 'תבניות AI אישיות' : 'תבניות AI אישיות וקיצורי מקלדת ייעודיים'}</h2>
                 <p className="tb-card-desc">
-                  {bridge.isWebView
+                  {snap.preview ? 'צרו הוראות עיצוב קבועות לשימוש מתוך חלון ההכתבה.' : bridge.isWebView
                     ? 'צרו פקודות עיצוב קבועות עם קיצור מקלדת גלובלי משלהן (למשל סיכום בנקודות או מייל באנגלית).'
                     : 'אפשר להקליד קיצור לתבנית. לכידת מקשים והפעלה באמצעות הקיצור זמינות באפליקציית המחשב.'}
                 </p>
@@ -1921,12 +2064,13 @@ function Studio({ bridge }) {
                     dir="ltr"
                     value={presetShortcut}
                     onChange={(e) => setPresetShortcut(e.target.value)}
-                    placeholder="קיצור אופציונלי (Ctrl+Alt+2)"
+                    disabled={snap.preview && windowsHost}
+                    placeholder={snap.preview && windowsHost ? 'קיצורי המערכת כבויים בבדיקה' : 'קיצור אופציונלי (Ctrl+Alt+2)'}
                   />
                   <ShortcutCapturePill
                     className="tb-capture-pill"
                     capturing={Boolean(snap.capturingPresetShortcut)}
-                    disabled={!bridge.isWebView}
+                    disabled={!bridge.isWebView || (snap.preview && windowsHost)}
                     gesture={presetShortcut}
                     onToggleCapture={() => bridge.invoke('capturePresetShortcut')}
                     onCancelCapture={() => bridge.invoke('cancelShortcutCapture')}
@@ -2868,12 +3012,13 @@ function Studio({ bridge }) {
             </section>
 
             {/* Global Keyboard Shortcuts */}
-            <section className="tb-card" data-testid="shortcuts-card">
+            {!(snap.preview && windowsHost) && (<section className="tb-card" data-testid="shortcuts-card">
               <div className="tb-card-header">
                 <div>
                   <h2 className="tb-card-title">קיצורי מקלדת גלובליים במערכת</h2>
                   <p className="tb-card-desc">
-                    {bridge.isWebView ? 'מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש.' : 'קיצורי מקלדת גלובליים זמינים באפליקציית המחשב.'}
+                    {snap.preview ? 'קיצורים אלה זמינים רק כשחלון הבדיקה פעיל.'
+                      : bridge.isWebView ? 'מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש.' : 'קיצורי מקלדת גלובליים זמינים באפליקציית המחשב.'}
                   </p>
                   {bridge.isWebView && snap.platform === 'macos' && (
                     <p className="tb-card-desc" data-testid="shortcuts-mac-hint">
@@ -2969,7 +3114,7 @@ function Studio({ bridge }) {
                   );
                 })}
               </div>
-            </section>
+            </section>)}
 
             {/* Audio, Floating Capsule & Smart Accessibility */}
             <section className="tb-card">
@@ -3291,6 +3436,49 @@ function Studio({ bridge }) {
           </TabsPanel>
         </main>
       </Tabs>
+
+      {bridge.isWebView && (
+        <Dialog open={writingOpen} onOpenChange={setWritingOpen}>
+          <DialogBackdrop className="tb-dialog-backdrop" />
+          <DialogContent className="tb-dialog-content tb-writing-dialog" data-testid="draft-ai-panel" dir="rtl">
+            <div className="tb-toolbar-row">
+              <DialogTitle>כלי AI לטיוטה</DialogTitle>
+              <DialogClose className="tb-icon-btn" aria-label="סגירה"><X size={16} /></DialogClose>
+            </div>
+            <DialogDescription>התוצאה תחליף את הטיוטה. אפשר לחזור לטקסט המקורי בעזרת ״בטל ליטוש״.</DialogDescription>
+            <div className="tb-toolbar-row">
+              <span className="tb-field-label">שפת יעד לתרגום</span>
+              {targetPicker}
+            </div>
+            {fastTranslation}
+            <div className="tb-writing-options">
+              {edits.map(({ id, icon: Icon, label, prompt }) => (
+                <button type="button" className="tb-btn" key={id} data-testid={'draft-ai-' + id}
+                  disabled={writingBusy || !draftLocal.trim()}
+                  onClick={() => editDraft(id === 'translate' ? 'translate' : 'polish', prompt)}>
+                  <Icon size={16} />{label}
+                </button>
+              ))}
+            </div>
+            <form onSubmit={event => {
+              event.preventDefault();
+              if (instruction.trim()) editDraft('polish', instruction.trim());
+            }}>
+              <label htmlFor="draft-command" className="tb-field-label">הוראה אישית</label>
+              <textarea id="draft-command" className="tb-textarea" value={instruction} dir="auto"
+                onChange={event => setInstruction(event.target.value)}
+                disabled={writingBusy} rows={3} maxLength={1200} placeholder="למשל, סדר לפי סדר עדיפויות ושמור על ניסוח יומיומי" />
+              <div className="tb-toolbar-row">
+                <span role="status">{writingBusy ? 'מעבד את הטיוטה…' : ''}</span>
+                <button className="tb-btn tb-btn-primary" type="submit"
+                  disabled={writingBusy || !draftLocal.trim() || !instruction.trim()}>
+                  <Sparkles size={15} />החל על הטיוטה
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Screen Lens Modal (@ui-sdk/react/dialog) */}
       <Dialog open={lensOpen} onOpenChange={setLensOpen}>
