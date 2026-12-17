@@ -186,11 +186,58 @@ namespace TypeBridge.Desktop
 
             RunRemoteEditorTests();
             RunHiddenEditorTest();
+            RunHostedClipboardTest();
             RunViewerPasteTests();
             RunDraftFeedbackTests();
             RunPairedDraftSendTests().GetAwaiter().GetResult();
             RunRecordingQueueTests().GetAwaiter().GetResult();
             Console.WriteLine("PASS: desktop delivery, hidden editor, recording queue, clipboard and modifier checks. No foreground input was sent.");
+        }
+
+        [DllImport("user32.dll")] private static extern int CountClipboardFormats();
+
+        private static void RunHostedClipboardTest()
+        {
+            // Never touch the clipboard on a developer machine or a self-hosted runner.
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true"
+                || Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted"
+                || Environment.GetEnvironmentVariable("RUNNER_OS") != "Windows") return;
+            Require(CountClipboardFormats() == 0, "Disposable runner must start with an empty clipboard");
+            Exception failure = null;
+            var thread = new System.Threading.Thread(delegate()
+            {
+                try
+                {
+                    var transport = NativeInsertion.Win32PasteTransport.Instance;
+                    const string draft = "שלום\r\n你好";
+                    System.Windows.Forms.Clipboard.SetText("original");
+                    var original = transport.CaptureClipboard();
+                    Require(original.Captured && original.Items.Count > 0, "Capture native clipboard");
+                    uint staged;
+                    Require(transport.StageClipboardText(draft, original.Sequence, out staged)
+                        && transport.IsClipboardCurrent(staged)
+                        && System.Windows.Forms.Clipboard.GetText() == draft, "Stage multiline Unicode");
+                    transport.RestoreClipboard(original, staged);
+                    Require(System.Windows.Forms.Clipboard.GetText() == "original", "Restore native clipboard");
+
+                    original = transport.CaptureClipboard();
+                    System.Windows.Forms.Clipboard.SetText("new copy");
+                    Require(!transport.StageClipboardText(draft, original.Sequence, out staged)
+                        && System.Windows.Forms.Clipboard.GetText() == "new copy", "Preserve copy before staging");
+                    original = transport.CaptureClipboard();
+                    Require(transport.StageClipboardText(draft, original.Sequence, out staged), "Stage second draft");
+                    System.Windows.Forms.Clipboard.SetText("newer copy");
+                    transport.RestoreClipboard(original, staged);
+                    Require(System.Windows.Forms.Clipboard.GetText() == "newer copy", "Preserve copy during paste");
+                }
+                catch (Exception ex) { failure = ex; }
+            });
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.IsBackground = true;
+            thread.Start();
+            Require(thread.Join(10000), "Native clipboard test timed out");
+            if (failure != null) throw new Exception("Native clipboard check failed", failure);
+            Console.WriteLine("PASS native clipboard staging, restore and both ownership changes on hosted Windows.");
         }
 
         private static void RunHiddenEditorTest()

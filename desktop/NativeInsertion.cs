@@ -632,13 +632,13 @@ namespace TypeBridge.Desktop
             } } };
         }
 
-        private sealed class Win32PasteTransport : IPasteTransport
+        internal sealed class Win32PasteTransport : IPasteTransport
         {
             public static readonly Win32PasteTransport Instance = new Win32PasteTransport();
 
             public ClipboardBackup CaptureClipboard()
             {
-                if (!TryOpenClipboardWithRetry(8, 12))
+                if (!TryOpenClipboardWithRetry(IntPtr.Zero, 8, 12))
                 {
                     return new ClipboardBackup { Captured = false };
                 }
@@ -705,7 +705,8 @@ namespace TypeBridge.Desktop
             {
                 sequenceNumber = 0u;
                 byte[] unicodeBytes = Encoding.Unicode.GetBytes((crlfText ?? "") + "\0");
-                if (!TryOpenClipboardWithRetry(10, 15)) return false;
+                IntPtr owner = OpenClipboardForWrite();
+                if (owner == IntPtr.Zero) return false;
                 try
                 {
                     if (!IsClipboardCurrent(expectedSequence) || !EmptyClipboard()) return false;
@@ -718,6 +719,7 @@ namespace TypeBridge.Desktop
                 finally
                 {
                     CloseClipboard();
+                    DestroyWindow(owner);
                 }
             }
 
@@ -725,7 +727,8 @@ namespace TypeBridge.Desktop
             {
                 if (backup == null || !backup.Captured) return;
                 if (expectedSequence == 0u || GetClipboardSequenceNumber() != expectedSequence) return;
-                if (!TryOpenClipboardWithRetry(10, 15)) return;
+                IntPtr owner = OpenClipboardForWrite();
+                if (owner == IntPtr.Zero) return;
                 try
                 {
                     if (GetClipboardSequenceNumber() != expectedSequence) return;
@@ -743,6 +746,7 @@ namespace TypeBridge.Desktop
                 finally
                 {
                     CloseClipboard();
+                    DestroyWindow(owner);
                 }
             }
 
@@ -757,11 +761,22 @@ namespace TypeBridge.Desktop
                 if (milliseconds > 0) Thread.Sleep(milliseconds);
             }
 
-            private static bool TryOpenClipboardWithRetry(int attempts, int delayMs)
+            private static IntPtr OpenClipboardForWrite()
+            {
+                // EmptyClipboard requires an owner for SetClipboardData. HWND_MESSAGE never takes focus.
+                IntPtr owner = CreateWindowEx(0, "STATIC", null, 0, 0, 0, 0, 0,
+                    new IntPtr(-3), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                if (owner == IntPtr.Zero) return IntPtr.Zero;
+                if (TryOpenClipboardWithRetry(owner, 10, 15)) return owner;
+                DestroyWindow(owner);
+                return IntPtr.Zero;
+            }
+
+            private static bool TryOpenClipboardWithRetry(IntPtr owner, int attempts, int delayMs)
             {
                 for (int i = 0; i < attempts; i++)
                 {
-                    if (OpenClipboard(IntPtr.Zero)) return true;
+                    if (OpenClipboard(owner)) return true;
                     if (i + 1 < attempts) Thread.Sleep(delayMs);
                 }
                 return false;
@@ -865,6 +880,10 @@ namespace TypeBridge.Desktop
         [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
         [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, Input[] inputs, int size);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr CreateWindowEx(
+            uint extendedStyle, string className, string windowName, uint style, int x, int y, int width, int height,
+            IntPtr parent, IntPtr menu, IntPtr instance, IntPtr parameter);
+        [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr window);
         [DllImport("user32.dll", SetLastError = true)] private static extern bool OpenClipboard(IntPtr hWndNewOwner);
         [DllImport("user32.dll", SetLastError = true)] private static extern bool CloseClipboard();
         [DllImport("user32.dll", SetLastError = true)] private static extern bool EmptyClipboard();
