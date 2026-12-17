@@ -601,19 +601,19 @@ namespace TypeBridge.Desktop
 
         internal static bool VerifiedChange(string before, string after, string inserted)
         {
-            if (before == null || after == null) return false;
+            if (before == null || after == null || string.IsNullOrEmpty(inserted)) return false;
             before = Normalize(before); after = Normalize(after); inserted = Normalize(inserted);
-            if (before == after) return false;
-            int prefix = 0;
-            while (prefix < before.Length && prefix < after.Length && before[prefix] == after[prefix]) prefix++;
-            // A caret can fall inside a repeated prefix, so examine possible insertion starts.
-            for (int start = Math.Max(0, prefix - inserted.Length); start <= prefix; start++) {
-                if (start + inserted.Length > after.Length || after.Substring(start, inserted.Length) != inserted) continue;
-                string suffix = after.Substring(start + inserted.Length);
-                if (before.StartsWith(after.Substring(0, start), StringComparison.Ordinal)
-                    && before.Length >= start + suffix.Length && before.EndsWith(suffix, StringComparison.Ordinal)) return true;
-            }
-            return false;
+            int outside = after.Length - inserted.Length;
+            if (before == after || outside < 0 || outside > before.Length) return false;
+
+            // The text outside a single replacement must split into a matching prefix and suffix.
+            // Repeated words can hide the selection start far behind the first visible difference.
+            int prefix = 0, suffix = 0;
+            while (prefix < outside && before[prefix] == after[prefix]) prefix++;
+            while (suffix < outside && before[before.Length - 1 - suffix] == after[after.Length - 1 - suffix]) suffix++;
+            int first = outside - suffix;
+            return first <= prefix &&
+                after.IndexOf(inserted, first, prefix - first + inserted.Length, StringComparison.Ordinal) >= 0;
         }
         private static string Normalize(string text) { return text.Replace("\r\n", "\n").Replace('\r', '\n'); }
 

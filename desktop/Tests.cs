@@ -198,6 +198,7 @@ namespace TypeBridge.Desktop
             // Real Win32 Edit control on its own message loop. Never show or focus it.
             var ready = new System.Threading.ManualResetEventSlim();
             IntPtr handle = IntPtr.Zero;
+            System.Windows.Forms.TextBox editor = null;
             System.Windows.Forms.ApplicationContext loop = null;
             var thread = new System.Threading.Thread(delegate()
             {
@@ -206,6 +207,7 @@ namespace TypeBridge.Desktop
                 {
                     form.Controls.Add(box);
                     form.CreateControl();
+                    editor = box;
                     handle = box.Handle;
                     loop = new System.Windows.Forms.ApplicationContext();
                     ready.Set();
@@ -228,6 +230,13 @@ namespace TypeBridge.Desktop
                 var result = NativeInsertion.TryNativeReplace(element, text, isTarget, handle, unchanged);
                 Require(result.state == "inserted" && NativeInsertion.ReadText(element).Replace("\r\n", "\n") == text,
                     "A real edit changes its value exactly once and still reports success");
+
+                const string original = "שלום שם שם";
+                editor.Invoke((Action)delegate { editor.Text = original; editor.Select(0, 4); });
+                var replaced = NativeInsertion.TryNativeReplace(element, "שלום שם", isTarget, handle,
+                    () => isTarget() && NativeInsertion.ReadText(element) == original);
+                Require(replaced.state == "inserted" && NativeInsertion.ReadText(element) == "שלום שם שם שם",
+                    "Replacing a selection next to repeated words is confirmed once");
             }
             finally
             {
@@ -291,6 +300,11 @@ namespace TypeBridge.Desktop
             Require(NativeInsertion.VerifiedChange("", message, message)
                 && NativeInsertion.VerifiedChange("AB", "A" + message + "B", message)
                 && NativeInsertion.VerifiedChange("AxB", "A" + message + "B", message)
+                && NativeInsertion.VerifiedChange("ABB", "AB", "A")
+                && NativeInsertion.VerifiedChange("ABB", "ABBB", "AB")
+                && !NativeInsertion.VerifiedChange("AXB", "AZB", "A")
+                && !NativeInsertion.VerifiedChange("AB", "A", "")
+                && !NativeInsertion.VerifiedChange("AB", "A", "AB")
                 && !NativeInsertion.VerifiedChange(message, message, message)
                 && !NativeInsertion.VerifiedChange("", message + message, message)
                 && !NativeInsertion.VerifiedChange("AB", "AX" + message + "B", message),
