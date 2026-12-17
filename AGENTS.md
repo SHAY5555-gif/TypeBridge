@@ -24,6 +24,8 @@ These rules apply to every contributor, including owners, maintainers, contracto
 
 ## Publish
 
+- Before any production promotion, including server, mobile and desktop releases, verify phone and computer paste into the Windows Codex composer using PASTE-101 through PASTE-104 in `qa/APP-MAP.md`. Run `node scripts/verify-paste-release.mjs` on the tested source. Missing evidence, a queued receipt or a successful transport test alone blocks release.
+
 - Use pull requests and record agent authorship in agent-created commits. Merge only after required checks. Build production artifacts from a clean primary checkout whose HEAD matches its current remote tip.
 - Inspect APK/AAB contents, final permissions, signing certificate, application ID and version. Inspect desktop ZIP and installer payloads, runtime licenses, embedded version and commit. Validate checksums again after uploading.
 - Before granting public access, remove repository and organization runner access to private build machines. Contributors can change workflows in a pull request. Use GitHub-hosted runners for public checks and keep release signing credentials out of pull request jobs.

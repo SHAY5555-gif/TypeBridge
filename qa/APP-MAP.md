@@ -12,6 +12,22 @@ Android live dictation, writing tools and desktop compatibility. Published check
 | MIC | Recording and transcription |
 | GLB | Layout and accessibility |
 | FLOW | End-to-end use and update continuity |
+| PASTE | Phone and desktop paste into Windows |
+
+## Paste into Windows before production
+
+Treat both sends as release blockers on every candidate. Use isolated test accounts, an empty Windows Codex composer and distinct synthetic markers. Never submit the message. Only remove the exact marker if the editor and its contents are unchanged. Keep personal data, screen captures, marker text and device identifiers out of the record.
+
+- PASTE-101 [NEEDS-VERIFY] From a physical Android phone, open a draft, select the connected Windows computer and send it using the normal paired route. Check the field and the final status on the phone.
+- PASTE-102 [NEEDS-VERIFY] From the computer connected over Remote Desktop, use the usual TypeBridge handoff to the same Windows receiver. Verify the text inside the remote editor and the receipt on the sender.
+- PASTE-103 [NEEDS-VERIFY] For both sends, verify exact multilingual text once, unchanged clipboard and no submission. Reconnect the receiver and confirm no replay. A queued job, an emulator or a mock receipt cannot establish a pass.
+- PASTE-104 [NEEDS-VERIFY] In a disposable editor test multiline text, a changed target, read-only and password fields, a slow provider and a replaced clipboard. Require no wrong-field insertions and no retry after partial input.
+
+Record the two live observations privately in `.local/paste-release.json` or set `TYPEBRIDGE_PASTE_REPORT` to the local JSON file. Use the full tested Git SHA for `commit`. Both `android` and `desktop` objects must record `target` as `windows-codex`, the final sender `state`, the observed `insertions` count and the booleans `exactText`, `submitted`, `clipboardUnchanged` and `replayed`. Also record `physicalPhone` for Android and `remoteSession` for desktop.
+
+For PASTE-104 add a `safety` object with individual pass or fail booleans named `multiline`, `focusChange`, `readOnly`, `password`, `slowProvider` and `clipboardChange`. Include the observed results in the private test report.
+
+Run `node scripts/verify-paste-release.mjs` on the clean candidate and again on merged primary before release. A different source tree invalidates the record. Windows release packaging runs this check automatically. The check validates the recorded observations. A human must still review the actual test results and approve the release.
 
 ## Keyboard in a text field
 
