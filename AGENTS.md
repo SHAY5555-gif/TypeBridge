@@ -30,3 +30,7 @@ These rules apply to every contributor, including owners, maintainers, contracto
 - Check Git refs and history, release assets, discussions, PRs, comments, Actions logs and artifacts, media and third-party redistribution rights before opening repository visibility. An unresolved finding blocks public exposure.
 - Record builds, private downloads, store submissions, review decisions and public availability separately. Verify store ownership and production access in Play Console before submission.
 - Include clear, accurate release notes on every GitHub release summarizing what changed. When a release has been tested and core basics are confirmed working, push an annotated Git tag (`verified-baseline-<version>`) recording the commit SHA, platform versions and verified capabilities.
+
+## Verified rollback points
+
+- `verified-baseline-android-0.11.5-40` (`4936d107c7bbd1c9d97e100f94c973b449d55b93`, 2026-12-17). Android 0.11.5 build 40 on Play Internal and Cloud 0.11.9. Verified overlapping key presses, live and full dictation, Chinese translation, AI edits and authenticated access through the alternate host. A Play-signed emulator upgrade from build 39 retained drafts, settings, history and pending audio. A separate test-signed update restored the Android code from `cfd728d` with a higher version code and retained the test data. This tag covers Android and Cloud only. Desktop packages stayed unchanged.
