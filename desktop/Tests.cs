@@ -214,9 +214,11 @@ namespace TypeBridge.Desktop
                     var original = transport.CaptureClipboard();
                     Require(original.Captured && original.Items.Count > 0, "Capture native clipboard");
                     uint staged;
-                    Require(transport.StageClipboardText(draft, original.Sequence, out staged)
-                        && transport.IsClipboardCurrent(staged)
-                        && System.Windows.Forms.Clipboard.GetText() == draft, "Stage multiline Unicode");
+                    Require(transport.IsClipboardCurrent(original.Sequence), "Native clipboard snapshot changed");
+                    Require(transport.StageClipboardText(draft, original.Sequence, out staged), "Stage multiline Unicode");
+                    Require(staged != 0, "Native clipboard ownership lost on close");
+                    Require(transport.IsClipboardCurrent(staged), "Native clipboard sequence changed after close");
+                    Require(System.Windows.Forms.Clipboard.GetText() == draft, "Native clipboard Unicode mismatch");
                     transport.RestoreClipboard(original, staged);
                     Require(System.Windows.Forms.Clipboard.GetText() == "original", "Restore native clipboard");
 

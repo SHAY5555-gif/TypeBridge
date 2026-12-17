@@ -712,13 +712,15 @@ namespace TypeBridge.Desktop
                     if (!IsClipboardCurrent(expectedSequence) || !EmptyClipboard()) return false;
                     bool staged = SetClipboardBytes(13u, unicodeBytes);
                     if (staged) MarkExcludeFromHistory();
-                    // Sample under the same clipboard lock as the write, never a subsequent owner's sequence.
-                    sequenceNumber = GetClipboardSequenceNumber();
                     return staged;
                 }
                 finally
                 {
                     CloseClipboard();
+                    // Windows may finish adding formats on close. Read the sequence first, then
+                    // prove the private writer still owns it so a newer copy cannot be restored over.
+                    uint closedSequence = GetClipboardSequenceNumber();
+                    if (GetClipboardOwner() == owner) sequenceNumber = closedSequence;
                     DestroyWindow(owner);
                 }
             }
@@ -893,6 +895,7 @@ namespace TypeBridge.Desktop
         [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern uint RegisterClipboardFormat(string lpszFormat);
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern int GetClipboardFormatName(uint format, StringBuilder lpszFormatName, int cchMaxCount);
+        [DllImport("user32.dll")] private static extern IntPtr GetClipboardOwner();
         [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
         [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
         [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalFree(IntPtr hMem);
