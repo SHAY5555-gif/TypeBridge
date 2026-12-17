@@ -1059,7 +1059,8 @@ function Studio({ bridge }) {
               <div>
                 <h1 className="tb-page-title">מרכז ההכתבה החיה</h1>
                 <p className="tb-page-subtitle">
-                  הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם.
+                  {snap.preview ? 'אפשר להתחיל הקלטה נוספת בזמן שהתמלול הקודם מסתיים. ההיסטוריה נשמרת במחשב הזה.'
+                    : 'הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם.'}
                 </p>
               </div>
               <div className="tb-header-pills">
@@ -1074,16 +1075,23 @@ function Studio({ bridge }) {
                   <ScanSearch size={15} strokeWidth={1.8} />
                   <span>עדשת מסך חכמה</span>
                 </button>
-                <button
-                  type="button"
-                  className="tb-btn"
-                  onClick={() => setActiveTab('cloud')}
-                >
-                  <Globe size={14} strokeWidth={1.8} />
-                  <span>
-                    {snap.account?.signedIn ? snap.account.email : 'חיבור Google וענן'}
-                  </span>
-                </button>
+                {snap.preview ? (
+                  <button type="button" className="tb-btn" onClick={() => setActiveTab('settings')}>
+                    <Sliders size={14} strokeWidth={1.8} />
+                    <span>הגדרות תמלול</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="tb-btn"
+                    onClick={() => setActiveTab('cloud')}
+                  >
+                    <Globe size={14} strokeWidth={1.8} />
+                    <span>
+                      {snap.account?.signedIn ? snap.account.email : 'חיבור Google וענן'}
+                    </span>
+                  </button>
+                )}
               </div>
             </header>
 
@@ -1130,55 +1138,74 @@ function Studio({ bridge }) {
             </section>
 
             {/* Active Shortcut & Wake Strip */}
-            <div className="tb-shortcut-strip">
-              <div className="tb-shortcut-chips">
-                <span>החזקה לדיבור:</span>
-                <kbd className="tb-kbd">{snap.shortcutHints?.holdGesture || 'Ctrl+Win'}</kbd>
-                <span>הפעלה חופשית:</span>
-                <kbd className="tb-kbd">{snap.shortcutHints?.toggleGesture || 'Ctrl+Alt+Space'}</kbd>
-                {prefs.voiceActivationEnabled && (
-                  <>
-                    <span>הפעלה קולית:</span>
-                    <kbd className="tb-kbd">
-                      "{snap.shortcutHints?.primaryWake || 'Bridgy'}" / "{snap.shortcutHints?.primaryStop || "that's it"}"
-                    </kbd>
-                  </>
-                )}
+            {snap.preview ? (
+              <div className="tb-shortcut-strip" data-testid="preview-dictation">
+                <div className="tb-shortcut-chips">
+                  <span>הקליטו מהכפתור למטה. קיצורי המערכת נשארים בגרסה הרגילה.</span>
+                </div>
+                <div className="tb-btn-group">
+                  <span id="preview-paste-label">הדבקה אוטומטית לשדה הפעיל</span>
+                  <Switch
+                    className="tb-switch"
+                    aria-labelledby="preview-paste-label"
+                    checked={Boolean(prefs.instantPaste)}
+                    onCheckedChange={(next) => bridge.invoke('updatePreferences', { instantPaste: next })}
+                  >
+                    <SwitchThumb className="tb-switch-thumb" />
+                  </Switch>
+                </div>
               </div>
-              <div className="tb-btn-group">
-                <Select
-                  items={pasteTargetItems}
-                  value={activePasteTargetValue}
-                  onValueChange={(val) => applyPasteTargetSelection(val)}
-                >
-                  <SelectTrigger className="tb-select-trigger" data-testid="paste-target-select" aria-label="יעד הדבקה">
-                    <Monitor size={13} />
-                    <SelectValue placeholder="יעד הדבקה: המחשב הזה" />
-                    <ChevronDown size={13} />
-                  </SelectTrigger>
-                  <SelectContent className="tb-select-popup" sideOffset={6}>
-                    <SelectList className="tb-select-list" />
-                  </SelectContent>
-                </Select>
-                <button
-                  type="button"
-                  className="tb-btn tb-btn-sm"
-                  onClick={() => setActiveTab('cloud')}
-                  title="חיבור ממחשב למחשב ושיתוף מסך"
-                >
-                  <Link2 size={13} />
-                  <span>מחשב למחשב</span>
-                </button>
-                <button
-                  type="button"
-                  className="tb-btn tb-btn-sm"
-                  onClick={() => setActiveTab('settings')}
-                >
-                  <Keyboard size={13} />
-                  <span>עריכת קיצורים</span>
-                </button>
+            ) : (
+              <div className="tb-shortcut-strip">
+                <div className="tb-shortcut-chips">
+                  <span>החזקה לדיבור:</span>
+                  <kbd className="tb-kbd">{snap.shortcutHints?.holdGesture || 'Ctrl+Win'}</kbd>
+                  <span>הפעלה חופשית:</span>
+                  <kbd className="tb-kbd">{snap.shortcutHints?.toggleGesture || 'Ctrl+Alt+Space'}</kbd>
+                  {prefs.voiceActivationEnabled && (
+                    <>
+                      <span>הפעלה קולית:</span>
+                      <kbd className="tb-kbd">
+                        "{snap.shortcutHints?.primaryWake || 'Bridgy'}" / "{snap.shortcutHints?.primaryStop || "that's it"}"
+                      </kbd>
+                    </>
+                  )}
+                </div>
+                <div className="tb-btn-group">
+                  <Select
+                    items={pasteTargetItems}
+                    value={activePasteTargetValue}
+                    onValueChange={(val) => applyPasteTargetSelection(val)}
+                  >
+                    <SelectTrigger className="tb-select-trigger" data-testid="paste-target-select" aria-label="יעד הדבקה">
+                      <Monitor size={13} />
+                      <SelectValue placeholder="יעד הדבקה: המחשב הזה" />
+                      <ChevronDown size={13} />
+                    </SelectTrigger>
+                    <SelectContent className="tb-select-popup" sideOffset={6}>
+                      <SelectList className="tb-select-list" />
+                    </SelectContent>
+                  </Select>
+                  <button
+                    type="button"
+                    className="tb-btn tb-btn-sm"
+                    onClick={() => setActiveTab('cloud')}
+                    title="חיבור ממחשב למחשב ושיתוף מסך"
+                  >
+                    <Link2 size={13} />
+                    <span>מחשב למחשב</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="tb-btn tb-btn-sm"
+                    onClick={() => setActiveTab('settings')}
+                  >
+                    <Keyboard size={13} />
+                    <span>עריכת קיצורים</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {activePasteTargetValue !== 'local' && (
               <div className="tb-shortcut-strip" data-testid="remote-target-banner">
@@ -1497,7 +1524,8 @@ function Studio({ bridge }) {
 
               {groupedHistory.length === 0 ? (
                 <div className="tb-empty-state">
-                  עדיין אין הכתבות שמורות. התחילו להכתיב עם {snap.shortcutHints?.holdGesture || 'Ctrl+Win'} והן יופיעו כאן.
+                  {snap.preview ? 'התחילו עם ״הקלטה במחשב״. כל הקלטה תופיע כאן בנפרד.'
+                    : <>עדיין אין הכתבות שמורות. התחילו להכתיב עם {snap.shortcutHints?.holdGesture || 'Ctrl+Win'} והן יופיעו כאן.</>}
                 </div>
               ) : (
                 groupedHistory.map((grp) => (
@@ -2013,9 +2041,9 @@ function Studio({ bridge }) {
             {/* Custom AI Presets */}
             <section className="tb-card">
               <div>
-                <h2 className="tb-card-title">תבניות AI אישיות וקיצורי מקלדת ייעודיים</h2>
+                <h2 className="tb-card-title">{snap.preview && windowsHost ? 'תבניות AI אישיות' : 'תבניות AI אישיות וקיצורי מקלדת ייעודיים'}</h2>
                 <p className="tb-card-desc">
-                  {bridge.isWebView
+                  {snap.preview ? 'צרו הוראות עיצוב קבועות לשימוש מתוך חלון ההכתבה.' : bridge.isWebView
                     ? 'צרו פקודות עיצוב קבועות עם קיצור מקלדת גלובלי משלהן (למשל סיכום בנקודות או מייל באנגלית).'
                     : 'אפשר להקליד קיצור לתבנית. לכידת מקשים והפעלה באמצעות הקיצור זמינות באפליקציית המחשב.'}
                 </p>
@@ -2036,12 +2064,13 @@ function Studio({ bridge }) {
                     dir="ltr"
                     value={presetShortcut}
                     onChange={(e) => setPresetShortcut(e.target.value)}
-                    placeholder="קיצור אופציונלי (Ctrl+Alt+2)"
+                    disabled={snap.preview && windowsHost}
+                    placeholder={snap.preview && windowsHost ? 'קיצורי המערכת כבויים בבדיקה' : 'קיצור אופציונלי (Ctrl+Alt+2)'}
                   />
                   <ShortcutCapturePill
                     className="tb-capture-pill"
                     capturing={Boolean(snap.capturingPresetShortcut)}
-                    disabled={!bridge.isWebView}
+                    disabled={!bridge.isWebView || (snap.preview && windowsHost)}
                     gesture={presetShortcut}
                     onToggleCapture={() => bridge.invoke('capturePresetShortcut')}
                     onCancelCapture={() => bridge.invoke('cancelShortcutCapture')}
@@ -2983,12 +3012,13 @@ function Studio({ bridge }) {
             </section>
 
             {/* Global Keyboard Shortcuts */}
-            <section className="tb-card" data-testid="shortcuts-card">
+            {!(snap.preview && windowsHost) && (<section className="tb-card" data-testid="shortcuts-card">
               <div className="tb-card-header">
                 <div>
                   <h2 className="tb-card-title">קיצורי מקלדת גלובליים במערכת</h2>
                   <p className="tb-card-desc">
-                    {bridge.isWebView ? 'מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש.' : 'קיצורי מקלדת גלובליים זמינים באפליקציית המחשב.'}
+                    {snap.preview ? 'קיצורים אלה זמינים רק כשחלון הבדיקה פעיל.'
+                      : bridge.isWebView ? 'מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש.' : 'קיצורי מקלדת גלובליים זמינים באפליקציית המחשב.'}
                   </p>
                   {bridge.isWebView && snap.platform === 'macos' && (
                     <p className="tb-card-desc" data-testid="shortcuts-mac-hint">
@@ -3084,7 +3114,7 @@ function Studio({ bridge }) {
                   );
                 })}
               </div>
-            </section>
+            </section>)}
 
             {/* Audio, Floating Capsule & Smart Accessibility */}
             <section className="tb-card">

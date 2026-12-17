@@ -68,13 +68,14 @@ public enum MacTextInserter {
         insertAtCurrentFocus(text, allowViewer: true)
     }
 
-    static func insertAtCurrentFocus(_ text: String, allowViewer: Bool) -> InsertionResult {
+    static func insertAtCurrentFocus(_ text: String, allowViewer: Bool, allowed: () -> Bool = { true }) -> InsertionResult {
+        guard allowed() else { return InsertionResult(state: "blocked", reason: "FOCUS_CHANGED") }
         guard let app = NSWorkspace.shared.frontmostApplication else {
             return InsertionResult(state: "blocked", reason: "NO_FOCUSED_TARGET")
         }
         return routeInsertion(text, bundleId: app.bundleIdentifier, secureFocus: isPasswordOrSecureFieldFocused,
                               windowsAppPaste: allowViewer && WindowsAppPaste.enabled ? { WindowsAppPaste.send($0, to: app) } : nil) {
-            pasteIntoLocalEditor($0, originalApp: app)
+            pasteIntoLocalEditor($0, originalApp: app, allowed: allowed)
         }
     }
 
@@ -97,7 +98,7 @@ public enum MacTextInserter {
         return pasteLocally(text)
     }
 
-    private static func pasteIntoLocalEditor(_ text: String, originalApp: NSRunningApplication) -> InsertionResult {
+    private static func pasteIntoLocalEditor(_ text: String, originalApp: NSRunningApplication, allowed: () -> Bool) -> InsertionResult {
         if !isAccessibilityTrusted(prompt: false) {
             if !hasPromptedAccessibility {
                 hasPromptedAccessibility = true
@@ -113,7 +114,7 @@ public enum MacTextInserter {
         }
 
         func hasOriginalFocus() -> Bool {
-            NSWorkspace.shared.frontmostApplication == originalApp && !originalApp.isTerminated
+            NSWorkspace.shared.frontmostApplication == originalApp && !originalApp.isTerminated && allowed()
         }
 
         return withPasteboard(text, remote: false, hasFocus: hasOriginalFocus) { ownsClipboard in

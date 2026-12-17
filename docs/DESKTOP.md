@@ -28,6 +28,8 @@ TypeBridge Preview keeps its own recordings, preferences and provider keys. It u
 
 On macOS, open `TypeBridge Preview.app`. Its menu bar icon is an outlined waveform. Global shortcuts, automatic updates and device synchronization are off. The capsule starts hidden and instant paste starts off. The regular app still handles pairing links. Use the on-screen record button while the regular app is running to avoid triggering its shortcuts. The Mac test build is ad-hoc signed and has no notarization ticket.
 
+Windows Preview leaves system shortcuts with the regular app. The floating bar, voice activation and automatic paste start off. Use **Record on computer** in Studio, then **Another recording** while the previous one is processing. Both Preview apps show an automatic paste switch on Home. Enable it only for a disposable field. When the switch is off during the start or finish of a recording or a retry, review the text in the draft instead. Preview makes no requests to another process occupying its local port.
+
 ## macOS Gatekeeper, Cloud Long-Recording Chunking & Auto-Recovery (`0.10.3`)
 
 - The public macOS installer verifies the release checksum, Gatekeeper acceptance, notarization and the signed bundle identifier `app.typebridge.macos`. On a first installation the official GitHub release supplies the publisher identity. The installer displays the Apple Developer team for comparison with an independently trusted release. Upgrades require the same verified signing team as the installed app. macOS quarantine protections remain in place.

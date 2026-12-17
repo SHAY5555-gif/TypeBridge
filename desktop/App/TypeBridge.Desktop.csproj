@@ -28,6 +28,7 @@
     </Content>
     <Compile Include="../RecordingQueue.cs" Link="RecordingQueue.cs" />
     <Compile Include="../LiveRecording.cs" Link="LiveRecording.cs" />
+    <Compile Include="../PreviewReceiver.cs" Link="PreviewReceiver.cs" />
     <Compile Include="../Delivery.cs" Link="Delivery.cs" />
     <Compile Include="../NativeInsertion.cs" Link="NativeInsertion.cs" />
     <PackageReference Include="Microsoft.Web.WebView2" GeneratePathProperty="true" Version="1.0.3179.45" />

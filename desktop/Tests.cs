@@ -191,6 +191,7 @@ namespace TypeBridge.Desktop
             RunDraftFeedbackTests();
             RunPairedDraftSendTests().GetAwaiter().GetResult();
             RunLiveRecordingTests();
+            RunPreviewReceiverTests();
             RunRecordingQueueTests().GetAwaiter().GetResult();
             Console.WriteLine("PASS: desktop delivery, hidden editor, recording queue, clipboard and modifier checks. No foreground input was sent.");
         }
@@ -616,6 +617,51 @@ namespace TypeBridge.Desktop
                 using (await next) { }
             }
             Require(queue.Count == 0, "Interrupted jobs release their slot once");
+        }
+
+        private sealed class ProbeReceiver : System.Net.Http.HttpMessageHandler
+        {
+            public int Calls;
+            protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(
+                System.Net.Http.HttpRequestMessage request, System.Threading.CancellationToken cancellationToken)
+            {
+                Calls++;
+                return Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK));
+            }
+        }
+
+        private static void RunPreviewReceiverTests()
+        {
+            var sink = new NativeInsertion();
+            IntPtr window;
+            var disabled = sink.InsertAtCurrentFocus("fixture", 700, IntPtr.Zero, IntPtr.Zero, out window, () => false);
+            Require(disabled.reason == "PREVIEW_PASTE_DISABLED" && window == IntPtr.Zero, "No target lookup after opting out");
+            var probe = new ProbeReceiver();
+            var preview = new PreviewReceiver(14318, probe);
+            bool alive = true;
+            Func<bool> running = () => alive;
+            const string marker = "TypeBridge listening at http://127.0.0.1:14318";
+            const string target = "http://127.0.0.1:14318/api/status";
+            using (var client = new System.Net.Http.HttpClient(preview))
+            {
+                Action<string> blocked = url =>
+                {
+                    try { client.GetAsync(url).GetAwaiter().GetResult(); }
+                    catch (InvalidOperationException e) { if (e.Message == "PREVIEW_NOT_READY") return; throw; }
+                    throw new Exception("Unexpected request outside the Preview receiver");
+                };
+                blocked(target);
+                Require(!preview.ObserveOutput(marker + "0", running), "Reject a different port");
+                Require(!preview.ObserveOutput(marker, () => false), "Reject an exited receiver");
+                blocked(target);
+                Require(preview.ObserveOutput(marker, running), "Exact Preview listener");
+                blocked("http://127.0.0.1:4318/api/status");
+                using (var response = client.GetAsync(target).GetAwaiter().GetResult())
+                    Require(response.IsSuccessStatusCode, "Own receiver after binding");
+                alive = false;
+                blocked(target);
+                Require(probe.Calls == 1, "Only an owned Preview request can leave Studio");
+            }
         }
 
         private static void RunLiveRecordingTests()

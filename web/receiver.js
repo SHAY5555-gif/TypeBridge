@@ -29151,7 +29151,7 @@ Error generating stack: ` + x.message + `
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("header", { className: "tb-page-header", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "מרכז ההכתבה החיה" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם." })
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: snap.preview ? "אפשר להתחיל הקלטה נוספת בזמן שהתמלול הקודם מסתיים. ההיסטוריה נשמרת במחשב הזה." : "הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם." })
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-header-pills", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
@@ -29168,7 +29168,10 @@ Error generating stack: ` + x.message + `
                         ]
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    snap.preview ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("button", { type: "button", className: "tb-btn", onClick: () => setActiveTab("settings"), children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SlidersVertical, { size: 14, strokeWidth: 1.8 }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הגדרות תמלול" })
+                    ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
                       "button",
                       {
                         type: "button",
@@ -29233,7 +29236,22 @@ Error generating stack: ` + x.message + `
                     ] })
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-strip", children: [
+                snap.preview ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-strip", "data-testid": "preview-dictation", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-shortcut-chips", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הקליטו מהכפתור למטה. קיצורי המערכת נשארים בגרסה הרגילה." }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { id: "preview-paste-label", children: "הדבקה אוטומטית לשדה הפעיל" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      Switch,
+                      {
+                        className: "tb-switch",
+                        "aria-labelledby": "preview-paste-label",
+                        checked: !!prefs.instantPaste,
+                        onCheckedChange: (next2) => bridge2.invoke("updatePreferences", { instantPaste: next2 }),
+                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                      }
+                    )
+                  ] })
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-strip", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-chips", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "החזקה לדיבור:" }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("kbd", { className: "tb-kbd", children: snap.shortcutHints?.holdGesture || "Ctrl+Win" }),
@@ -29618,11 +29636,11 @@ Error generating stack: ` + x.message + `
                       )
                     ] })
                   ] }),
-                  groupedHistory.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-empty-state", children: [
+                  groupedHistory.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-empty-state", children: snap.preview ? "התחילו עם ״הקלטה במחשב״. כל הקלטה תופיע כאן בנפרד." : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                     "עדיין אין הכתבות שמורות. התחילו להכתיב עם ",
                     snap.shortcutHints?.holdGesture || "Ctrl+Win",
                     " והן יופיעו כאן."
-                  ] }) : groupedHistory.map((grp) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
+                  ] }) }) : groupedHistory.map((grp) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-date-group-label", children: grp.label }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-history-list", children: grp.items.map((item) => {
                       let isFailed = item.status === "failed", isCanceled = item.errorCode === "RECORDING_CANCELED_SAVED", isPlaying = (bridge2.isWebView ? snap.playingHistoryId : audioRow) === item.id;
@@ -30134,8 +30152,8 @@ Error generating stack: ` + x.message + `
                 ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "תבניות AI אישיות וקיצורי מקלדת ייעודיים" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: bridge2.isWebView ? "צרו פקודות עיצוב קבועות עם קיצור מקלדת גלובלי משלהן (למשל סיכום בנקודות או מייל באנגלית)." : "אפשר להקליד קיצור לתבנית. לכידת מקשים והפעלה באמצעות הקיצור זמינות באפליקציית המחשב." })
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: snap.preview && windowsHost ? "תבניות AI אישיות" : "תבניות AI אישיות וקיצורי מקלדת ייעודיים" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: snap.preview ? "צרו הוראות עיצוב קבועות לשימוש מתוך חלון ההכתבה." : bridge2.isWebView ? "צרו פקודות עיצוב קבועות עם קיצור מקלדת גלובלי משלהן (למשל סיכום בנקודות או מייל באנגלית)." : "אפשר להקליד קיצור לתבנית. לכידת מקשים והפעלה באמצעות הקיצור זמינות באפליקציית המחשב." })
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
@@ -30158,7 +30176,8 @@ Error generating stack: ` + x.message + `
                           dir: "ltr",
                           value: presetShortcut,
                           onChange: (e) => setPresetShortcut(e.target.value),
-                          placeholder: "קיצור אופציונלי (Ctrl+Alt+2)"
+                          disabled: snap.preview && windowsHost,
+                          placeholder: snap.preview && windowsHost ? "קיצורי המערכת כבויים בבדיקה" : "קיצור אופציונלי (Ctrl+Alt+2)"
                         }
                       ),
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
@@ -30166,7 +30185,7 @@ Error generating stack: ` + x.message + `
                         {
                           className: "tb-capture-pill",
                           capturing: !!snap.capturingPresetShortcut,
-                          disabled: !bridge2.isWebView,
+                          disabled: !bridge2.isWebView || snap.preview && windowsHost,
                           gesture: presetShortcut,
                           onToggleCapture: () => bridge2.invoke("capturePresetShortcut"),
                           onCancelCapture: () => bridge2.invoke("cancelShortcutCapture"),
@@ -31051,11 +31070,11 @@ Error generating stack: ` + x.message + `
                     )
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "shortcuts-card", children: [
+                !(snap.preview && windowsHost) && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "shortcuts-card", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "קיצורי מקלדת גלובליים במערכת" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: bridge2.isWebView ? "מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש." : "קיצורי מקלדת גלובליים זמינים באפליקציית המחשב." }),
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: snap.preview ? "קיצורים אלה זמינים רק כשחלון הבדיקה פעיל." : bridge2.isWebView ? "מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש." : "קיצורי מקלדת גלובליים זמינים באפליקציית המחשב." }),
                       bridge2.isWebView && snap.platform === "macos" && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", "data-testid": "shortcuts-mac-hint", children: `אפשר להקליט גם את מקש Fn לבד (החזקה לדיבור), לחיצה כפולה על מקש אחד (למשל Fn פעמיים) או מקשי Ctrl ו-Option בלבד. כשההקלטה הופעלה בלחיצה כפולה, לחיצה אחת מסיימת אותה. אם Fn פותח אמוג'י או הכתבה של אפל, בחרו בהגדרות המערכת > מקלדת באפשרות "ללא פעולה" עבור מקש הגלובוס.` })
                     ] }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(

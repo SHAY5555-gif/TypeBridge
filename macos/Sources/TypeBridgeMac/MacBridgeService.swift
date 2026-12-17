@@ -753,6 +753,18 @@ public final class MacBridgeService {
         }
     }
 
+    private func recordingInserter() -> (String) -> InsertionResult {
+        guard MacDesktopProfile.isPreview else { return WindowsAppPaste.recordingInserter() }
+        // Preview permits local opt-in only. A user can still turn paste off while
+        // this background operation checks focus or stages the temporary text.
+        return { [weak self] text in
+            MacTextInserter.insertAtCurrentFocus(text, allowViewer: false) {
+                let allowed = { self?.preferences.instantPaste == true }
+                return Thread.isMainThread ? allowed() : DispatchQueue.main.sync(execute: allowed)
+            }
+        }
+    }
+
     public func startRecording(toolKind: String = "dictate", presetId: String = "", handsFree: Bool = true, meetingMode: Bool = false) {
         if isDictating { return }
         if MacDesktopProfile.isPreview && !handsFree && !shortcutMonitor.hasActiveHold { return }
@@ -809,7 +821,7 @@ public final class MacBridgeService {
         }
 
         do {
-            let insert = WindowsAppPaste.recordingInserter()
+            let insert = recordingInserter()
             try recorder.startRecording(wavPath: wavPath, recordingId: recId)
             activeRecordingInserter = insert
             activeRecordingId = recId
@@ -1194,7 +1206,7 @@ public final class MacBridgeService {
         guard !id.isEmpty else { return "אין הקלטה לתמלול מחדש" }
         guard retryingHistoryId.isEmpty else { return "תמלול מחדש כבר מתבצע" }
         retryingHistoryId = id
-        let insert = WindowsAppPaste.recordingInserter()
+        let insert = recordingInserter()
         let settings = preferences
         let target = recordingTarget()
         let initialRevision = draftRevision

@@ -10,6 +10,8 @@ enum MacClipboardSelfTests {
 
     static func failures() -> [String] {
         var failures: [String] = []
+        let optedOut = MacTextInserter.insertAtCurrentFocus("fixture", allowViewer: false, allowed: { false })
+        if optedOut.state != "blocked" { failures.append("Preview paste requires opt-in before target lookup") }
         let legacyAliases = ["com.apple.traditional-mac-plain-text", "dyn.ah62d4rv4gk81n65yru", "NSStringPboardType",
                              "CorePasteboardFlavorType 0x54455854", "NeXT plain ascii pasteboard type"]
         let realTypes = ["public.utf8-plain-text", "public.png", "public.rtf", "public.file-url", "public.html"]

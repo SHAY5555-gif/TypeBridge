@@ -56,18 +56,21 @@ public sealed class DesktopPreferences
     public string Mode { get; set; } = "dictation";
     public string TargetLanguage { get; set; } = "en";
     public bool FastChinese { get; set; }
-    public bool InstantPaste { get; set; } = true;
-    public bool VoiceActivationEnabled { get; set; } = true;
+    private volatile bool instantPaste = !AppEntry.IsPreview;
+    public bool InstantPaste { get => instantPaste; set => instantPaste = value; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PreviewDefaultsApplied { get; set; }
+    public bool VoiceActivationEnabled { get; set; } = !AppEntry.IsPreview;
     public string VoiceWakePhrase { get; set; } = VoiceCommandConfig.DefaultWakePhrase;
     public string VoiceStopPhrase { get; set; } = VoiceCommandConfig.DefaultStopPhrase;
-    public bool FloatingBarVisible { get; set; } = true;
-    public string FloatingBarMode { get; set; } = "";
+    public bool FloatingBarVisible { get; set; } = !AppEntry.IsPreview;
+    public string FloatingBarMode { get; set; } = AppEntry.IsPreview ? "hidden" : "";
     public int SelectedMicrophoneId { get; set; } = -1;
     public bool AutoDuckAudio { get; set; } = true;
     public bool AutoToneMatch { get; set; } = true;
     public string HostedEditLearningSubject { get; set; } = "";
     public bool VoiceCommandOnSelection { get; set; } = true;
-    public bool CloudSyncEnabled { get; set; } = true;
+    public bool CloudSyncEnabled { get; set; } = !AppEntry.IsPreview;
     public string SelectedPresetId { get; set; } = "polish-default";
     public bool DoubleTapCtrlToggle { get; set; } = true;
     public string CasualStyle { get; set; } = "casual"; // casual | clean | verbatim
@@ -341,6 +344,7 @@ public sealed class BridgeService : IDisposable
     public int Port => port;
     private readonly string clientId;
     private readonly HttpClient http;
+    private readonly PreviewReceiver previewReceiver;
     private readonly DeliveryProcessor processor;
     private readonly NativeInsertion nativeInsertion = new();
     private readonly SystemAudioDucker audioDucker = new();
@@ -543,7 +547,13 @@ public sealed class BridgeService : IDisposable
         if (!File.Exists(tokenFile))
             File.WriteAllText(tokenFile, Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant());
 
-        http = new HttpClient(new HttpClientHandler { UseProxy = false })
+        HttpMessageHandler handler = new HttpClientHandler { UseProxy = false, AllowAutoRedirect = !AppEntry.IsPreview };
+        if (AppEntry.IsPreview)
+        {
+            previewReceiver = new PreviewReceiver(port, handler);
+            handler = previewReceiver;
+        }
+        http = new HttpClient(handler)
         {
             BaseAddress = new Uri($"http://127.0.0.1:{port}"),
             Timeout = System.Threading.Timeout.InfiniteTimeSpan,
@@ -675,6 +685,8 @@ public sealed class BridgeService : IDisposable
         }
         SyncVoiceActivationState();
 
+        // The regular app keeps its shortcuts while Studio Preview is open.
+        if (AppEntry.IsPreview) return;
         shortcutMonitor = new KeyboardShortcutMonitor(dispatcher);
         shortcutMonitor.ShortcutHoldStarted += (binding, fg) =>
         {
@@ -1297,16 +1309,22 @@ public sealed class BridgeService : IDisposable
 
     public async Task Run()
     {
-        try { await Request("/api/status", null, 5); }
+        try
+        {
+            if (AppEntry.IsPreview) await StartRuntimeAsync();
+            else
+            {
+                try { await Request("/api/status", null, 5); }
+                catch { await StartRuntimeAsync(); }
+            }
+        }
         catch
         {
-            try { StartRuntime(); }
-            catch
-            {
-                startupGraceElapsed = true;
-                Status = "לא ניתן להפעיל את השירות. בדקו את ההתקנה.";
-                Changed?.Invoke();
-            }
+            if (stop.IsCancellationRequested) return;
+            startupGraceElapsed = true;
+            Status = AppEntry.IsPreview ? Explain("PREVIEW_NOT_READY") : "לא ניתן להפעיל את השירות. בדקו את ההתקנה.";
+            Changed?.Invoke();
+            if (AppEntry.IsPreview) return;
         }
 
         await RefreshProvidersAndHistoryAsync();
@@ -1400,12 +1418,18 @@ public sealed class BridgeService : IDisposable
                     LogEvent("RUNTIME_RESTART", $"consecutiveFailures={consecutiveFailures} exited={runtime?.HasExited}");
                     try
                     {
-                        StartRuntime();
+                        await StartRuntimeAsync();
                         consecutiveFailures = 0;
                     }
                     catch (Exception ex)
                     {
                         LogEvent("RUNTIME_RESTART_ERR", ex.GetType().Name);
+                        if (AppEntry.IsPreview)
+                        {
+                            Status = Explain("PREVIEW_NOT_READY");
+                            Changed?.Invoke();
+                            return;
+                        }
                     }
                 }
             }
@@ -2097,7 +2121,7 @@ public sealed class BridgeService : IDisposable
                 return;
             }
 
-            bool allowPaste = !keepEditedDraft && (session == null
+            bool allowPaste = !keepEditedDraft && PreviewAllowsPaste(settings) && (session == null
                 || (CanDeliverRecording(settings) && (Preferences.InstantPaste || toolKind == "command")));
             if (!keepEditedDraft && !transformed && effectiveMode is ("translate" or "command" or "polish"))
             {
@@ -2113,7 +2137,7 @@ public sealed class BridgeService : IDisposable
                 }
                 else
                 {
-                    var (insertResult, actualWindow) = await PasteAtCurrentFocusAsync(output);
+                    var (insertResult, actualWindow) = await PasteAtCurrentFocusAsync(output, settings);
                     if (insertResult.state == "inserted")
                     {
                         activityStatus = hasSelectionCmd
@@ -2135,7 +2159,8 @@ public sealed class BridgeService : IDisposable
                     }
                     else
                     {
-                        ShowDraftPasteFeedback(insertResult.state, insertResult.reason, () => SetClipboardSafe(output));
+                        ShowDraftPasteFeedback(insertResult.state, insertResult.reason,
+                            AppEntry.IsPreview ? null : () => SetClipboardSafe(output));
                     }
                 }
             }
@@ -2206,6 +2231,9 @@ public sealed class BridgeService : IDisposable
 
     public string RetryingHistoryId { get; private set; } = "";
 
+    private bool PreviewAllowsPaste(RecordingOptions settings) =>
+        !AppEntry.IsPreview || (settings.InstantPaste && Preferences.InstantPaste);
+
     public async Task<string> RetranscribeHistoryItemAsync(string historyId, bool pasteToTarget = false)
     {
         if (string.IsNullOrWhiteSpace(historyId)) return "אין הקלטה לתמלול מחדש";
@@ -2256,7 +2284,7 @@ public sealed class BridgeService : IDisposable
             Preferences.DraftText = output;
             SavePreferences();
             DraftUpdated?.Invoke();
-            if (canPaste && CanDeliverRecording(settings) && pasteToTarget)
+            if (canPaste && PreviewAllowsPaste(settings) && CanDeliverRecording(settings) && pasteToTarget)
             {
                 if (GetActiveRemotePasteTarget().IsRemote)
                 {
@@ -2264,7 +2292,7 @@ public sealed class BridgeService : IDisposable
                 }
                 else
                 {
-                    var (insertResult, _) = await PasteAtCurrentFocusAsync(output);
+                    var (insertResult, _) = await PasteAtCurrentFocusAsync(output, settings);
                     if (insertResult.state == "inserted")
                     {
                         activityStatus = "תומלל מחדש והודבק בחלון הפעיל";
@@ -3041,15 +3069,18 @@ public sealed class BridgeService : IDisposable
         ShowProcessingFeedback(activityStatus, isError: !copied);
     }
 
-    private async Task<(InsertionResult, IntPtr)> PasteAtCurrentFocusAsync(string text)
+    private async Task<(InsertionResult, IntPtr)> PasteAtCurrentFocusAsync(string text, RecordingOptions settings)
     {
+        Func<bool> allowed = AppEntry.IsPreview
+            ? () => !stop.IsCancellationRequested && PreviewAllowsPaste(settings)
+            : null;
         Interlocked.Increment(ref pasteSequence);
         while (true)
         {
             stop.Token.ThrowIfCancellationRequested();
             var attempt = await Task.Run(() =>
             {
-                var result = PasteAtCurrentFocus(text, out var window);
+                var result = PasteAtCurrentFocus(text, out var window, allowed);
                 return (result, window);
             });
             // A hold-to-record shortcut can span the previous clip's entire transcription.
@@ -3057,11 +3088,13 @@ public sealed class BridgeService : IDisposable
         }
     }
 
-    private InsertionResult PasteAtCurrentFocus(string text, out IntPtr actualWindow)
+    private InsertionResult PasteAtCurrentFocus(string text, out IntPtr actualWindow, Func<bool> allowed)
     {
         var bar = new IntPtr(Interlocked.Read(ref cachedFloatingBarHwnd));
         var main = new IntPtr(Interlocked.Read(ref cachedMainWindowHwnd));
-        var result = nativeInsertion.InsertAtCurrentFocus(text, 700, bar, main, out actualWindow);
+        var result = nativeInsertion.InsertAtCurrentFocus(text, 700, bar, main, out actualWindow, allowed);
+        if (result.state == "blocked" && allowed != null && !allowed())
+            return InsertionResult.Of("blocked", "PREVIEW_PASTE_DISABLED");
         return NativeInsertion.DictationReceipt(result);
     }
 
@@ -3281,13 +3314,23 @@ public sealed class BridgeService : IDisposable
         if (!File.Exists(file)) loaded = new DesktopPreferences
         {
             HasConfiguredLiveLanguages = true,
-            VoiceActivationEnabled = !AppEntry.IsPreview,
-            CloudSyncEnabled = !AppEntry.IsPreview,
         };
         else
         {
             try { loaded = JsonSerializer.Deserialize<DesktopPreferences>(File.ReadAllText(file), jsonOptions) ?? new DesktopPreferences(); }
             catch { loaded = new DesktopPreferences(); }
+        }
+        if (AppEntry.IsPreview)
+        {
+            loaded.CloudSyncEnabled = false;
+            // Older Preview builds saved automatic paste as true without exposing a switch.
+            if (!loaded.PreviewDefaultsApplied)
+            {
+                loaded.InstantPaste = false;
+                loaded.FloatingBarVisible = false;
+                loaded.FloatingBarMode = "hidden";
+                loaded.PreviewDefaultsApplied = true;
+            }
         }
         loaded.SelectedProviders = NormalizeSelectedProviders(loaded.SelectedProviders);
         loaded.CasualStyle = NormalizeCasualStyle(loaded.CasualStyle);
@@ -3422,10 +3465,11 @@ public sealed class BridgeService : IDisposable
         catch { }
     }
 
-    private void StartRuntime()
+    private async Task StartRuntimeAsync()
     {
         if (runtime != null && !runtime.HasExited) return;
         string bundled = Path.Combine(AppContext.BaseDirectory, "runtime", "node.exe");
+        if (AppEntry.IsPreview && !File.Exists(bundled)) throw new FileNotFoundException("Missing Preview runtime");
         string exe = File.Exists(bundled) ? bundled : "node";
         var start = new ProcessStartInfo(exe)
         {
@@ -3464,8 +3508,20 @@ public sealed class BridgeService : IDisposable
         }
         catch { }
         LogEvent("RUNTIME_START", $"pid={runtime?.Id} exe={Path.GetFileName(exe)}");
-        _ = Task.Run(() => PumpProcessLogAsync(runtime.StandardOutput, "OUT"));
-        _ = Task.Run(() => PumpProcessLogAsync(runtime.StandardError, "ERR"));
+        var child = runtime;
+        _ = Task.Run(() => PumpProcessLogAsync(child.StandardError, "ERR"));
+        if (previewReceiver != null)
+        {
+            using var startup = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+            startup.CancelAfter(TimeSpan.FromSeconds(10));
+            while (true)
+            {
+                string line = await child.StandardOutput.ReadLineAsync(startup.Token);
+                if (line == null) throw new InvalidOperationException("PREVIEW_NOT_READY");
+                if (previewReceiver.ObserveOutput(line, () => runtime == child && !child.HasExited)) break;
+            }
+        }
+        _ = Task.Run(() => PumpProcessLogAsync(child.StandardOutput, "OUT"));
     }
 
     private Dictionary<string, string> ReadSecrets()
@@ -3593,6 +3649,7 @@ public sealed class BridgeService : IDisposable
         "REQUEST_TOO_LARGE" => "קובץ ההקלטה גדול מדי לשליחה ישירה.",
         "INVALID_AUDIO" => "קובץ השמע אינו תקין או ריק.",
         "INVALID_LANGUAGE" => "השפה שנבחרה אינה תקינה.",
+        "PREVIEW_NOT_READY" => "שירות הבדיקה לא עלה. בדקו שאין עותק נוסף של Preview ופתחו מחדש.",
         "CONNECTION_FAILED" => "השירות המקומי אתחל את עצמו · ההקלטה שמורה בהיסטוריה.",
         "RECORDING_CANCELED_SAVED" => "ההקלטה בוטלה ידנית ונשמרה לשחזור.",
         "JUDGE_NOT_CONFIGURED" => "מנוע הליטוש אינו מוגדר עדיין.",

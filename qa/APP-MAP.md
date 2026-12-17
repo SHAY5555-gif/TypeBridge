@@ -28,6 +28,7 @@ Verify from Studio, the floating capsule and the configured shortcut. Use separa
 | DESK-LIVE-06 | Change the remote destination while a job is pending. Retain the result without automatic insertion into a different device. Recheck PASTE-101 through PASTE-104 before release. | NEEDS-VERIFY |
 | DESK-LIVE-07 | For Hebrew or Chinese select fast translation. Verify opt-in, provider availability, per-clip settings, translation on both recognition paths, retry and manual AI translation. Check that a failed translation preserves the source. | NEEDS-VERIFY |
 | DESK-LIVE-08 | Open TypeBridge Preview from its separate Mac bundle. Confirm the Preview badge, isolated settings and history, no imported provider keys and no default paste. Use the Studio button twice. Verify that shortcuts stay local to Preview and the standard app still opens pairing links. | NEEDS-VERIFY |
+| DESK-LIVE-09 | Open the separate Windows Preview while the regular app is installed. Confirm no global shortcut monitor, voice activation, automatic paste or floating bar by default. Start an overlapping pair from Studio. Check that enabling paste during a pending clip or disabling it before a retry completes prevents insertion. Verify a busy Preview port receives no requests. Confirm the regular app still handles its own shortcuts. | NEEDS-VERIFY |
 
 See [desktop Preview results](reports/2026-12-17-desktop-live.md) for test methods, synthetic data and the remaining physical checks. A pass for controls covers the isolated Studio and native service fixtures only.
 

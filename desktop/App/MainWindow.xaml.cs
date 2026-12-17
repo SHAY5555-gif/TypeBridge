@@ -304,9 +304,9 @@ public partial class MainWindow : Window
         string bundledNode = Path.Combine(AppContext.BaseDirectory, "runtime", "node.exe");
         string mcpJson = JsonSerializer.Serialize(new
         {
-            mcpServers = new
+            mcpServers = new Dictionary<string, object>
             {
-                typebridge = new
+                [AppEntry.IsPreview ? "typebridge-preview" : "typebridge"] = new
                 {
                     command = File.Exists(bundledNode) ? bundledNode : "node",
                     args = new[] { Path.Combine(service.Root, "server", "mcp.mjs") },

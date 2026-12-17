@@ -113,6 +113,7 @@ namespace TypeBridge.Desktop
                 case "NO_EDITABLE_INPUT_FIELD": return "לא נמצא שדה טקסט לעריכה.";
                 case "DISABLED_INPUT_FIELD": return "שדה היעד מושבת.";
                 case "MODIFIER_KEY_HELD": return "שחררו את מקשי Ctrl, Alt או Shift.";
+                case "PREVIEW_PASTE_DISABLED": return "ההדבקה האוטומטית כבויה.";
                 case "FOCUS_CHANGED": return "שדה הכתיבה התחלף בזמן השליחה.";
                 case "UNSUPPORTED_INPUT_FIELD": return "היישום הזה אינו תומך בהדבקה בטוחה.";
                 case "WINDOW_REJECTED_INPUT": return "היישום דחה את הקלט או פועל בהרשאה גבוהה יותר.";
