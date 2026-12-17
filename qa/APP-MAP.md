@@ -14,6 +14,22 @@ Android live dictation, writing tools and desktop compatibility. Published check
 | FLOW | End-to-end use and update continuity |
 | PASTE | Phone and desktop paste into Windows |
 
+## Desktop dictation on Windows and macOS
+
+Verify from Studio, the floating capsule and the configured shortcut. Use separate profiles, synthetic phrases and a disposable editor. A simulated desktop bridge can verify Studio controls and states. Physical microphone capture and insertion require a separate native check.
+
+| ID | Steps and expected result | Status |
+| --- | --- | --- |
+| DESK-LIVE-01 | On the draft screen select live, per-language or full transcription. Reload. Confirm the selected mode persists. An old Hebrew dictation profile with only ElevenLabs and the old English-only list migrates once. Explicit off and custom lists remain unchanged. | PASS |
+| DESK-LIVE-02 | Start a Hebrew, English or Chinese dictation. Confirm connecting, live preview and a final aligned result. Stop, cancel or disconnect. A partial, unclear speech, missing words or mixed languages must use the full recording. Cancel publishes nothing. | NEEDS-VERIFY |
+| DESK-LIVE-03 | Stop A. While A is processing start B from the record button, floating capsule or shortcut. Finish B first. The count remains accurate, recording continues and each result reaches history once. Draft and paste follow stop order. Cancel B and repeat with a failed first job. A third job can wait for a slot. | NEEDS-VERIFY |
+| DESK-LIVE-04 | Translate clear speech to the chosen target or polish it. Confirm the original remains available. An unsuccessful transformation must never paste the source. Retry full transcription from history. | NEEDS-VERIFY |
+| DESK-LIVE-05 | Open AI tools on a draft. Try translation, summary, shorten, paragraphs, bullets, emoji and a custom instruction. Undo. Test blank input, changing drafts and repeated actions. New edits must survive an older result. | PASS |
+| DESK-LIVE-06 | Change the remote destination while a job is pending. Retain the result without automatic insertion into a different device. Recheck PASTE-101 through PASTE-104 before release. | NEEDS-VERIFY |
+| DESK-LIVE-07 | For Hebrew or Chinese select fast translation. Verify opt-in, provider availability, per-clip settings, translation on both recognition paths, retry and manual AI translation. Check that a failed translation preserves the source. | NEEDS-VERIFY |
+
+See [desktop Preview results](reports/2026-12-17-desktop-live.md) for test methods, synthetic data and the remaining physical checks. A pass for controls covers the isolated Studio and native service fixtures only.
+
 ## Paste into Windows before production
 
 Treat both sends as release blockers on every candidate. Use isolated test accounts, an empty Windows Codex composer and distinct synthetic markers. Never submit the message. Only remove the exact marker if the editor and its contents are unchanged. Keep personal data, screen captures, marker text and device identifiers out of the record.

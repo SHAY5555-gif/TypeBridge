@@ -57,6 +57,7 @@ namespace TypeBridge.Desktop
                     case "INVALID_TEXT":
                     case "REQUEST_TOO_LARGE":
                     case "CLOUD_LINK_DISABLED":
+                    case "DELIVERY_TARGET_CHANGED":
                     case "RECIPIENT_UPDATE_REQUIRED":
                         return new DraftSendReceipt("blocked", error.Message, targetLabel);
                     case "GUEST_SESSION_EXPIRED":
@@ -118,6 +119,7 @@ namespace TypeBridge.Desktop
                 case "INVALID_TEXT": return "טקסט הטיוטה ריק או ארוך מדי לשליחה.";
                 case "CLOUD_LINK_DISABLED": return "החיבור למכשירים דרך הענן אינו פעיל.";
                 case "TARGET_DEVICE_NOT_FOUND": return "מחשב היעד שנבחר אינו זמין בחשבון.";
+                case "DELIVERY_TARGET_CHANGED": return "מחשב היעד השתנה. הטקסט לא נשלח.";
                 case "RECIPIENT_UPDATE_REQUIRED":
                 case "RECIPIENT_KEY_REQUIRED": return "מחשב היעד דורש גרסה עדכנית לקבלת טקסט מוצפן.";
                 case "RECEIVER_PAUSED": return "ההדבקה במחשב היעד מושהית כרגע.";

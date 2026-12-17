@@ -4,11 +4,12 @@ using System.Threading.Tasks;
 
 namespace TypeBridge.Desktop
 {
-    // Reserve a position before awaiting context, transcription or paste.
-    // Each recording holds its turn through delivery, including error handling.
+    // Capture remains available. Run up to two recognizers, but publish drafts
+    // and paste in order, even if the second response arrives first.
     internal sealed class RecordingQueue
     {
         private readonly object sync = new object();
+        private readonly SemaphoreSlim recognizers = new SemaphoreSlim(2, 2);
         private Task tail = Task.FromResult(true);
         private int pending;
 
@@ -21,33 +22,62 @@ namespace TypeBridge.Desktop
             if (handler != null) handler();
         }
 
-        public async Task<IDisposable> EnterAsync()
+        private Turn Reserve()
         {
-            var turn = new Turn(this);
-            Task previous;
+            Turn turn;
             lock (sync)
             {
-                previous = tail;
-                tail = turn.Done.Task;
+                turn = new Turn(this, tail);
+                // An abandoned turn must not let a subsequent delivery overtake its predecessor.
+                tail = Task.WhenAll(tail, turn.Done.Task);
                 pending++;
             }
             NotifyChanged();
-            await previous;
             return turn;
         }
 
-        private sealed class Turn : IDisposable
+        public async Task<Turn> StartTranscriptionAsync()
+        {
+            var turn = Reserve();
+            await recognizers.WaitAsync();
+            turn.Slot = recognizers;
+            return turn;
+        }
+
+        public async Task<IDisposable> EnterAsync()
+        {
+            var turn = Reserve();
+            await turn.WaitForDeliveryAsync();
+            return turn;
+        }
+
+        internal sealed class Turn : IDisposable
         {
             private RecordingQueue owner;
+            private readonly Task previous;
+            internal SemaphoreSlim Slot;
             internal readonly TaskCompletionSource<bool> Done =
                 new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            internal Turn(RecordingQueue owner) { this.owner = owner; }
+            internal Turn(RecordingQueue owner, Task previous)
+            {
+                this.owner = owner;
+                this.previous = previous;
+            }
+
+            public Task WaitForDeliveryAsync()
+            {
+                var slot = Interlocked.Exchange(ref Slot, null);
+                if (slot != null) slot.Release();
+                return previous;
+            }
 
             public void Dispose()
             {
                 var queue = Interlocked.Exchange(ref owner, null);
                 if (queue == null) return;
+                var slot = Interlocked.Exchange(ref Slot, null);
+                if (slot != null) slot.Release();
                 lock (queue.sync) queue.pending--;
                 try { queue.NotifyChanged(); }
                 finally { Done.SetResult(true); }

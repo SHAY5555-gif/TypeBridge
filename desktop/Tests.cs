@@ -190,6 +190,7 @@ namespace TypeBridge.Desktop
             RunViewerPasteTests();
             RunDraftFeedbackTests();
             RunPairedDraftSendTests().GetAwaiter().GetResult();
+            RunLiveRecordingTests();
             RunRecordingQueueTests().GetAwaiter().GetResult();
             Console.WriteLine("PASS: desktop delivery, hidden editor, recording queue, clipboard and modifier checks. No foreground input was sent.");
         }
@@ -542,7 +543,7 @@ namespace TypeBridge.Desktop
             var noState = await DraftSendReceipt.SendAsync("draft", "device", false, label, send);
             Require(!noState.ok && noState.state == "uncertain", "Missing receipt state cannot claim success");
 
-            foreach (string code in new[] { "INVALID_TEXT", "REQUEST_TOO_LARGE", "CLOUD_LINK_DISABLED", "RECIPIENT_UPDATE_REQUIRED" })
+            foreach (string code in new[] { "INVALID_TEXT", "REQUEST_TOO_LARGE", "CLOUD_LINK_DISABLED", "RECIPIENT_UPDATE_REQUIRED", "DELIVERY_TARGET_CHANGED" })
             {
                 var rejection = await DraftSendReceipt.SendAsync("draft", "device", false, label,
                     delegate { throw new InvalidOperationException(code); });
@@ -585,6 +586,68 @@ namespace TypeBridge.Desktop
             using (await third)
                 Require(queue.Count == 1, "A failed clip releases the next recording");
             Require(queue.Count == 0, "The queue drains after delivery");
+
+            var a = await queue.StartTranscriptionAsync();
+            var b = await queue.StartTranscriptionAsync();
+            var c = queue.StartTranscriptionAsync();
+            Require(queue.Count == 3 && !c.IsCompleted, "Two simultaneous recognizers and one waiting");
+            var faster = b.WaitForDeliveryAsync();
+            using (var thirdClip = await c)
+            {
+                var last = thirdClip.WaitForDeliveryAsync();
+                Require(!faster.IsCompleted && !last.IsCompleted, "Both fast transcripts wait for the first recording");
+                await a.WaitForDeliveryAsync();
+                Require(!faster.IsCompleted, "The next draft waits through the first delivery");
+                a.Dispose();
+                await faster;
+                Require(!last.IsCompleted && queue.Count == 2, "Third draft waits for the second paste");
+                b.Dispose();
+                await last;
+            }
+            Require(queue.Count == 0, "All parallel work drains");
+            using (var slow = await queue.StartTranscriptionAsync())
+            {
+                var failed = await queue.StartTranscriptionAsync();
+                failed.Dispose();
+                failed.Dispose();
+                var next = queue.EnterAsync();
+                Require(!next.IsCompleted && queue.Count == 2, "A failure cannot skip an earlier paste");
+                slow.Dispose();
+                using (await next) { }
+            }
+            Require(queue.Count == 0, "Interrupted jobs release their slot once");
+        }
+
+        private static void RunLiveRecordingTests()
+        {
+            var a = new LiveRecording("a", 4);
+            var b = new LiveRecording("b", 4);
+            a.Append("a", 0, new byte[] { 1, 2 });
+            Require(BitConverter.ToString(a.Drain()) == "01-02", "Live chunk delivered once");
+            a.Append("a", 2, new byte[] { 3, 4 });
+            Require(a.Seal(4, 0), "Complete WAV");
+            b.Append("a", 0, new byte[] { 9, 9 });
+            b.Append("b", 0, new byte[] { 5, 6, 7, 8 });
+            Require(b.Seal(2, 2), "Tail can be trimmed before delivery");
+            Require(BitConverter.ToString(a.TakeTail()) == "03-04" && BitConverter.ToString(b.TakeTail()) == "05-06",
+                "Late callbacks cannot mix sessions or change a sealed tail");
+            var overflow = new LiveRecording("o", 2);
+            overflow.Append("o", 0, new byte[4]);
+            Require(!overflow.Seal(4, 0), "Overflow requires the original WAV");
+            var gap = new LiveRecording("g");
+            gap.Append("g", 2, new byte[2]);
+            Require(!gap.Seal(4, 0), "Incomplete audio must use the original WAV");
+            var lateTrim = new LiveRecording("t");
+            lateTrim.Append("t", 0, new byte[4]);
+            lateTrim.Drain();
+            Require(!lateTrim.Seal(2, 2), "Already sent audio cannot be trimmed remotely");
+
+            var providers = new[] { "elevenlabs" };
+            var languages = new[] { "en" };
+            Require(DesktopLivePolicy.Upgrade(null, "per_language", languages, "he", "dictation", providers) == "always", "Stock Hebrew profile");
+            Require(DesktopLivePolicy.Upgrade(1, "per_language", languages, "he", "dictation", providers) == "per_language", "Explicit language selection");
+            Require(DesktopLivePolicy.Upgrade(null, "off", languages, "he", "dictation", providers) == "off", "Full mode retained");
+            Require(DesktopLivePolicy.Upgrade(null, "per_language", new[] { "zh" }, "he", "dictation", providers) == "per_language", "Custom list retained");
         }
 
         private static void Require(bool condition, string message) { if (!condition) throw new Exception(message); }

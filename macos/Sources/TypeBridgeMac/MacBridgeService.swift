@@ -44,7 +44,10 @@ public final class MacBridgeService {
     }
     public private(set) var isDictating: Bool = false
     public private(set) var isMeetingRecording: Bool = false
-    public private(set) var isTranscribing: Bool = false
+    private let queue = MacDictationQueue()
+    public private(set) var pendingRecordings = 0
+    public var isTranscribing: Bool { pendingRecordings > 0 }
+    public private(set) var liveState = "idle"
     public private(set) var statusText: String = "מתחבר לשירות המקומי..."
     public private(set) var lastActivity: String = "החזיקו Ctrl+Option או לחצו Ctrl+Option+Space להכתבה בכל חלון."
     public private(set) var playingHistoryId: String = ""
@@ -155,12 +158,15 @@ public final class MacBridgeService {
     private var activeToolKind: String = "dictate"
     private var activePresetId: String = ""
     private var activeHandsFree: Bool = false
-    private var activeLiveStreaming: Bool = false
-    private var activeLiveSessionId: String = ""
-    private var livePump: Task<Bool, Never>?
-    private let livePcmLock = NSLock()
-    private var livePcmBuffer = Data()
-    private var livePcmOverflow = false
+    private var activeLive: MacLiveBuffer?
+    private var livePump: Task<String?, Error>?
+    @MainActor private var refreshingRecordings = false
+    @MainActor private var refreshAgain = false
+    private var recordingPreferences: MacPreferences?
+    private var activeDraftRevision = 0
+    private(set) var draftRevision = 0
+    func draftEdited() { draftRevision &+= 1 }
+    private var activeTarget = (mode: "local", id: "")
     private var lastRecordingId: String = ""
     private var attemptedAutoRecoveryIds = Set<String>()
     private var isAutoRecovering = false
@@ -222,22 +228,6 @@ public final class MacBridgeService {
             MacKeychainStore.saveSecrets(secrets)
         }
 
-        recorder.onAudioLevel = { [weak self] rms, bars, elapsed in
-            DispatchQueue.main.async {
-                self?.capsulePanel?.updateWaveform(rms: rms, bars: bars, elapsed: elapsed)
-                self?.onWaveform?(rms, bars, elapsed)
-            }
-        }
-        recorder.onRecordingPcmChunk = { [weak self] chunk in
-            guard let self = self, self.activeLiveStreaming else { return }
-            self.livePcmLock.lock()
-            if self.livePcmBuffer.count + chunk.count <= 8 * 1024 * 1024 {
-                self.livePcmBuffer.append(chunk)
-            } else {
-                self.livePcmOverflow = true
-            }
-            self.livePcmLock.unlock()
-        }
 
         wireShortcutMonitor()
     }
@@ -249,6 +239,7 @@ public final class MacBridgeService {
             return MacPreferences()
         }
         decoded.normalizeInPlace()
+        decoded.upgradeLiveDefaults()
         return decoded
     }
 
@@ -673,9 +664,10 @@ public final class MacBridgeService {
         defer { isAutoRecovering = false }
 
         for item in candidates {
-            if isDictating { break }
+            if isDictating || isTranscribing { break }
             let id = (item["id"] as? String) ?? ((item["requestId"] as? String) ?? "")
             attemptedAutoRecoveryIds.insert(id)
+            let previousDraft = preferences.draftText
             logEvent("AUTO_RECOVER_START", "id=\(id)")
             do {
                 let res = try await requestJson(
@@ -695,6 +687,7 @@ public final class MacBridgeService {
                 if !output.isEmpty {
                     logEvent("AUTO_RECOVER_OK", "id=\(id) chars=\(output.count)")
                     await MainActor.run {
+                        guard !self.isDictating, !self.isTranscribing, self.preferences.draftText == previousDraft else { return }
                         self.preferences.rawDraftText = (res["transcript"] as? String) ?? output
                         self.preferences.draftText = output
                         self.savePreferences()
@@ -748,16 +741,20 @@ public final class MacBridgeService {
         try? FileManager.default.createDirectory(atPath: wavDir, withIntermediateDirectories: true)
         let wavPath = (wavDir as NSString).appendingPathComponent("\(recId).wav")
 
-        let useLive = effectiveTool == "dictate"
-            && preferences.mode == "dictation"
-            && preferences.selectedProviders.contains("elevenlabs")
-            && preferences.selectedProviders.count <= 1
-            && shouldUseLiveForLanguage(preferences.language)
-
-        livePcmLock.lock()
-        livePcmBuffer.removeAll(keepingCapacity: true)
-        livePcmOverflow = false
-        livePcmLock.unlock()
+        let settings = preferences
+        let useLive = ["dictate", "translate", "polish", "preset"].contains(effectiveTool)
+            && (effectiveTool != "dictate" || ["dictation", "translate", "polish"].contains(settings.mode))
+            && settings.selectedProviders == ["elevenlabs"]
+            && shouldUseLiveForLanguage(settings.language)
+        let buffer = useLive ? MacLiveBuffer() : nil
+        recorder.onRecordingPcmChunk = { chunk in buffer?.append(chunk) }
+        recorder.onAudioLevel = { [weak self] rms, bars, elapsed in
+            DispatchQueue.main.async {
+                guard let self, self.isDictating, self.activeRecordingId == recId else { return }
+                self.capsulePanel?.updateWaveform(rms: rms, bars: bars, elapsed: elapsed)
+                self.onWaveform?(rms, bars, elapsed)
+            }
+        }
 
         do {
             let insert = WindowsAppPaste.recordingInserter()
@@ -768,8 +765,11 @@ public final class MacBridgeService {
             activeToolKind = effectiveTool
             activePresetId = presetId
             activeHandsFree = handsFree
-            activeLiveStreaming = useLive
-            activeLiveSessionId = ""
+            recordingPreferences = settings
+            activeDraftRevision = draftRevision
+            activeTarget = recordingTarget()
+            activeLive = buffer
+            liveState = useLive ? "connecting" : "full"
             isDictating = true
             isMeetingRecording = effectiveTool == "meeting"
             shortcutMonitor.isRecordingActive = true
@@ -785,8 +785,8 @@ public final class MacBridgeService {
             onLivePreview?("")
             onChanged?()
 
-            if useLive {
-                livePump = Task { await self.startAndPumpLiveStream(recId: recId) }
+            livePump = buffer.map { buffer in
+                Task { @MainActor in try await self.startAndPumpLiveStream(buffer, settings: settings) }
             }
         } catch {
             let reason = error.localizedDescription
@@ -796,326 +796,405 @@ public final class MacBridgeService {
         }
     }
 
-    private func drainLivePcm() -> Data {
-        livePcmLock.lock()
-        defer { livePcmLock.unlock() }
-        if livePcmBuffer.isEmpty { return Data() }
-        let out = livePcmBuffer
-        livePcmBuffer.removeAll(keepingCapacity: true)
-        return out
+    private static func liveScopeChanged(_ error: Error) -> Bool {
+        let status = (error as NSError).code
+        return status == 401 || status == 403 ||
+            ["PROVIDER_SELECTION_CHANGED", "HOSTED_PROCESSING_SCOPE_CHANGED",
+             "HOSTED_PROCESSING_CONSENT_REQUIRED"].contains(error.localizedDescription)
     }
 
-    private func takeLiveTail() -> Data? {
-        livePcmLock.lock()
-        defer { livePcmLock.unlock() }
-        guard !livePcmOverflow else { return nil }
-        let data = livePcmBuffer
-        livePcmBuffer.removeAll(keepingCapacity: true)
-        return data
+    @MainActor private func liveRequest(_ buffer: MacLiveBuffer, _ route: String, body: [String: Any],
+                                        timeout: TimeInterval, sessionId: String? = nil) async throws -> [String: Any]? {
+        do {
+            return try await requestJson(route, body: body, timeout: timeout)
+        } catch {
+            if Self.liveScopeChanged(error) {
+                markFullFallback(buffer, sessionId: sessionId)
+                throw error
+            }
+            return nil
+        }
     }
 
-    private func startAndPumpLiveStream(recId: String) async -> Bool {
-        guard let res = try? await requestJson(
+    @MainActor private func startAndPumpLiveStream(_ buffer: MacLiveBuffer, settings: MacPreferences) async throws -> String? {
+        guard let res = try await liveRequest(buffer,
             "/api/live/start",
-            body: ["language": preferences.language, "casualStyle": preferences.casualStyle],
-            timeout: 6
+            body: ["language": settings.language, "casualStyle": settings.casualStyle],
+            timeout: 4
         ), let sid = res["sessionId"] as? String, !sid.isEmpty else {
-            return false
+            markFullFallback(buffer)
+            return nil
         }
-        guard isDictating && activeRecordingId == recId && activeLiveStreaming else {
-            _ = try? await requestJson("/api/live/cancel", body: ["sessionId": sid], timeout: 3)
-            return false
-        }
-        activeLiveSessionId = sid
-        while isDictating && activeRecordingId == recId && activeLiveStreaming {
-            let chunk = drainLivePcm()
+        // A short recording may have stopped during /start. Its caller still owns
+        // this task and can finish with the sealed tail or cancel the late session.
+        while activeLive === buffer {
+            guard let chunk = buffer.drain() else {
+                markFullFallback(buffer, sessionId: sid)
+                return nil
+            }
             if !chunk.isEmpty {
-                guard let cRes = try? await requestJson(
+                guard let response = try await liveRequest(buffer,
                     "/api/live/chunk",
                     body: ["sessionId": sid, "pcmBase64": chunk.base64EncodedString()],
-                    timeout: 2
-                ), cRes["ok"] as? Bool == true else { return false }
-                if let preview = cRes["previewText"] as? String, isDictating && activeRecordingId == recId {
-                    await MainActor.run {
-                        guard self.isDictating && self.activeRecordingId == recId else { return }
-                        self.capsulePanel?.updateLivePreview(preview)
-                        self.onLivePreview?(preview)
-                    }
+                    timeout: 3, sessionId: sid
+                ), response["ok"] as? Bool == true else {
+                    markFullFallback(buffer, sessionId: sid)
+                    return nil
+                }
+                if activeLive === buffer, liveState != "live", response["connected"] as? Bool == true {
+                    liveState = "live"
+                    onChanged?()
+                }
+                if activeLive === buffer, let preview = response["previewText"] as? String {
+                    capsulePanel?.updateLivePreview(preview)
+                    onLivePreview?(preview)
                 }
             }
-            try? await Task.sleep(nanoseconds: 140_000_000)
+            if activeLive === buffer { try? await Task.sleep(nanoseconds: 140_000_000) }
         }
-        return true
+        return sid
+    }
+
+    @MainActor private func markFullFallback(_ buffer: MacLiveBuffer, sessionId: String? = nil) {
+        if let sid = sessionId { cancelLiveSession(sid) }
+        guard activeLive === buffer else { return }
+        _ = buffer.seal(expectedBytes: -1)
+        activeLive = nil
+        liveState = "fallback"
+        capsulePanel?.showFullRecordingFallback()
+        onLivePreview?("")
+        onChanged?()
+    }
+
+    private func cancelLiveSession(_ sid: String) {
+        Task { _ = try? await self.requestJson("/api/live/cancel", body: ["sessionId": sid], timeout: 3) }
+    }
+
+    private func discardLive(_ pump: Task<String?, Error>?) {
+        guard let pump else { return }
+        Task {
+            if let sid = try? await pump.value { self.cancelLiveSession(sid) }
+        }
+    }
+
+    private func showRecordingFeedback(_ message: String, isError: Bool = false) {
+        guard !isDictating, pendingRecordings <= 1 else { return }
+        capsulePanel?.showFeedback(message, isError: isError)
+    }
+
+    private func showPending(_ message: String = "מתמלל הקלטה...") {
+        guard !isDictating else { return }
+        capsulePanel?.showProcessing(pendingRecordings > 1 ? "בעיבוד · \(pendingRecordings) הקלטות" : message)
+    }
+
+    @MainActor private func reserveRecording(_ message: String) -> MacDictationQueue.Job {
+        let job = queue.reserve()
+        pendingRecordings = queue.count
+        showPending(message)
+        onChanged?()
+        return job
+    }
+
+    @MainActor private func finishRecording(_ job: MacDictationQueue.Job) {
+        queue.complete(job)
+        pendingRecordings = queue.count
+        if isTranscribing { showPending() }
+        else { refreshAfterDelivery() }
+        syncCapsuleState()
+        onChanged?()
+    }
+
+    // Refreshing notes, presets and history never holds a paste turn.
+    @MainActor private func refreshAfterDelivery() {
+        if refreshingRecordings {
+            refreshAgain = true
+            return
+        }
+        refreshingRecordings = true
+        Task { @MainActor in
+            repeat {
+                refreshAgain = false
+                await refreshAllState()
+            } while refreshAgain
+            refreshingRecordings = false
+        }
+    }
+
+    private func recordingTarget() -> (mode: String, id: String) {
+        let remote = activeRemotePasteTarget()
+        return (MacPreferences.normalizePasteTargetMode(preferences.pasteTargetMode), remote.deviceId)
+    }
+
+    private func canDeliver(_ target: (mode: String, id: String)) -> Bool {
+        target == recordingTarget() && (target.mode == "local" || !target.id.isEmpty)
     }
 
     public func cancelRecording() {
         guard isDictating else { return }
-        livePump?.cancel()
-        livePump = nil
         activeRecordingInserter = MacTextInserter.insertAtCurrentFocus
-        let liveSid = activeLiveSessionId
-        activeLiveStreaming = false
-        activeLiveSessionId = ""
+        let pump = livePump
+        livePump = nil
+        activeLive = nil
+        liveState = "idle"
+        recordingPreferences = nil
         isDictating = false
         isMeetingRecording = false
         shortcutMonitor.isRecordingActive = false
         shortcutMonitor.isHandsFreeActive = false
         let clip = recorder.stopRecording()
-        if !liveSid.isEmpty {
-            Task { _ = try? await self.requestJson("/api/live/cancel", body: ["sessionId": liveSid], timeout: 3) }
-        }
+        discardLive(pump)
         if clip.durationSec < 2.5 {
             try? FileManager.default.removeItem(atPath: clip.wavFilePath)
         }
         onLivePreview?("")
         lastActivity = "ההקלטה בוטלה"
-        capsulePanel?.showFeedback("ההקלטה בוטלה")
+        if isTranscribing { showPending() } else { capsulePanel?.showFeedback(lastActivity) }
         onChanged?()
     }
 
-    public func stopAndTranscribe(meetingTitle: String = "") async {
+    @MainActor public func stopAndTranscribe(meetingTitle: String = "") async {
         guard isDictating else { return }
         let recId = activeRecordingId
         let insert = activeRecordingInserter
         activeRecordingInserter = MacTextInserter.insertAtCurrentFocus
         let toolKind = activeToolKind
-        let presetId = activePresetId.isEmpty ? preferences.selectedPresetId : activePresetId
-        let liveSid = activeLiveSessionId
-        let usedLive = activeLiveStreaming
+        let settings = recordingPreferences ?? preferences
+        let target = activeTarget
+        let initialRevision = activeDraftRevision
+        let presetId = activePresetId.isEmpty ? settings.selectedPresetId : activePresetId
+        let buffer = activeLive
         let pump = livePump
-        livePump = nil
         let wasMeeting = isMeetingRecording
-
-        activeLiveStreaming = false
-        activeLiveSessionId = ""
+        recordingPreferences = nil
+        activeLive = nil
+        livePump = nil
+        liveState = "idle"
         isDictating = false
         isMeetingRecording = false
         shortcutMonitor.isRecordingActive = false
         shortcutMonitor.isHandsFreeActive = false
 
         let clip = recorder.stopRecording()
-        let liveTail = usedLive ? takeLiveTail() : nil
         logEvent("RECORD_STOP", "id=\(recId) dur=\(String(format: "%.2f", clip.durationSec))s bytes=\(clip.totalWavBytes) peakRms=\(String(format: "%.4f", clip.peakRms)) hasVoice=\(clip.hasVoice) input=\(clip.inputFormat) rawPeak=\(String(format: "%.5f", clip.rawPeak)) voiceProcessing=\(clip.usedVoiceProcessing)")
-        await MainActor.run {
-            self.onLivePreview?("")
-        }
+        let liveTail = buffer?.seal(expectedBytes: clip.totalWavBytes - 44)
+        onLivePreview?("")
 
         if clip.totalWavBytes <= 44 || clip.durationSec < 0.18 {
             try? FileManager.default.removeItem(atPath: clip.wavFilePath)
-            if !liveSid.isEmpty {
-                _ = try? await requestJson("/api/live/cancel", body: ["sessionId": liveSid], timeout: 3)
-            }
-            await MainActor.run {
-                self.lastActivity = "לא נקלט דיבור"
-                self.capsulePanel?.showFeedback("לא נקלט דיבור")
-                self.onChanged?()
-            }
+            discardLive(pump)
+            lastActivity = "לא נקלט דיבור"
+            if isTranscribing { showPending() } else { showRecordingFeedback(lastActivity) }
+            onChanged?()
             return
         }
 
         if clip.peakRms < 0.0004 {
-            if !liveSid.isEmpty {
-                _ = try? await requestJson("/api/live/cancel", body: ["sessionId": liveSid], timeout: 3)
-            }
-            await MainActor.run {
-                self.lastActivity = "לא נקלט שמע מהמיקרופון · בדקו שהמיקרופון פעיל ואינו מושתק"
-                self.capsulePanel?.showFeedback("המיקרופון מושתק · בדקו הגדרות שמע", isError: true)
-                self.onChanged?()
-            }
+            discardLive(pump)
+            lastActivity = "לא נקלט שמע מהמיקרופון · בדקו שהמיקרופון פעיל ואינו מושתק"
+            if isTranscribing { showPending() }
+            else { showRecordingFeedback("המיקרופון מושתק · בדקו הגדרות שמע", isError: true) }
+            onChanged?()
             return
         }
 
         lastRecordingId = recId
-        isTranscribing = true
-        await MainActor.run {
-            self.capsulePanel?.showProcessing(wasMeeting ? "מתמלל ומסכם פגישה..." : "מתמלל הקלטה...")
-            self.onChanged?()
-        }
-
-        defer {
-            Task { @MainActor in
-                self.isTranscribing = false
-                self.syncCapsuleState()
-                self.onChanged?()
-            }
-        }
+        let job = reserveRecording(wasMeeting ? "מתמלל ומסכם פגישה..." : "מתמלל הקלטה...")
+        defer { finishRecording(job) }
 
         let fileName = (clip.wavFilePath as NSString).lastPathComponent
 
         if wasMeeting {
             do {
-                _ = try await requestJson(
-                    "/api/meetings/summarize",
-                    body: [
-                        "requestId": recId,
-                        "title": meetingTitle.isEmpty ? "פגישה מוקלטת" : meetingTitle,
-                        "syncToCloud": preferences.cloudSyncEnabled,
-                        "audioFile": fileName,
-                        "mimeType": "audio/wav",
-                        "durationSec": clip.durationSec,
-                        "language": preferences.language == "auto" ? "he" : preferences.language,
-                        "providers": preferences.selectedProviders,
-                    ],
-                    timeout: 14400
-                )
-                await refreshAllState()
-                await MainActor.run {
-                    self.lastActivity = "סיכום הפגישה נשמר"
-                    self.capsulePanel?.showFeedback("סיכום הפגישה נשמר")
+                _ = try await queue.recognize(job) {
+                    try await requestJson(
+                        "/api/meetings/summarize",
+                        body: [
+                            "requestId": recId,
+                            "title": meetingTitle.isEmpty ? "פגישה מוקלטת" : meetingTitle,
+                            "syncToCloud": settings.cloudSyncEnabled,
+                            "audioFile": fileName,
+                            "mimeType": "audio/wav",
+                            "durationSec": clip.durationSec,
+                            "language": settings.language == "auto" ? "he" : settings.language,
+                            "providers": settings.selectedProviders,
+                        ],
+                        timeout: 14400
+                    )
                 }
+                lastActivity = "סיכום הפגישה נשמר"
+                showRecordingFeedback("סיכום הפגישה נשמר")
             } catch {
-                await MainActor.run {
-                    self.lastActivity = Self.explain(error.localizedDescription)
-                    self.capsulePanel?.showFeedback("סיכום הפגישה נכשל", isError: true)
-                }
+                lastActivity = Self.explain(error.localizedDescription)
+                showRecordingFeedback("סיכום הפגישה נכשל", isError: true)
             }
             return
         }
 
-        var effectiveMode = preferences.mode
+        var effectiveMode = settings.mode
         if toolKind == "polish" || toolKind == "preset" { effectiveMode = "polish" }
         else if toolKind == "translate" { effectiveMode = "translate" }
 
         let appCtx = MacTextInserter.activeAppContext()
 
         do {
-            var res: [String: Any]?
-            if usedLive && !liveSid.isEmpty && effectiveMode == "dictation" && toolKind == "dictate",
-               let tail = liveTail, await pump?.value == true {
-                res = try? await requestJson(
-                    "/api/live/finish",
-                    body: [
-                        "sessionId": liveSid,
-                        "requestId": recId,
-                        "tailPcmBase64": tail.isEmpty ? "" : tail.base64EncodedString(),
-                        "audioFile": fileName,
-                        "durationSec": clip.durationSec,
-                        "language": preferences.language,
-                        "targetLanguage": preferences.targetLanguage,
-                        "casualStyle": preferences.casualStyle,
-                        "appContext": appCtx,
-                        "waitMs": 1500,
-                    ],
-                    timeout: 8
-                )
-            }
-
-            if res == nil {
-                if !liveSid.isEmpty {
-                    _ = try? await requestJson("/api/live/cancel", body: ["sessionId": liveSid], timeout: 3)
+            let res = try await queue.recognize(job) { [self] in
+                if let liveSid = try await pump?.value, let tail = liveTail {
+                    do {
+                        let result = try await requestJson(
+                            "/api/live/finish",
+                            body: [
+                                "sessionId": liveSid,
+                                "requestId": recId,
+                                "mode": effectiveMode,
+                                "presetId": presetId,
+                                "tailPcmBase64": tail.isEmpty ? "" : tail.base64EncodedString(),
+                                "audioFile": fileName,
+                                "durationSec": clip.durationSec,
+                                "language": settings.language,
+                                "targetLanguage": settings.targetLanguage,
+                                "translationEngine": settings.translationEngine(for: effectiveMode),
+                                "casualStyle": settings.casualStyle,
+                                "appContext": appCtx,
+                                "waitMs": 1500,
+                            ],
+                            timeout: effectiveMode == "dictation" ? 8 : 55
+                        )
+                        if let output = result["output"] as? String, !output.isEmpty,
+                           result["mode"] as? String == effectiveMode {
+                            logEvent("LIVE_FINISH_OK", "chars=\(output.count)")
+                            return result
+                        }
+                    } catch {
+                        if Self.liveScopeChanged(error) { throw error }
+                    }
+                    cancelLiveSession(liveSid)
+                } else {
+                    discardLive(pump)
                 }
-                res = try await requestJson(
+                if pump != nil { logEvent("LIVE_FULL_FALLBACK", "mode=\(effectiveMode)") }
+                return try await requestJson(
                     "/api/transcribe",
                     body: [
                         "requestId": recId,
                         "audioFile": fileName,
                         "mimeType": "audio/wav",
                         "mode": effectiveMode,
-                        "language": preferences.language,
-                        "targetLanguage": preferences.targetLanguage,
-                        "providers": preferences.selectedProviders,
+                        "language": settings.language,
+                        "targetLanguage": settings.targetLanguage,
+                        "translationEngine": settings.translationEngine(for: effectiveMode),
+                        "providers": settings.selectedProviders,
                         "deliverToDesktop": false,
                         "source": "desktop",
                         "durationSec": clip.durationSec,
                         "presetId": presetId,
-                        "casualStyle": preferences.casualStyle,
+                        "casualStyle": settings.casualStyle,
                         "appContext": appCtx,
                     ],
                     timeout: 14400
                 )
             }
 
-            let output = ((res?["output"] as? String) ?? (res?["transcript"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let rawTranscript = (res?["transcript"] as? String) ?? output
+            let rendered = ((res["output"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawTranscript = (res["transcript"] as? String) ?? rendered
+            let canPaste = effectiveMode == "dictation" || (!rendered.isEmpty && res["transformed"] as? Bool == true
+                && settings.matchesTranslation(res, for: effectiveMode))
+            let output = canPaste && !rendered.isEmpty ? rendered : rawTranscript
             logEvent("TRANSCRIBE_OK", "id=\(recId) chars=\(output.count) mode=\(effectiveMode)")
 
-            if preferences.retainTranscription(output: output, transcript: rawTranscript) {
+            let keepEditedDraft = initialRevision != draftRevision
+            if !keepEditedDraft && preferences.retainTranscription(output: output, transcript: rawTranscript) {
                 savePreferences()
             }
-            await refreshAllState()
 
             if toolKind == "note", !output.isEmpty {
                 let firstLine = String(output.split(whereSeparator: \.isNewline).first ?? Substring("פתק קולי")).prefix(42)
                 _ = try? await requestJson(
                     "/api/notes",
-                    body: ["title": String(firstLine), "content": output, "pinned": false, "syncToCloud": preferences.cloudSyncEnabled],
+                    body: ["title": String(firstLine), "content": output, "pinned": false, "syncToCloud": settings.cloudSyncEnabled],
                     timeout: 15
                 )
-                await refreshAllState()
-                await MainActor.run {
-                    self.lastActivity = "פתק קולי נשמר במרכז הפתקים"
-                    self.capsulePanel?.showFeedback("פתק קולי נשמר")
-                }
+                lastActivity = "פתק קולי נשמר במרכז הפתקים"
+                showRecordingFeedback("פתק קולי נשמר")
                 return
             }
 
-            if preferences.instantPaste && !output.isEmpty {
+            if keepEditedDraft {
+                lastActivity = "הטיוטה נערכה · התמלול נשמר בהיסטוריה"
+                showRecordingFeedback(lastActivity)
+            } else if canPaste && settings.instantPaste && preferences.instantPaste && canDeliver(target) && !output.isEmpty {
                 await deliverOrPasteOutput(output, insert: insert)
             } else {
-                await MainActor.run {
-                    self.lastActivity = "התמלול מוכן בטיוטה"
-                    self.capsulePanel?.showFeedback("התמלול מוכן בטיוטה")
-                }
+                lastActivity = canPaste ? "התמלול מוכן בטיוטה" : "העיבוד נכשל · המקור נשמר בטיוטה"
+                showRecordingFeedback(lastActivity, isError: !canPaste)
             }
         } catch {
-            logEvent("TRANSCRIBE_ERR", "id=\(recId) err=\(error.localizedDescription)")
-            await refreshAllState()
+            logEvent("TRANSCRIBE_ERR", "code=\((error as NSError).code)")
             let friendly = Self.explain(error.localizedDescription)
-            await MainActor.run {
-                self.lastActivity = friendly
-                let pillMsg = friendly.count <= 40 ? "\(friendly) · נשמר" : "שגיאה בתמלול · ההקלטה נשמרה"
-                self.capsulePanel?.showFeedback(pillMsg, isError: true)
-            }
+            lastActivity = friendly
+            let pillMsg = friendly.count <= 40 ? "\(friendly) · נשמר" : "שגיאה בתמלול · ההקלטה נשמרה"
+            showRecordingFeedback(pillMsg, isError: true)
         }
     }
 
-    public func retranscribeHistoryItem(id: String, pasteToTarget: Bool = false) async {
-        guard !id.isEmpty else { return }
+    public private(set) var retryingHistoryId = ""
+
+    @discardableResult @MainActor public func retranscribeHistoryItem(id: String, pasteToTarget: Bool = false) async -> String? {
+        guard !id.isEmpty else { return "אין הקלטה לתמלול מחדש" }
+        guard retryingHistoryId.isEmpty else { return "תמלול מחדש כבר מתבצע" }
+        retryingHistoryId = id
         let insert = WindowsAppPaste.recordingInserter()
-        isTranscribing = true
-        await MainActor.run {
-            self.capsulePanel?.showProcessing("מתמלל מחדש...")
-            self.onChanged?()
-        }
+        let settings = preferences
+        let target = recordingTarget()
+        let initialRevision = draftRevision
+        let job = reserveRecording("מתמלל מחדש...")
         defer {
-            Task { @MainActor in
-                self.isTranscribing = false
-                self.syncCapsuleState()
-                self.onChanged?()
-            }
+            retryingHistoryId = ""
+            finishRecording(job)
         }
         do {
-            let res = try await requestJson(
-                "/api/history/retranscribe",
-                body: [
-                    "id": id,
-                    "mode": preferences.mode,
-                    "language": preferences.language,
-                    "targetLanguage": preferences.targetLanguage,
-                    "casualStyle": preferences.casualStyle,
-                    "providers": preferences.selectedProviders,
-                    "source": "desktop",
-                ],
-                timeout: 14400
-            )
-            let output = ((res["output"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let res = try await queue.recognize(job) {
+                try await requestJson(
+                    "/api/history/retranscribe",
+                    body: [
+                        "id": id,
+                        "mode": settings.mode,
+                        "language": settings.language,
+                        "targetLanguage": settings.targetLanguage,
+                        "translationEngine": settings.translationEngine(for: settings.mode),
+                        "casualStyle": settings.casualStyle,
+                        "providers": settings.selectedProviders,
+                        "source": "desktop",
+                    ],
+                    timeout: 14400
+                )
+            }
+            let rendered = ((res["output"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let canPaste = settings.mode == "dictation" || (!rendered.isEmpty && res["transformed"] as? Bool == true
+                && settings.matchesTranslation(res, for: settings.mode))
+            let output = canPaste ? rendered : (res["transcript"] as? String ?? rendered)
+            guard !output.isEmpty else {
+                throw NSError(domain: "TypeBridge", code: 422, userInfo: [NSLocalizedDescriptionKey: "EMPTY_TRANSCRIPT"])
+            }
+            let processingError = canPaste ? nil : "העיבוד נכשל · המקור נשמר בהיסטוריה"
+            guard initialRevision == draftRevision else {
+                lastActivity = "הטיוטה נערכה · התמלול נשמר בהיסטוריה"
+                showRecordingFeedback(lastActivity)
+                return processingError
+            }
             if preferences.retainTranscription(output: output, transcript: (res["transcript"] as? String) ?? output) {
                 savePreferences()
             }
-            await refreshAllState()
-            if pasteToTarget && !output.isEmpty {
+            if canPaste && pasteToTarget && canDeliver(target) {
                 await deliverOrPasteOutput(output, insert: insert)
             } else {
-                await MainActor.run {
-                    self.lastActivity = "תומלל מחדש בהצלחה"
-                    self.capsulePanel?.showFeedback("תומלל מחדש בהצלחה")
-                }
+                lastActivity = canPaste ? "תומלל מחדש בהצלחה" : "העיבוד נכשל · המקור נשמר בטיוטה"
+                showRecordingFeedback(lastActivity, isError: !canPaste)
             }
+            return processingError
         } catch {
-            await MainActor.run {
-                self.lastActivity = Self.explain(error.localizedDescription)
-                self.capsulePanel?.showFeedback("תמלול מחדש נכשל", isError: true)
-            }
+            lastActivity = Self.explain(error.localizedDescription)
+            showRecordingFeedback("תמלול מחדש נכשל", isError: true)
+            return lastActivity
         }
     }
 
@@ -1134,6 +1213,7 @@ public final class MacBridgeService {
                  (403, "GUEST_SESSION_REVOKED"), (503, "DESKTOP_NOT_CONNECTED"):
                 // The queue can reject a fallback after an earlier fast send lost its reply.
                 return explain(http.localizedDescription) + " " + InsertionResult(state: "uncertain").failureMessage()
+            case (409, "DELIVERY_TARGET_CHANGED"): return "מחשב היעד השתנה. הטקסט לא נשלח."
             case (409, "RECIPIENT_UPDATE_REQUIRED"): return "נדרש עדכון של TypeBridge במכשיר היעד."
             default: break
             }
@@ -1157,7 +1237,7 @@ public final class MacBridgeService {
         return (receipt.state, response["targetName"] as? String)
     }
 
-    public func deliverOrPasteOutput(_ output: String, insert: @escaping (String) -> InsertionResult = MacTextInserter.insertAtCurrentFocus) async {
+    @MainActor public func deliverOrPasteOutput(_ output: String, insert: @escaping (String) -> InsertionResult = MacTextInserter.insertAtCurrentFocus) async {
         let remote = activeRemotePasteTarget()
         if remote.isRemote {
             let reqId = "mac-send-" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(16).lowercased()
@@ -1170,7 +1250,7 @@ public final class MacBridgeService {
                     } else {
                         self.lastActivity = "נשלח להדבקה במחשב היעד (\(targetName))"
                     }
-                    self.capsulePanel?.showFeedback(self.lastActivity)
+                    self.showRecordingFeedback(self.lastActivity)
                     self.onChanged?()
                 }
             } catch {
@@ -1186,7 +1266,7 @@ public final class MacBridgeService {
         await MainActor.run {
             if ins.state == "inserted" {
                 self.lastActivity = "הודבק בחלון הפעיל"
-                self.capsulePanel?.showFeedback("הודבק בחלון הפעיל")
+                self.showRecordingFeedback("הודבק בחלון הפעיל")
             } else {
                 self.showPasteFailure(ins)
             }
@@ -1197,7 +1277,7 @@ public final class MacBridgeService {
     @MainActor private func showPasteFailure(_ result: InsertionResult, incoming: Bool = false) {
         if result == WindowsAppPaste.dispatched {
             lastActivity = result.failureMessage()
-            if !incoming || (!isDictating && !isTranscribing) { capsulePanel?.showFeedback(lastActivity) }
+            if !incoming || (!isDictating && !isTranscribing) { showRecordingFeedback(lastActivity) }
             return
         }
         showPasteFailure(result.failureMessage(incoming: incoming), incoming: incoming)
@@ -1206,7 +1286,7 @@ public final class MacBridgeService {
     @MainActor private func showPasteFailure(_ message: String, incoming: Bool = false) {
         lastActivity = message
         if !incoming || (!isDictating && !isTranscribing) {
-            capsulePanel?.showFeedback(lastActivity, isError: true)
+            showRecordingFeedback(lastActivity, isError: true)
         }
         NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
                              userInfo: [.announcement: lastActivity, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
@@ -1319,6 +1399,12 @@ public final class MacBridgeService {
 
     public static func explain(_ code: String) -> String {
         switch code {
+        case "PROVIDER_SELECTION_CHANGED", "HOSTED_PROCESSING_SCOPE_CHANGED", "HOSTED_PROCESSING_CONSENT_REQUIRED":
+            return "החשבון או הגדרות העיבוד השתנו. בדקו את ההגדרות ונסו שוב."
+        case "DRAFT_CHANGED":
+            return "הטיוטה השתנתה בזמן העיבוד. העריכה החדשה נשמרה."
+        case "REWRITE_FAILED":
+            return "העיבוד נכשל. הטיוטה המקורית נשמרה."
         case "UPDATE_REQUIRES_ADMIN":
             return "אין הרשאת כתיבה לתיקיית היישומים. גררו את TypeBridge לתיקיית Applications ונסו שוב."
         case "UPDATE_CHECKSUM_MISMATCH", "UPDATE_SIGNATURE_INVALID":

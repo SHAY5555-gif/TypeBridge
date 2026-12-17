@@ -81,6 +81,7 @@ public struct MacPreferences: Codable {
     public var language: String = "he"
     public var mode: String = "dictation"
     public var targetLanguage: String = "en"
+    public var fastChinese: Bool? = false
     public var instantPaste: Bool = true
     public var voiceActivationEnabled: Bool = false
     public var voiceWakePhrase: String = "Bridgy"
@@ -97,6 +98,7 @@ public struct MacPreferences: Codable {
     public var doubleTapCtrlToggle: Bool = true
     public var casualStyle: String = "casual"
     public var liveMode: String = "always"
+    public var livePolicyVersion: Int? = 1
     public var liveLanguages: [String] = ["en"]
     public var hasConfiguredLiveLanguages: Bool = true
     public var pasteTargetMode: String = "local"
@@ -107,6 +109,18 @@ public struct MacPreferences: Codable {
     public var rawDraftText: String = ""
 
     public init() {}
+
+    func translationEngine(for operation: String) -> String {
+        fastChinese == true && operation == "translate" && ["zh", "he"].contains(targetLanguage)
+            ? "qwen-mt-flash" : ""
+    }
+
+    func matchesTranslation(_ response: [String: Any], for operation: String) -> Bool {
+        let engine = translationEngine(for: operation)
+        guard !engine.isEmpty else { return true }
+        let judge = response["judge"] as? [String: Any]
+        return judge?["provider"] as? String == "qwen" && judge?["model"] as? String == engine
+    }
 
     mutating func retainTranscription(output: String, transcript: String) -> Bool {
         guard !output.isEmpty else { return false }
@@ -200,6 +214,17 @@ public struct MacPreferences: Codable {
     public static func normalizeLiveMode(_ raw: String?) -> String {
         let s = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return (s == "per_language" || s == "always" || s == "off") ? s : "always"
+    }
+
+    // Older desktop installs wrote this English-only list even for the default Hebrew profile.
+    // Run on decoded preferences only. A later explicit per-language choice must survive reload.
+    public mutating func upgradeLiveDefaults() {
+        guard livePolicyVersion == nil else { return }
+        if liveMode == "per_language", liveLanguages == ["en"], language == "he",
+           mode == "dictation", selectedProviders == ["elevenlabs"] {
+            liveMode = "always"
+        }
+        livePolicyVersion = 1
     }
 
     public static func normalizePasteTargetMode(_ raw: String?) -> String {

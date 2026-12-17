@@ -474,6 +474,9 @@ public partial class MainWindow : Window
             isDictating = service.IsDictating,
             isMeetingRecording = service.IsMeetingRecording,
             isTranscribing = service.IsTranscribing,
+            pendingRecordings = service.PendingRecordings,
+            retryingHistoryId = service.RetryingHistoryId,
+            liveState = service.LiveState,
             canUndoPolish = service.CanUndoPolish,
             playingHistoryId = service.PlayingHistoryId ?? "",
             capturingShortcutId,
@@ -487,6 +490,7 @@ public partial class MainWindow : Window
                 language = string.IsNullOrWhiteSpace(prefs.Language) ? "he" : prefs.Language,
                 mode = string.IsNullOrWhiteSpace(prefs.Mode) ? "dictation" : prefs.Mode,
                 targetLanguage = string.IsNullOrWhiteSpace(prefs.TargetLanguage) ? "en" : prefs.TargetLanguage,
+                fastChinese = prefs.FastChinese,
                 selectedMicrophoneId = prefs.SelectedMicrophoneId,
                 selectedPresetId = prefs.SelectedPresetId ?? "",
                 floatingBarMode = service.GetEffectiveFloatingBarMode(),
@@ -706,11 +710,13 @@ public partial class MainWindow : Window
                 return new { ok = true };
 
             case "updateDraft":
+                service.DraftEdited();
                 service.Preferences.DraftText = GetStr(payload, "text");
                 service.SavePreferences();
                 return new { ok = true };
 
             case "clearDraft":
+                service.DraftEdited();
                 service.Preferences.DraftText = "";
                 service.Preferences.RawDraftText = "";
                 service.SavePreferences();
@@ -729,7 +735,7 @@ public partial class MainWindow : Window
                 string mode = GetStr(payload, "mode", "polish");
                 if (!string.IsNullOrEmpty(text))
                 {
-                    await service.PolishDraftAsync(text, mode);
+                    await service.PolishDraftAsync(text, mode, GetStr(payload, "instruction"));
                 }
                 return new { ok = true };
             }
@@ -759,7 +765,8 @@ public partial class MainWindow : Window
             case "retranscribeHistory":
             {
                 string id = GetStr(payload, "id");
-                if (!string.IsNullOrWhiteSpace(id)) await service.RetranscribeHistoryItemAsync(id);
+                string failure = await service.RetranscribeHistoryItemAsync(id);
+                if (!string.IsNullOrEmpty(failure)) throw new InvalidOperationException(failure);
                 return new { ok = true };
             }
 
@@ -1146,6 +1153,8 @@ public partial class MainWindow : Window
         {
             prefs.TargetLanguage = LanguageCatalog.ResolveCodeOrCustom(tgtEl.GetString(), allowAuto: false, fallback: "en");
         }
+        if (payload.TryGetProperty("fastChinese", out var fastEl) && fastEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            prefs.FastChinese = fastEl.GetBoolean();
         if (payload.TryGetProperty("mode", out var modeEl) && modeEl.ValueKind == JsonValueKind.String)
         {
             prefs.Mode = modeEl.GetString() ?? "dictation";

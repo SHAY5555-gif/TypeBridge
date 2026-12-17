@@ -55,6 +55,7 @@ public sealed class DesktopPreferences
     public string Language { get; set; } = "he";
     public string Mode { get; set; } = "dictation";
     public string TargetLanguage { get; set; } = "en";
+    public bool FastChinese { get; set; }
     public bool InstantPaste { get; set; } = true;
     public bool VoiceActivationEnabled { get; set; } = true;
     public string VoiceWakePhrase { get; set; } = VoiceCommandConfig.DefaultWakePhrase;
@@ -71,6 +72,7 @@ public sealed class DesktopPreferences
     public bool DoubleTapCtrlToggle { get; set; } = true;
     public string CasualStyle { get; set; } = "casual"; // casual | clean | verbatim
     public string LiveMode { get; set; } = "always"; // per_language | always | off
+    public int? LivePolicyVersion { get; set; }
     public List<string> LiveLanguages { get; set; } = new() { "en" };
     public bool HasConfiguredLiveLanguages { get; set; }
     public string PasteTargetMode { get; set; } = "local"; // local | device | guest
@@ -298,6 +300,12 @@ public sealed class DesktopHistoryItem
     [JsonPropertyName("candidates")] public List<CandidateResultInfo> Candidates { get; set; } = new();
 }
 
+internal sealed record RecordingOptions(
+    List<string> Providers, string Language, string TargetLanguage, string Mode,
+    string PresetId, string CasualStyle, string WakePhrase, string StopPhrase,
+    bool AutoTone, bool CommandOnSelection, bool InstantPaste, string PasteMode, string DeviceId, long DraftRevision,
+    bool FastChinese);
+
 internal sealed class ActiveRecordingSession
 {
     public string RecordingId { get; init; } = "";
@@ -310,50 +318,20 @@ internal sealed class ActiveRecordingSession
     public bool PasteOnFinish { get; init; } = true;
     public bool VoiceActivated { get; init; }
     public bool VoiceStopped { get; set; }
-    public int TrimTailBytes { get; set; }
     public bool IsLiveStreaming { get; set; }
     public string LiveSessionId { get; set; } = "";
     public volatile bool LiveStopping;
     public Task LiveSessionInitTask { get; set; }
+    public int CancelRequested;
+    public string ScopeError;
     public Task LivePump { get; set; } = Task.CompletedTask;
     public volatile bool LiveFailed;
-    public readonly object LivePcmLock = new();
-    public MemoryStream LivePcmBuffer { get; } = new();
+    public volatile bool LiveConnected;
+    public LiveRecording Audio { get; init; }
+    public RecordingOptions Options { get; init; }
     public ScreenLensSnapshot CapturedLensSnapshot { get; init; }
     public IntPtr ContextWindow { get; init; }
     public Task<ActiveAppContextInfo> PendingContextTask { get; set; }
-
-    public void AppendLivePcm(byte[] chunk)
-    {
-        if (chunk == null || chunk.Length == 0 || LiveStopping) return;
-        lock (LivePcmLock)
-        {
-            if (LivePcmBuffer.Length + chunk.Length <= 8 * 1024 * 1024)
-            {
-                LivePcmBuffer.Write(chunk, 0, chunk.Length);
-            }
-            else LiveFailed = true;
-        }
-    }
-
-    public byte[] DrainLivePcm(int trimBytes = 0)
-    {
-        lock (LivePcmLock)
-        {
-            if (LivePcmBuffer.Length == 0) return Array.Empty<byte>();
-            byte[] data = LivePcmBuffer.ToArray();
-            LivePcmBuffer.SetLength(0);
-            if (trimBytes > 0 && data.Length > trimBytes)
-            {
-                int keep = Math.Max(0, (data.Length - trimBytes) & ~1);
-                if (keep == 0) return Array.Empty<byte>();
-                byte[] trimmed = new byte[keep];
-                Buffer.BlockCopy(data, 0, trimmed, 0, keep);
-                return trimmed;
-            }
-            return data;
-        }
-    }
 }
 
 public sealed class BridgeService : IDisposable
@@ -384,8 +362,11 @@ public sealed class BridgeService : IDisposable
     private long cachedFloatingBarHwnd;
     private long cachedMainWindowHwnd;
     private readonly RecordingQueue recordingQueue = new();
+    private bool refreshingRecordings, refreshAgain;
+    private long draftRevision;
+    internal void DraftEdited() => draftRevision++;
     private int pasteSequence;
-    private ActiveRecordingSession activeSession;
+    private volatile ActiveRecordingSession activeSession;
     private bool paused;
     private bool startupGraceElapsed;
     private bool hasMicrophoneAvailable = true;
@@ -501,6 +482,15 @@ public sealed class BridgeService : IDisposable
     public bool Connected { get; private set; }
     public bool IsDictating { get; private set; }
     public bool IsTranscribing => recordingQueue.Count > 0;
+    public int PendingRecordings => recordingQueue.Count;
+    public string LiveState => activeSession switch
+    {
+        null => "idle",
+        { IsLiveStreaming: false } => "full",
+        { LiveFailed: true } => "fallback",
+        { LiveConnected: false } => "connecting",
+        _ => "live",
+    };
     public bool IsMeetingRecording { get; private set; }
     public string PlayingHistoryId => playingHistoryId;
     public string LivePreviewText { get; private set; } = "";
@@ -620,13 +610,11 @@ public sealed class BridgeService : IDisposable
         {
             voiceMonitor?.FeedPcm(pcm, length, totalCaptured, rms);
         };
-        audioRecorder.RecordingPcmCaptured += pcm =>
+        audioRecorder.RecordingPcmCaptured += (recordingId, offset, pcm) =>
         {
             var cur = activeSession;
-            if (cur != null && cur.IsLiveStreaming && !cur.LiveStopping)
-            {
-                cur.AppendLivePcm(pcm);
-            }
+            if (cur?.IsLiveStreaming == true && !cur.LiveFailed)
+                cur.Audio.Append(recordingId, offset, pcm);
         };
         voiceMonitor.DiagnosticLogged += msg => LogEvent("VOICE_MON", msg);
         voiceMonitor.WakePhraseDetected += ev =>
@@ -1487,6 +1475,23 @@ public sealed class BridgeService : IDisposable
         await RefreshHistoryAsync();
     }
 
+    // Do not hold a delivery turn while refreshing unrelated Studio panels.
+    private async Task RefreshAfterDeliveryAsync()
+    {
+        if (refreshingRecordings) { refreshAgain = true; return; }
+        refreshingRecordings = true;
+        try
+        {
+            do
+            {
+                refreshAgain = false;
+                await RefreshHistoryAsync();
+                await RefreshWorkspaceAsync();
+            } while (refreshAgain && !stop.IsCancellationRequested);
+        }
+        finally { refreshingRecordings = false; }
+    }
+
     public async Task RefreshHistoryAsync()
     {
         try
@@ -1586,6 +1591,8 @@ public sealed class BridgeService : IDisposable
             {
                 RecordingId = recId,
                 LiveWavPath = liveWavPath,
+                Audio = new LiveRecording(recId),
+                Options = CaptureRecordingOptions(),
                 ToolKind = toolKind,
                 Label = GetToolTag(toolKind, presetId),
                 TriggerGesture = triggerGesture ?? "",
@@ -1612,7 +1619,7 @@ public sealed class BridgeService : IDisposable
             bool hasSelectionCmd = toolKind == "command"
                 || (!meetingMode && !lensMode && !noteMode && Preferences.VoiceCommandOnSelection && !string.IsNullOrWhiteSpace(capturedContext?.SelectedText));
 
-            bool useLiveStream = ShouldUseLiveStreamingForSession(toolKind, presetId, hasSelectionCmd);
+            bool useLiveStream = ShouldUseLiveStreamingForSession(toolKind, hasSelectionCmd);
             activeSession.IsLiveStreaming = useLiveStream;
             DispatchLivePreview("");
 
@@ -1760,19 +1767,16 @@ public sealed class BridgeService : IDisposable
         if (!IsDictating) return;
         IsDictating = false;
         var session = activeSession;
-        activeSession = null;
-        if (session != null)
-        {
-            session.LiveStopping = true;
-            session.TrimTailBytes = trimTailBytes;
-        }
+        // Stop the network pump but keep accepting the recorder's synchronous final flush.
+        if (session != null) session.LiveStopping = true;
         DispatchLivePreview("");
         if (voiceStopped && session != null) session.VoiceStopped = true;
         if (voiceMonitor != null) voiceMonitor.IsRecordingActive = false;
         lastSessionEndedTick = Environment.TickCount64;
 
         bool canAutoPaste = session == null || session.PasteOnFinish;
-        bool shouldPaste = canAutoPaste && dictationPasteOnFinish && (Preferences.InstantPaste || session?.ToolKind == "command");
+        bool shouldPaste = canAutoPaste && dictationPasteOnFinish
+            && ((Preferences.InstantPaste && session?.Options.InstantPaste != false) || session?.ToolKind == "command");
         IntPtr targetWindow = session?.ContextWindow ?? IntPtr.Zero;
         bool wasMeeting = IsMeetingRecording || session?.ToolKind == "meeting";
         IsMeetingRecording = false;
@@ -1790,6 +1794,7 @@ public sealed class BridgeService : IDisposable
         }
         catch (Exception ex)
         {
+            if (session?.IsLiveStreaming == true) _ = CancelLiveSessionSafeAsync(session);
             LogEvent("RECORD_STOP_ERR", $"id={session?.RecordingId} err={ex.GetType().Name}");
             audioDucker.Restore();
             string friendly = Explain(ex.Message);
@@ -1801,6 +1806,7 @@ public sealed class BridgeService : IDisposable
         }
         finally
         {
+            activeSession = null;
             audioDucker.Restore();
         }
 
@@ -1808,6 +1814,8 @@ public sealed class BridgeService : IDisposable
         string wavPath = !string.IsNullOrWhiteSpace(clip.WavFilePath) ? clip.WavFilePath : (session?.LiveWavPath ?? "");
         bool hasDiskFile = !string.IsNullOrWhiteSpace(wavPath) && File.Exists(wavPath) && new FileInfo(wavPath).Length > 44;
         long totalBytes = clip.TotalWavBytes > 0 ? clip.TotalWavBytes : (clip.WavBytes?.Length ?? 0);
+        if (session?.IsLiveStreaming == true && !session.Audio.Seal(totalBytes - 44, trimTailBytes))
+            session.LiveFailed = true;
 
         if ((!hasDiskFile && (clip.WavBytes == null || clip.WavBytes.Length <= 44))
             || totalBytes <= 44
@@ -1910,17 +1918,19 @@ public sealed class BridgeService : IDisposable
         lastRecordingId = reqId;
         string savedWavPath = EnsureWavSavedOnDisk(reqId, wavBytes, session?.LiveWavPath);
         string toolKind = session?.ToolKind ?? "dictate";
+        var settings = session?.Options ?? CaptureRecordingOptions();
         string effectivePresetId = !string.IsNullOrWhiteSpace(session?.OverridePresetId)
-            ? session.OverridePresetId : Preferences.SelectedPresetId ?? "";
-        var providers = GetEffectiveProviders();
-        string language = Preferences.Language, targetLanguage = Preferences.TargetLanguage;
-        string mode = Preferences.Mode, wakePhrase = Preferences.VoiceWakePhrase, stopPhrase = Preferences.VoiceStopPhrase;
-        bool autoTone = Preferences.AutoToneMatch, commandOnSelection = Preferences.VoiceCommandOnSelection;
+            ? session.OverridePresetId : settings.PresetId;
+        var providers = settings.Providers;
+        string language = settings.Language, targetLanguage = settings.TargetLanguage;
+        string mode = settings.Mode, wakePhrase = settings.WakePhrase, stopPhrase = settings.StopPhrase;
+        bool autoTone = settings.AutoTone, commandOnSelection = settings.CommandOnSelection;
         var contextTask = session?.PendingContextTask;
         if (session == null && context == null)
             contextTask = Task.Run(() => DesktopContextInspector.CaptureContext(targetWindow));
 
-        using var turn = await recordingQueue.EnterAsync();
+        string casualStyle = settings.CasualStyle;
+        using var turn = await recordingQueue.StartTranscriptionAsync();
         var ctx = context;
         if (contextTask != null)
         {
@@ -1944,6 +1954,7 @@ public sealed class BridgeService : IDisposable
             effectiveMode = "polish";
         }
 
+        string translationEngine = TranslationEngine(effectiveMode, targetLanguage, settings.FastChinese);
         string processingMsg = toolKind switch
         {
             "polish" => "מתמלל ומלטש בניסוח AI…",
@@ -1959,54 +1970,54 @@ public sealed class BridgeService : IDisposable
         try
         {
             bool hasLocalFile = !string.IsNullOrWhiteSpace(savedWavPath) && File.Exists(savedWavPath);
-            string casualStyle = NormalizeCasualStyle(Preferences.CasualStyle);
             JsonElement res = default;
             bool completedViaLive = false;
 
-            if (session?.IsLiveStreaming == true && effectiveMode == "dictation" && !hasSelectionCmd && toolKind == "dictate")
+            if (session?.IsLiveStreaming == true && effectiveMode is ("dictation" or "translate" or "polish") && !hasSelectionCmd)
             {
                 try
                 {
-                    if (session.LiveSessionInitTask != null)
+                    // The last chunk may already be in transit. Never commit ahead of it.
+                    if (session.LiveSessionInitTask != null) await session.LiveSessionInitTask;
+                    await session.LivePump;
+                    if (session.ScopeError != null) throw new InvalidOperationException(session.ScopeError);
+                    if (session.LiveFailed || string.IsNullOrWhiteSpace(session.LiveSessionId))
+                        throw new InvalidOperationException("LIVE_INCOMPLETE");
+
+                    byte[] tailPcm = session.Audio.TakeTail();
+                    LogEvent("LIVE_FINISH_START", $"id={reqId} dur={durationSec:F1}s tailBytes={tailPcm.Length}");
+                    res = await Request("/api/live/finish", new
                     {
-                        await session.LiveSessionInitTask.WaitAsync(TimeSpan.FromMilliseconds(650));
-                    }
-                    // A drained chunk may still be on its way to the receiver.
-                    await session.LivePump.WaitAsync(TimeSpan.FromMilliseconds(650));
-                    if (session.LiveFailed) throw new InvalidOperationException("LIVE_INCOMPLETE");
-                    if (!string.IsNullOrWhiteSpace(session.LiveSessionId))
-                    {
-                        byte[] tailPcm = session.DrainLivePcm(session.TrimTailBytes);
-                        LogEvent("LIVE_FINISH_START", $"id={reqId} dur={durationSec:F1}s tailBytes={tailPcm.Length}");
-                        res = await Request("/api/live/finish", new
-                        {
-                            sessionId = session.LiveSessionId,
-                            requestId = reqId,
-                            tailPcmBase64 = tailPcm.Length > 0 ? Convert.ToBase64String(tailPcm) : "",
-                            audioFile = hasLocalFile ? Path.GetFileName(savedWavPath) : "",
-                            durationSec,
-                            language,
-                            targetLanguage,
-                            casualStyle,
-                            appContext = autoTone ? ctx : null,
-                            stripWakePhrase = session.VoiceActivated,
-                            stripStopPhrase = session.VoiceStopped,
-                            wakePhrase,
-                            stopPhrase,
-                            waitMs = 1500,
-                        }, timeoutSeconds: 8);
-                        completedViaLive = true;
-                    }
+                        sessionId = session.LiveSessionId,
+                        requestId = reqId,
+                        mode = effectiveMode,
+                        presetId = effectivePresetId,
+                        tailPcmBase64 = tailPcm.Length > 0 ? Convert.ToBase64String(tailPcm) : "",
+                        audioFile = hasLocalFile ? Path.GetFileName(savedWavPath) : "",
+                        durationSec,
+                        language,
+                        targetLanguage,
+                        translationEngine,
+                        casualStyle,
+                        appContext = autoTone ? ctx : null,
+                        stripWakePhrase = session.VoiceActivated,
+                        stripStopPhrase = session.VoiceStopped,
+                        wakePhrase,
+                        stopPhrase,
+                        waitMs = 1500,
+                    }, timeoutSeconds: effectiveMode == "dictation" ? 8 : 55);
+                    bool emptyCommand = res.TryGetProperty("emptyAfterVoiceCommandStrip", out var empty) && empty.ValueKind == JsonValueKind.True;
+                    if (!emptyCommand && (!res.TryGetProperty("output", out var resultText) || string.IsNullOrWhiteSpace(resultText.GetString())
+                        || !res.TryGetProperty("mode", out var resultMode) || resultMode.GetString() != effectiveMode))
+                        throw new InvalidOperationException("LIVE_INCOMPLETE");
+                    completedViaLive = true;
                 }
                 catch (Exception liveEx)
                 {
-                    if (string.Equals(liveEx.Message, "EMPTY_TRANSCRIPT", StringComparison.Ordinal) && durationSec < 1.2)
-                    {
-                        throw;
-                    }
+                    _ = CancelLiveSessionSafeAsync(session);
+                    if (IsLiveScopeError(liveEx)) throw;
                     LogEvent("LIVE_FALLBACK_BATCH", $"id={reqId} reason={liveEx.GetType().Name}");
                     ShowProcessing("מתמלל את ההקלטה המלאה");
-                    _ = CancelLiveSessionSafeAsync(session);
                 }
             }
             else if (session?.IsLiveStreaming == true)
@@ -2026,6 +2037,7 @@ public sealed class BridgeService : IDisposable
                     mode = effectiveMode,
                     language,
                     targetLanguage,
+                    translationEngine,
                     providers,
                     deliverToDesktop = false,
                     source = "desktop",
@@ -2040,9 +2052,15 @@ public sealed class BridgeService : IDisposable
                 }, timeoutSeconds: 14400);
             }
 
+            await turn.WaitForDeliveryAsync();
             string output = res.TryGetProperty("output", out var outProp) ? outProp.GetString() : "";
             string rawTranscript = res.TryGetProperty("transcript", out var trProp) ? trProp.GetString() : output;
-            bool transformed = !res.TryGetProperty("transformed", out var tfProp) || tfProp.GetBoolean();
+            bool transformed = res.TryGetProperty("transformed", out var tfProp) && tfProp.ValueKind == JsonValueKind.True;
+            if (translationEngine.Length != 0 && (!transformed || !MatchesTranslationEngine(res, translationEngine)))
+            {
+                transformed = false;
+                output = rawTranscript;
+            }
             string resStatus = res.TryGetProperty("status", out var stProp) ? stProp.GetString() : "";
             LogEvent("TRANSCRIBE_OK", $"id={reqId} chars={output?.Length ?? 0} transformed={transformed} status={resStatus}");
             ClearProblem();
@@ -2060,7 +2078,8 @@ public sealed class BridgeService : IDisposable
                 return;
             }
 
-            if (!string.IsNullOrWhiteSpace(output))
+            bool keepEditedDraft = settings.DraftRevision != draftRevision;
+            if (!keepEditedDraft && !string.IsNullOrWhiteSpace(output))
             {
                 Preferences.RawDraftText = rawTranscript ?? output;
                 Preferences.DraftText = output;
@@ -2068,27 +2087,27 @@ public sealed class BridgeService : IDisposable
                 DraftUpdated?.Invoke();
             }
 
-            await RefreshHistoryAsync();
-            await RefreshWorkspaceAsync();
-
             if (toolKind == "note" && !string.IsNullOrWhiteSpace(output))
             {
                 await SaveNoteAsync("", BuildAutoNoteTitle(output), output, pinned: false);
+                _ = RefreshHistoryAsync();
                 activityStatus = "פתק קולי נשמר במרכז הפתקים";
                 LastActivity = activityStatus + " · " + DateTime.Now.ToString("HH:mm:ss");
                 ShowProcessingFeedback("פתק קולי נשמר בפתקים", isError: false);
                 return;
             }
 
-            if (pasteToTarget && !string.IsNullOrWhiteSpace(output))
+            bool allowPaste = !keepEditedDraft && (session == null
+                || (CanDeliverRecording(settings) && (Preferences.InstantPaste || toolKind == "command")));
+            if (!keepEditedDraft && !transformed && effectiveMode is ("translate" or "command" or "polish"))
             {
-                if (!transformed && (effectiveMode == "translate" || effectiveMode == "command"))
-                {
-                    activityStatus = "מנוע העיבוד לא השלים את הפעולה · הטקסט נשמר בטיוטה";
-                    LastActivity = activityStatus + " · " + DateTime.Now.ToString("HH:mm:ss");
-                    ShowProcessingFeedback("נשמר בטיוטה לבדיקה", isError: false);
-                }
-                else if (!hasSelectionCmd && GetActiveRemotePasteTarget().IsRemote)
+                activityStatus = "העיבוד נכשל · המקור נשמר בטיוטה";
+                LastActivity = activityStatus + " · " + DateTime.Now.ToString("HH:mm:ss");
+                ShowProcessingFeedback(activityStatus, isError: true);
+            }
+            else if (allowPaste && pasteToTarget && !string.IsNullOrWhiteSpace(output))
+            {
+                if (!hasSelectionCmd && GetActiveRemotePasteTarget().IsRemote)
                 {
                     await DeliverOutputToActiveRemoteTargetAsync(output);
                 }
@@ -2122,13 +2141,15 @@ public sealed class BridgeService : IDisposable
             }
             else
             {
-                activityStatus = "התמלול הושלם ונשמר בטיוטה";
+                activityStatus = keepEditedDraft ? "הטיוטה נערכה · התמלול נשמר בהיסטוריה" : "התמלול מוכן בטיוטה";
                 LastActivity = activityStatus + " · " + DateTime.Now.ToString("HH:mm:ss");
-                ShowProcessingFeedback("התמלול מוכן בטיוטה", isError: false);
+                ShowProcessingFeedback(activityStatus, isError: false);
             }
+            _ = RefreshAfterDeliveryAsync();
         }
         catch (Exception ex)
         {
+            await turn.WaitForDeliveryAsync();
             LogEvent("TRANSCRIBE_FAIL", $"id={reqId} err={ex.GetType().Name}");
             await RefreshHistoryAsync();
             if (!string.IsNullOrWhiteSpace(savedWavPath) && File.Exists(savedWavPath)
@@ -2183,43 +2204,59 @@ public sealed class BridgeService : IDisposable
         return RetranscribeHistoryItemAsync(id, pasteToTarget: true);
     }
 
-    public async Task RetranscribeHistoryItemAsync(string historyId, bool pasteToTarget = false)
+    public string RetryingHistoryId { get; private set; } = "";
+
+    public async Task<string> RetranscribeHistoryItemAsync(string historyId, bool pasteToTarget = false)
     {
-        if (string.IsNullOrWhiteSpace(historyId)) return;
-        using var turn = await recordingQueue.EnterAsync();
+        if (string.IsNullOrWhiteSpace(historyId)) return "אין הקלטה לתמלול מחדש";
+        if (RetryingHistoryId.Length != 0) return "תמלול מחדש כבר מתבצע";
+        var settings = CaptureRecordingOptions();
+        string translationEngine = TranslationEngine(settings.Mode, settings.TargetLanguage, settings.FastChinese);
+        RetryingHistoryId = historyId;
+        using var turn = await recordingQueue.StartTranscriptionAsync();
         activityStatus = "מתמלל מחדש מההקלטה השמורה…";
         ShowProcessing("מתמלל מחדש…");
         DictationStateChanged?.Invoke(IsDictating, DictationStatusText);
 
         try
         {
-            var providers = GetEffectiveProviders();
+            var providers = settings.Providers;
             LogEvent("RETRANSCRIBE_START", $"id={historyId} providers={string.Join(",", providers)}");
             var res = await Request("/api/history/retranscribe", new
             {
                 id = historyId,
-                mode = Preferences.Mode,
-                language = Preferences.Language,
-                targetLanguage = Preferences.TargetLanguage,
-                casualStyle = NormalizeCasualStyle(Preferences.CasualStyle),
+                mode = settings.Mode,
+                language = settings.Language,
+                targetLanguage = settings.TargetLanguage,
+                translationEngine,
+                casualStyle = settings.CasualStyle,
                 providers,
                 source = "desktop",
             }, timeoutSeconds: 14400);
 
+            await turn.WaitForDeliveryAsync();
             string output = res.TryGetProperty("output", out var outProp) ? outProp.GetString() : "";
             LogEvent("RETRANSCRIBE_OK", $"id={historyId} chars={output?.Length ?? 0}");
             ClearProblem();
             string rawTranscript = res.TryGetProperty("transcript", out var trProp) ? trProp.GetString() : output;
-            if (!string.IsNullOrWhiteSpace(output))
+            if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("EMPTY_TRANSCRIPT");
+            bool canPaste = settings.Mode is not ("translate" or "command" or "polish")
+                || (res.TryGetProperty("transformed", out var changed) && changed.ValueKind == JsonValueKind.True
+                    && MatchesTranslationEngine(res, translationEngine));
+            if (!canPaste && translationEngine.Length != 0) output = rawTranscript;
+            string processingError = canPaste ? "" : "העיבוד נכשל · המקור נשמר בהיסטוריה";
+            if (settings.DraftRevision != draftRevision)
             {
-                Preferences.RawDraftText = rawTranscript ?? output;
-                Preferences.DraftText = output;
-                SavePreferences();
-                DraftUpdated?.Invoke();
+                activityStatus = "הטיוטה נערכה · התמלול נשמר בהיסטוריה";
+                ShowProcessingFeedback(activityStatus, isError: false);
+                _ = RefreshAfterDeliveryAsync();
+                return processingError;
             }
-            await RefreshHistoryAsync();
-
-            if (pasteToTarget && !string.IsNullOrWhiteSpace(output))
+            Preferences.RawDraftText = rawTranscript ?? output;
+            Preferences.DraftText = output;
+            SavePreferences();
+            DraftUpdated?.Invoke();
+            if (canPaste && CanDeliverRecording(settings) && pasteToTarget)
             {
                 if (GetActiveRemotePasteTarget().IsRemote)
                 {
@@ -2241,12 +2278,15 @@ public sealed class BridgeService : IDisposable
             }
             else
             {
-                activityStatus = "תומלל מחדש ונשמר בהיסטוריה ובטיוטה";
-                ShowProcessingFeedback("תומלל מחדש בהצלחה", isError: false);
+                activityStatus = canPaste ? "תומלל מחדש ונשמר בהיסטוריה ובטיוטה" : processingError;
+                ShowProcessingFeedback(canPaste ? "תומלל מחדש בהצלחה" : "המקור נשמר בטיוטה", isError: !canPaste);
             }
+            _ = RefreshAfterDeliveryAsync();
+            return processingError;
         }
         catch (Exception ex)
         {
+            await turn.WaitForDeliveryAsync();
             LogEvent("RETRANSCRIBE_FAIL", $"id={historyId} err={ex.GetType().Name}");
             await RefreshHistoryAsync();
             string friendly = Explain(ex.Message);
@@ -2260,9 +2300,11 @@ public sealed class BridgeService : IDisposable
                 isSilentClip ? "לא זוהה דיבור בהקלטה" : "תמלול מחדש נכשל",
                 isError: !isSilentClip,
                 retryId: historyId);
+            return friendly;
         }
         finally
         {
+            RetryingHistoryId = "";
             Changed?.Invoke();
             DictationStateChanged?.Invoke(IsDictating, DictationStatusText);
         }
@@ -2679,6 +2721,27 @@ public sealed class BridgeService : IDisposable
         return (false, false, "", "");
     }
 
+    private RecordingOptions CaptureRecordingOptions() => new(
+        GetEffectiveProviders(), Preferences.Language, Preferences.TargetLanguage, Preferences.Mode,
+        Preferences.SelectedPresetId ?? "", NormalizeCasualStyle(Preferences.CasualStyle),
+        Preferences.VoiceWakePhrase, Preferences.VoiceStopPhrase, Preferences.AutoToneMatch,
+        Preferences.VoiceCommandOnSelection, Preferences.InstantPaste,
+        NormalizePasteTargetMode(Preferences.PasteTargetMode), GetActiveRemotePasteTarget().DeviceId, draftRevision,
+        Preferences.FastChinese);
+
+    private static string TranslationEngine(string mode, string target, bool fastChinese) =>
+        fastChinese && mode == "translate" && target is ("he" or "zh") ? "qwen-mt-flash" : "";
+
+    private static bool MatchesTranslationEngine(JsonElement response, string engine) => engine.Length == 0 ||
+        (response.TryGetProperty("judge", out var judge) && judge.ValueKind == JsonValueKind.Object
+         && judge.TryGetProperty("provider", out var provider) && provider.GetString() == "qwen"
+         && judge.TryGetProperty("model", out var model) && model.GetString() == engine);
+
+    private bool CanDeliverRecording(RecordingOptions settings) =>
+        settings.PasteMode == NormalizePasteTargetMode(Preferences.PasteTargetMode)
+        && (settings.PasteMode == "local" || (!string.IsNullOrWhiteSpace(settings.DeviceId)
+            && settings.DeviceId == GetActiveRemotePasteTarget().DeviceId));
+
     public void SetPasteTargetToLocal()
     {
         Preferences.PasteTargetMode = "local";
@@ -2807,9 +2870,13 @@ public sealed class BridgeService : IDisposable
         return info;
     }
 
-    public async Task<string> PolishDraftAsync(string text, string rewriteMode = "polish")
+    public async Task<string> PolishDraftAsync(string text, string rewriteMode = "polish", string instruction = "")
     {
         if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException("INVALID_TEXT");
+        long initialRevision = draftRevision;
+        string initialDraft = Preferences.DraftText;
+        if (initialDraft?.Trim() != text.Trim()) throw new InvalidOperationException("DRAFT_CHANGED");
+        string translationEngine = TranslationEngine(rewriteMode, Preferences.TargetLanguage, Preferences.FastChinese);
         string reqId = "rew-" + Guid.NewGuid().ToString("N").Substring(0, 16);
         var res = await Request("/api/rewrite", new
         {
@@ -2818,12 +2885,20 @@ public sealed class BridgeService : IDisposable
             mode = rewriteMode,
             language = Preferences.Language,
             targetLanguage = Preferences.TargetLanguage,
-            presetId = Preferences.SelectedPresetId ?? "",
+            translationEngine,
+            presetId = string.IsNullOrWhiteSpace(instruction) && rewriteMode == "polish" ? Preferences.SelectedPresetId ?? "" : "",
+            presetPrompt = instruction,
         }, timeoutSeconds: 1800);
 
-        string output = res.TryGetProperty("output", out var prop) ? prop.GetString() : text;
-        Preferences.RawDraftText = text;
-        Preferences.DraftText = output ?? text;
+        if (draftRevision != initialRevision || Preferences.DraftText != initialDraft)
+            throw new InvalidOperationException("DRAFT_CHANGED");
+        if (!MatchesTranslationEngine(res, translationEngine)) throw new InvalidOperationException("TRANSLATION_UNAVAILABLE");
+        if (!res.TryGetProperty("output", out var prop) || string.IsNullOrWhiteSpace(prop.GetString())
+            || (res.TryGetProperty("transformed", out var ok) && ok.ValueKind != JsonValueKind.True))
+            throw new InvalidOperationException("REWRITE_FAILED");
+        DraftEdited();
+        Preferences.RawDraftText = initialDraft;
+        Preferences.DraftText = prop.GetString();
         SavePreferences();
         DraftUpdated?.Invoke();
         return Preferences.DraftText;
@@ -2834,6 +2909,7 @@ public sealed class BridgeService : IDisposable
     public string UndoPolish()
     {
         if (!CanUndoPolish) return Preferences.DraftText;
+        DraftEdited();
         Preferences.DraftText = Preferences.RawDraftText;
         SavePreferences();
         DraftUpdated?.Invoke();
@@ -3027,34 +3103,47 @@ public sealed class BridgeService : IDisposable
         return false;
     }
 
-    private bool ShouldUseLiveStreamingForSession(string toolKind, string overridePresetId, bool hasSelectionCmd)
+    private bool ShouldUseLiveStreamingForSession(string toolKind, bool hasSelectionCmd)
     {
-        if (toolKind != "dictate" || hasSelectionCmd) return false;
-        if (!string.Equals(Preferences.Mode, "dictation", StringComparison.OrdinalIgnoreCase)) return false;
-        string effectivePresetId = !string.IsNullOrWhiteSpace(overridePresetId) ? overridePresetId : (Preferences.SelectedPresetId ?? "");
-        if (Preferences.AutoToneMatch && !string.IsNullOrWhiteSpace(effectivePresetId) && effectivePresetId != "polish-default")
-            return false;
+        if (toolKind is not ("dictate" or "translate" or "polish" or "preset") || hasSelectionCmd) return false;
+        if (toolKind == "dictate" && Preferences.Mode is not ("dictation" or "translate" or "polish")) return false;
 
         var providers = GetEffectiveProviders();
         bool usesSingleElevenLabs = (providers.Count == 1 && providers[0] == "elevenlabs")
             || (providers.Count == 0 && AvailableProviders.Count(p => p.Configured) == 1 && AvailableProviders.Any(p => p.Id == "elevenlabs" && p.Configured));
-        if (!usesSingleElevenLabs) return false;
-
-        return ShouldUseLiveForLanguage(Preferences.Language);
+        return usesSingleElevenLabs && ShouldUseLiveForLanguage(Preferences.Language);
     }
 
-    private void DispatchLivePreview(string text)
+    private void DispatchLivePreview(string text, ActiveRecordingSession source = null)
     {
-        string next = text ?? "";
-        if (string.Equals(LivePreviewText, next, StringComparison.Ordinal)) return;
-        LivePreviewText = next;
         uiDispatcher?.BeginInvoke(() =>
         {
-            if (!IsDictating && !string.IsNullOrEmpty(next)) return;
-            floatingBar?.UpdateLivePreview(IsDictating ? next : "");
-            LivePreviewUpdated?.Invoke(IsDictating ? next : "");
+            if (source != null && (source != activeSession || source.LiveStopping || source.LiveFailed)) return;
+            string next = IsDictating ? text ?? "" : "";
+            if (string.Equals(LivePreviewText, next, StringComparison.Ordinal)) return;
+            LivePreviewText = next;
+            floatingBar?.UpdateLivePreview(next);
+            LivePreviewUpdated?.Invoke(next);
         });
     }
+
+    private void ReportLiveState(ActiveRecordingSession session)
+    {
+        uiDispatcher?.BeginInvoke(() =>
+        {
+            if (session != activeSession || session.LiveStopping || !IsDictating) return;
+            if (session.LiveFailed)
+            {
+                floatingBar?.ShowFullRecordingFallback();
+                LivePreviewText = "";
+                LivePreviewUpdated?.Invoke("");
+            }
+            DictationStateChanged?.Invoke(true, DictationStatusText);
+        });
+    }
+
+    private static bool IsLiveScopeError(Exception ex) =>
+        ex.Message is "PROVIDER_SELECTION_CHANGED" or "HOSTED_PROCESSING_CONSENT_REQUIRED" or "HOSTED_PROCESSING_SCOPE_CHANGED";
 
     private async Task StartAndPumpLiveSessionAsync(ActiveRecordingSession session)
     {
@@ -3062,21 +3151,20 @@ public sealed class BridgeService : IDisposable
         {
             var startRes = await Request("/api/live/start", new
             {
-                language = Preferences.Language,
-                casualStyle = NormalizeCasualStyle(Preferences.CasualStyle),
-            }, timeoutSeconds: 6);
-            string sid = startRes.TryGetProperty("sessionId", out var sidEl) ? (sidEl.GetString() ?? "") : "";
-            if (string.IsNullOrWhiteSpace(sid)) return;
+                language = session.Options.Language,
+                casualStyle = session.Options.CasualStyle,
+            }, timeoutSeconds: 4);
+            string sid = startRes.TryGetProperty("sessionId", out var sidEl) ? sidEl.GetString() ?? "" : "";
+            if (string.IsNullOrWhiteSpace(sid)) throw new InvalidOperationException("LIVE_UNAVAILABLE");
             session.LiveSessionId = sid;
-            if (session.LiveStopping || stop.IsCancellationRequested)
-            {
-                return;
-            }
+            if (session.LiveStopping || stop.IsCancellationRequested) return;
             session.LivePump = Task.Run(() => PumpLiveChunksLoopAsync(session, sid));
         }
         catch (Exception ex)
         {
+            if (IsLiveScopeError(ex)) session.ScopeError = ex.Message;
             session.LiveFailed = true;
+            ReportLiveState(session);
             LogEvent("LIVE_START_ERR", ex.GetType().Name);
         }
     }
@@ -3087,34 +3175,33 @@ public sealed class BridgeService : IDisposable
         {
             while (!session.LiveStopping && !stop.IsCancellationRequested && activeSession == session)
             {
-                byte[] chunk = session.DrainLivePcm();
+                byte[] chunk = session.Audio.Drain();
                 if (chunk.Length > 0)
                 {
                     var res = await Request("/api/live/chunk", new
                     {
                         sessionId,
                         pcmBase64 = Convert.ToBase64String(chunk),
-                    }, timeoutSeconds: 5);
-                    if (res.TryGetProperty("previewText", out var prevEl))
+                    }, timeoutSeconds: 3);
+                    if (!res.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+                        throw new InvalidOperationException("LIVE_INCOMPLETE");
+                    if (!session.LiveConnected && res.TryGetProperty("connected", out var connected) && connected.ValueKind == JsonValueKind.True)
                     {
-                        string preview = prevEl.GetString() ?? "";
-                        if (!session.LiveStopping && activeSession == session)
-                        {
-                            DispatchLivePreview(preview);
-                        }
+                        session.LiveConnected = true;
+                        ReportLiveState(session);
                     }
-                    if (res.TryGetProperty("ok", out var okEl) && !okEl.GetBoolean())
-                    {
-                        session.LiveFailed = true;
-                        break;
-                    }
+                    if (res.TryGetProperty("previewText", out var preview))
+                        DispatchLivePreview(preview.GetString(), session);
                 }
-                await Task.Delay(140, stop.Token);
+                if (!session.LiveStopping) await Task.Delay(140, stop.Token);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            if (IsLiveScopeError(ex)) session.ScopeError = ex.Message;
             session.LiveFailed = true;
+            ReportLiveState(session);
+            _ = CancelLiveSessionSafeAsync(session);
         }
     }
 
@@ -3122,14 +3209,11 @@ public sealed class BridgeService : IDisposable
     {
         try
         {
-            if (session?.LiveSessionInitTask != null && string.IsNullOrWhiteSpace(session.LiveSessionId))
-            {
-                await Task.WhenAny(session.LiveSessionInitTask, Task.Delay(250));
-            }
-            if (!string.IsNullOrWhiteSpace(session?.LiveSessionId))
-            {
+            // /start may complete after a short utterance, timeout or cancellation.
+            if (session?.LiveSessionInitTask != null) await session.LiveSessionInitTask;
+            if (!string.IsNullOrWhiteSpace(session?.LiveSessionId)
+                && Interlocked.Exchange(ref session.CancelRequested, 1) == 0)
                 await Request("/api/live/cancel", new { sessionId = session.LiveSessionId }, timeoutSeconds: 3);
-            }
         }
         catch { }
     }
@@ -3207,7 +3291,9 @@ public sealed class BridgeService : IDisposable
         }
         loaded.SelectedProviders = NormalizeSelectedProviders(loaded.SelectedProviders);
         loaded.CasualStyle = NormalizeCasualStyle(loaded.CasualStyle);
-        loaded.LiveMode = NormalizeLiveMode(loaded.LiveMode);
+        loaded.LiveMode = DesktopLivePolicy.Upgrade(loaded.LivePolicyVersion, NormalizeLiveMode(loaded.LiveMode),
+            loaded.LiveLanguages, loaded.Language, loaded.Mode, loaded.SelectedProviders);
+        loaded.LivePolicyVersion = 1;
         loaded.PasteTargetMode = NormalizePasteTargetMode(loaded.PasteTargetMode);
         loaded.PasteTargetDeviceId ??= "";
         loaded.PasteTargetLabel ??= "";
@@ -3482,6 +3568,10 @@ public sealed class BridgeService : IDisposable
 
     public static string Explain(string code) => code switch
     {
+        "DRAFT_CHANGED" => "הטיוטה השתנתה בזמן העיבוד. העריכה החדשה נשמרה.",
+        "PROVIDER_SELECTION_CHANGED" or "HOSTED_PROCESSING_SCOPE_CHANGED" or "HOSTED_PROCESSING_CONSENT_REQUIRED" =>
+            "החשבון או הגדרות העיבוד השתנו. בדקו את ההגדרות ונסו שוב.",
+        "REWRITE_FAILED" => "העיבוד נכשל. הטיוטה המקורית נשמרה.",
         "UPDATE_REQUIRES_ADMIN" => "אין הרשאת כתיבה לתיקיית ההתקנה. הריצו את ההתקנה מחדש כמשתמש רגיל.",
         "UPDATE_CHECKSUM_MISMATCH" => "קובץ העדכון לא עבר אימות ולכן לא הותקן.",
         "UPDATE_CHECKSUM_MISSING" => "לא נמצא חותם אימות לגרסה החדשה.",
@@ -3519,6 +3609,7 @@ public sealed class BridgeService : IDisposable
         "GUEST_SESSION_EXPIRED" => "חיבור האורח למחשב היעד הסתיים.",
         "GUEST_SESSION_REVOKED" => "מחשב היעד ניתק את החיבור המרוחק.",
         "GUEST_SESSION_NOT_FOUND" => "אין חיבור פעיל למחשב יעד.",
+        "DELIVERY_TARGET_CHANGED" => "מחשב היעד השתנה. הטקסט לא נשלח.",
         _ when code != null && code.StartsWith("MIC_") => "לא ניתן לפתוח את המיקרופון (" + code + ").",
         _ => DraftPasteFeedback.ExplainRefusal(code) ?? "לחצו בתוך שדה כתיבה ונסו שוב.",
     };

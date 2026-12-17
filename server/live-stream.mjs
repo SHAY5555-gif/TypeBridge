@@ -235,6 +235,9 @@ export function createLiveStreamManager({
     });
 
     ws.addEventListener('close', () => {
+      if (!session.closed && !session.commitsAfterFinish && !session.error) {
+        session.error = new ProviderError('LIVE_INCOMPLETE', 502);
+      }
       closeSessionInternal(session);
     });
 
@@ -286,8 +289,9 @@ export function createLiveStreamManager({
         sample_rate: 16000,
       });
     }
+    if (session.error?.code === 'PROVIDER_SELECTION_CHANGED') throw session.error;
     return {
-      ok: !session.error,
+      ok: !session.error && !session.closed && !session.finishing,
       sessionId,
       connected: session.open && !session.closed,
       previewText: session.getPreviewText(),
@@ -300,6 +304,7 @@ export function createLiveStreamManager({
   async function finishSession(sessionId, { tailPcmBase64 = '', waitMs = 1500 } = {}) {
     const session = sessions.get(sessionId);
     if (!session) throw new ProviderError('LIVE_SESSION_NOT_FOUND', 404);
+    if (session.finishing) throw new ProviderError('LIVE_ALREADY_FINISHING', 409);
     session.lastActivityAt = now();
     session.finishing = true;
 
@@ -339,6 +344,7 @@ export function createLiveStreamManager({
 
     const rawText = session.getRawText();
     if (session.error) throw session.error;
+    session.checkScope();
     if (!session.commitsAfterFinish || session.currentPartial) throw new ProviderError('LIVE_INCOMPLETE', 502);
     if (!session.coverage.complete()) throw new ProviderError('LIVE_REQUIRES_FULL', 409);
     return {

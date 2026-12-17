@@ -21,5 +21,11 @@ fi
 TEST_OUT="$ROOT/.local/macos-tests"
 mkdir -p "$TEST_OUT"
 
+echo "==> Checking parallel dictation and live audio isolation..."
+swiftc -parse-as-library -o "$TEST_OUT/parallel-dictation" \
+  "$ROOT/macos/Sources/TypeBridgeMac/MacDictationQueue.swift" \
+  "$ROOT/macos/Tests/ParallelDictationTests.swift"
+"$TEST_OUT/parallel-dictation"
+
 echo "==> Running native macOS self-tests..."
 node macos/Tests/runtime-self-test.mjs "$BIN_PATH" 0 "$TEST_OUT"

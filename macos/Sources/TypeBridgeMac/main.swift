@@ -384,6 +384,28 @@ enum MacSelfTests {
             failures.append("Preferences JSON encode/decode failed")
         }
 
+        if MacPreferences().liveMode != "always" { failures.append("Unexpected live default") }
+        do {
+            var fields = try JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs)) as! [String: Any]
+            fields.removeValue(forKey: "livePolicyVersion")
+            let data = try JSONSerialization.data(withJSONObject: fields)
+            var legacy = try JSONDecoder().decode(MacPreferences.self, from: data)
+            var off = legacy
+            off.liveMode = "off"
+            off.upgradeLiveDefaults()
+            var custom = legacy
+            custom.liveLanguages = ["he", "zh"]
+            custom.upgradeLiveDefaults()
+            legacy.upgradeLiveDefaults()
+            if legacy.liveMode != "always" || off.liveMode != "off" || custom.liveMode != "per_language" {
+                failures.append("Legacy live choices changed unexpectedly")
+            }
+            legacy.liveMode = "per_language"
+            var saved = try JSONDecoder().decode(MacPreferences.self, from: JSONEncoder().encode(legacy))
+            saved.upgradeLiveDefaults()
+            if saved.liveMode != "per_language" { failures.append("Explicit live choices must persist") }
+        } catch { failures.append("Live preferences migration failed") }
+
         // 4. Native CoreImage QR PNG generator
         if let qrUrl = MacQrGenerator.generatePngDataUrl("typebridge://pair?data=test123456"),
            qrUrl.hasPrefix("data:image/png;base64,"),
