@@ -17,6 +17,7 @@ import { createCloudLink, DEFAULT_CLOUD_URL } from './cloud-link.mjs';
 import { createProviderKeyStore } from './provider-keys.mjs';
 import { handleMcpRequest, mcpSignature } from './mcp.mjs';
 import { createLiveStreamManager } from './live-stream.mjs';
+import { mobileSpeech, reviewLiveText } from './speech-review.mjs';
 import { cleanDictationText, normalizeCasualStyle } from './casual-clean.mjs';
 import { stripVoiceCommands } from './voice-commands.mjs';
 
@@ -348,7 +349,9 @@ export function createServer({ token, registry = null, process = processRecordin
 
   async function executeRewrite(input, opts = {}) {
     requireProviderScope(opts);
-    if (!opts.localRegistry.judge?.configured && opts.hostedScope && canUseHostedFallback()) {
+    const available = input.translationEngine === 'qwen-mt-flash'
+      ? opts.localRegistry.translateQwen : opts.localRegistry.judge?.configured;
+    if (!available && opts.hostedScope && canUseHostedFallback()) {
       return cloudLink.rewriteViaCloud(input, opts);
     }
     try {
@@ -1221,10 +1224,36 @@ export function createServer({ token, registry = null, process = processRecordin
         reply(response, 200, desktop.delivery(url.searchParams.get('id'), isAdmin ? undefined : owner));
         return;
       }
+      if (['/api/speech/ticket', '/api/speech/resolve'].includes(url.pathname) && request.method === 'POST') {
+        const scope = captureProcessingScope();
+        const body = await bodyJson(request);
+        requireProviderScope(scope);
+        const result = shouldRouteTranscribeToCloud({ providers: ['elevenlabs'] }, scope)
+          ? await cloudLink.speechViaCloud(url.pathname, body, scope.hostedScope)
+          : await mobileSpeech(url.pathname, body, scope.localRegistry);
+        requireProviderScope(scope);
+        reply(response, 200, result);
+        return;
+      }
       if (url.pathname === '/api/live/start' && request.method === 'POST') {
         const body = await bodyJson(request);
+        const scope = captureProcessingScope();
+        scope.hostedLive = shouldRouteTranscribeToCloud({ providers: ['elevenlabs'] }, scope);
+        const ticket = scope.hostedLive
+          ? (await cloudLink.speechViaCloud('/api/speech/ticket', {}, scope.hostedScope))?.token : '';
+        if (scope.hostedLive && (typeof ticket !== 'string' || !ticket)) throw new ProviderError('LIVE_UNAVAILABLE', 503);
         const started = liveManager.startSession({
           syncScope: automaticSyncScope(),
+          processingScope: scope, ticket,
+          checkScope: () => {
+            requireProviderScope(scope);
+            if (scope.hostedLive) {
+              const current = cloudLink.captureHostedProcessingScope();
+              if (!current || current.scope !== scope.hostedScope.scope || current.revision !== scope.hostedScope.revision) {
+                throw new ProviderError('HOSTED_PROCESSING_CONSENT_REQUIRED', 403);
+              }
+            }
+          },
           language: typeof body.language === 'string' ? body.language : 'en',
           casualStyle: typeof body.casualStyle === 'string' ? body.casualStyle : 'casual',
           model: typeof body.model === 'string' ? body.model : '',
@@ -1286,6 +1315,14 @@ export function createServer({ token, registry = null, process = processRecordin
             return;
           }
         }
+        requireProviderScope(fin.processingScope);
+        const verdict = fin.processingScope.hostedLive
+          ? await cloudLink.speechViaCloud('/api/speech/resolve', {
+            requestId: reqId, text: rawTranscript, mode: 'dictation', committed: true,
+          }, fin.processingScope.hostedScope)
+          : await reviewLiveText(rawTranscript, fin.processingScope.localRegistry);
+        requireProviderScope(fin.processingScope);
+        if (!verdict.accepted) throw new ProviderError('LIVE_REQUIRES_FULL', 409);
         const cleaned = cleanDictationText(rawTranscript, style);
         if (!cleaned.trim()) {
           throw new ProviderError('EMPTY_TRANSCRIPT', 502);

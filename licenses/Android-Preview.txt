@@ -1,0 +1,26 @@
+Android components for dictation and on-device translation
+
+OkHttp 4.12.0 and Okio 3.6.0
+Copyright Square, Inc.
+https://square.github.io/okhttp/
+https://square.github.io/okio/
+
+Kotlin standard library 1.9.10
+Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
+https://kotlinlang.org/
+
+These libraries are distributed under the Apache License, Version 2.0.
+The Apache license text is included in ZXing-Android.txt in this directory.
+https://www.apache.org/licenses/LICENSE-2.0
+
+Google ML Kit Translation 17.0.3
+https://developers.google.com/ml-kit/terms
+https://developers.google.com/ml-kit/language/translation/translation-terms
+https://developers.google.com/android/guides/opensource
+
+Google Translate powers on-device Hebrew and Chinese translation.
+https://cloud.google.com/translate
+The unmodified grayscale and white attribution badges are provided by Google.
+https://cloud.google.com/translate/attribution
+The Google trademarks and badges remain the property of Google LLC.
+The language models are downloaded on request and are not bundled in the app.

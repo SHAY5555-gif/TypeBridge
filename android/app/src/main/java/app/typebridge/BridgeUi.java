@@ -255,6 +255,16 @@ final class BridgeUi {
         medium = context.getResources().getFont(R.font.heebo_medium);
     }
 
+    CharSequence translationBadge(boolean dark) {
+        Drawable badge = context.getDrawable(dark ? R.drawable.google_translate_white : R.drawable.google_translate_greyscale);
+        if (badge == null) return OfflineTranslation.ATTRIBUTION;
+        badge.setBounds(0, 0, dp(176), dp(16));
+        android.text.SpannableString label = new android.text.SpannableString(OfflineTranslation.ATTRIBUTION);
+        label.setSpan(new android.text.style.ImageSpan(badge, android.text.style.ImageSpan.ALIGN_BOTTOM),
+                0, label.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return label;
+    }
+
     int dp(float value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
@@ -299,10 +309,13 @@ final class BridgeUi {
             content = top;
         }
 
-        GradientDrawable mask = new GradientDrawable();
-        mask.setColor(Color.BLACK);
-        mask.setCornerRadius(rPx);
-        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
+        // A deferred ripple can replay on the next visit to the keyboard, revealing old key presses.
+        GradientDrawable press = new GradientDrawable();
+        press.setCornerRadius(rPx);
+        press.setColor(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_pressed}, new int[0]},
+                new int[]{rippleColor, Color.TRANSPARENT}));
+        return new LayerDrawable(new Drawable[]{content, press});
     }
 
     TextView text(String text, int size, int color) {
@@ -314,6 +327,17 @@ final class BridgeUi {
         v.setIncludeFontPadding(false);
         v.setLineSpacing(dp(3), 1);
         return v;
+    }
+
+    static void fitLabel(TextView label, int minSp, int maxSp) {
+        label.setMaxLines(1);
+        label.setHorizontallyScrolling(false);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setAutoSizeTextTypeUniformWithConfiguration(minSp, maxSp, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+    }
+
+    static String compactLanguage(String code) {
+        return "zh".equals(code) ? "סינית" : LanguageCatalog.shortLabel(code);
     }
 
     Button button(String text, String icon, boolean primary) {
@@ -334,7 +358,7 @@ final class BridgeUi {
         int radius = primary ? 24 : 20;
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220B57D0), surface(fill, radius), surface(Color.BLACK, radius)));
         if (icon != null) {
-            Icon d = new Icon(icon, primary ? Color.WHITE : ACCENT);
+            Drawable d = materialIcon(icon, primary ? Color.WHITE : ACCENT);
             d.setBounds(0, 0, dp(20), dp(20));
             b.setCompoundDrawablesRelative(d, null, null, null);
             b.setCompoundDrawablePadding(dp(8));
@@ -342,10 +366,43 @@ final class BridgeUi {
         return b;
     }
 
+    Drawable materialIcon(String name, int tint) {
+        int resource = switch (name) {
+            case "translate" -> R.drawable.ic_tb_translate;
+            case "mic", "mic_filled" -> R.drawable.ic_tb_mic;
+            case "settings" -> R.drawable.ic_tb_settings;
+            case "clipboard" -> R.drawable.ic_tb_content_paste;
+            case "backspace" -> R.drawable.ic_tb_backspace;
+            case "ai" -> R.drawable.ic_tb_auto_awesome;
+            case "spark" -> R.drawable.ic_tb_edit_note;
+            case "grid" -> R.drawable.ic_tb_apps;
+            case "globe" -> R.drawable.ic_tb_language;
+            case "back" -> R.drawable.ic_tb_arrow_back;
+            case "chevron_down" -> R.drawable.ic_tb_expand_more;
+            case "enter" -> R.drawable.ic_tb_keyboard_return;
+            case "send" -> R.drawable.ic_tb_send;
+            case "search" -> R.drawable.ic_tb_search;
+            case "check", "done" -> R.drawable.ic_tb_check;
+            case "caps_lock" -> R.drawable.ic_tb_keyboard_capslock;
+            case "bullets" -> R.drawable.ic_tb_format_list_bulleted;
+            case "summary" -> R.drawable.ic_tb_subject;
+            case "shorten" -> R.drawable.ic_tb_short_text;
+            case "organize" -> R.drawable.ic_tb_notes;
+            case "offline" -> R.drawable.ic_tb_offline_pin;
+            case "emoji" -> R.drawable.ic_tb_sentiment_satisfied;
+            case "keyboard" -> R.drawable.ic_tb_keyboard;
+            default -> 0;
+        };
+        if (resource == 0) return new Icon(name, tint);
+        Drawable icon = context.getDrawable(resource).mutate();
+        icon.setTint(tint);
+        return icon;
+    }
+
     ImageButton iconButton(String name, String description) {
         ImageButton b = new ImageButton(context);
         b.setContentDescription(description);
-        b.setImageDrawable(new Icon(name, MUTED));
+        b.setImageDrawable(materialIcon(name, MUTED));
         b.setScaleType(ImageView.ScaleType.FIT_CENTER);
         b.setPadding(dp(10), dp(10), dp(10), dp(10));
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220B57D0), surface(TONAL_CHIP, 22), surface(Color.BLACK, 22)));

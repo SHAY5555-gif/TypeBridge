@@ -7,6 +7,7 @@ import { applySavedModelEnv, buildModelSettingsView, sanitizeModelSettings } fro
 import { processRecording, validateInput } from './pipeline.mjs';
 import { isRecordingPath } from './recording-store.mjs';
 import { rewriteText, validateRewrite } from './rewrite.mjs';
+import { mobileSpeech } from './speech-review.mjs';
 import { DEFAULT_OAUTH_RELAY, OWNER_EMAIL, googleOwnerPolicy } from './auth.mjs';
 import { createEditJudge, EDIT_DECISION_MODEL } from './edit-learning.mjs';
 
@@ -1733,6 +1734,14 @@ export function createCloudBackend({
           reason: d.reason || '',
           updatedAt: d.updatedAt,
         });
+        return;
+      }
+
+      if (['/api/speech/ticket', '/api/speech/resolve'].includes(pathname) && req.method === 'POST') {
+        if (!billingUser || demoAccess) throw new ProviderError('LIVE_UNAVAILABLE', 403);
+        const body = await readJsonBody(req);
+        const { registry } = await loadEffectiveRegistry(billingUser, auth.kind === 'device' ? auth.user : null);
+        sendJson(res, 200, await mobileSpeech(pathname, body, registry));
         return;
       }
 

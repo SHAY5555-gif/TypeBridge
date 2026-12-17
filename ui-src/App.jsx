@@ -536,7 +536,7 @@ function Studio({ bridge }) {
         wakePhrase: prefs.voiceWakePhrase || '',
         stopPhrase: prefs.voiceStopPhrase || '',
         casualStyle: prefs.casualStyle || 'casual',
-        liveMode: prefs.liveMode || 'per_language',
+        liveMode: prefs.liveMode || 'always',
         liveLanguages: prefs.liveLanguages || ['en'],
         pasteTargetMode: prefs.pasteTargetMode || 'local',
         platform: snap.platform || 'windows',
@@ -636,7 +636,7 @@ function Studio({ bridge }) {
           <div className="tb-brand-left">
             <div className="tb-brand-mark"><Mic size={17} strokeWidth={2} /></div>
             <div className="tb-brand-title" dir="ltr">
-              TypeBridge <span className="tb-version-pill">{snap.version}</span>
+              TypeBridge <span className="tb-version-pill">{snap.preview ? 'Preview' : snap.version}</span>
             </div>
           </div>
           <h1 className="tb-page-title">חיבור למרחב הכתיבה המקומי</h1>
@@ -688,7 +688,7 @@ function Studio({ bridge }) {
 
   function renderElevenLabsLiveAndCasualSection(testIdSuffix) {
     const currentCasual = prefs.casualStyle || 'casual';
-    const currentLiveMode = prefs.liveMode || 'per_language';
+    const currentLiveMode = prefs.liveMode || 'always';
     return (
       <section className="tb-card" data-testid={`elevenlabs-live-card-${testIdSuffix}`}>
         <div className="tb-card-header">
@@ -732,7 +732,7 @@ function Studio({ bridge }) {
           <div>
             <div className="tb-setting-title">מצב תמלול חי בזמן דיבור (Scribe v3 Live + תצוגה מקדימה)</div>
             <div className="tb-setting-sub">
-              הזרמת הקול תוך כדי הדיבור להצגת המילים בזמן אמת ולהדבקה כמעט מיידית בסיום המשפט
+              כשהתמלול החי ברור ובשפה אחת, הטקסט מוכן בסיום הדיבור. כשיש ערבוב שפות, חוסר בהירות או ניתוק, נעבור לתמלול ההקלטה המלאה.
             </div>
           </div>
           <SegmentedControl
@@ -742,13 +742,13 @@ function Studio({ bridge }) {
           >
             <SegmentedControlIndicator className="tb-segmented-indicator" />
             <SegmentedControlItem className="tb-segmented-item" value="per_language">
-              לפי שפה (מומלץ)
+              לפי שפה
             </SegmentedControlItem>
             <SegmentedControlItem className="tb-segmented-item" value="always">
-              תמיד בלייב
+              חי עם גיבוי (מומלץ)
             </SegmentedControlItem>
             <SegmentedControlItem className="tb-segmented-item" value="off">
-              כבוי (רגיל בלבד)
+              תמלול מלא בלבד
             </SegmentedControlItem>
           </SegmentedControl>
         </div>
@@ -860,7 +860,7 @@ function Studio({ bridge }) {
               </div>
               <div className="tb-brand-title" dir="ltr">
                 TypeBridge
-                <span className="tb-version-pill">{snap.version}</span>
+                <span className="tb-version-pill">{snap.preview ? 'Preview' : snap.version}</span>
               </div>
             </div>
             {(snap.update?.available || snap.update?.installing) && (
@@ -2229,6 +2229,14 @@ function Studio({ bridge }) {
 
           {/* 5. CLOUD MESH, COMPUTER-TO-COMPUTER PAIRING & BYODB */}
           <TabsPanel className="tb-panel" value="cloud" data-testid="panel-cloud">
+            {snap.preview ? (
+              <header className="tb-page-header">
+                <div>
+                  <h1 className="tb-page-title">TypeBridge Preview</h1>
+                  <p className="tb-page-subtitle">בגרסת הבדיקה ההיסטוריה נשמרת במחשב זה בלבד. סנכרון וחיבור למכשירים אחרים מושבתים.</p>
+                </div>
+              </header>
+            ) : <>
             <header className="tb-page-header">
               <div>
                 <h1 className="tb-page-title">מכשירים, הדבקה ממחשב למחשב וענן אישי</h1>
@@ -2759,6 +2767,7 @@ function Studio({ bridge }) {
                 </button>
               </div>
             </section>
+            </>}
           </TabsPanel>
 
           {/* 6. SETTINGS, VOICE ACTIVATION & SHORTCUTS */}
@@ -3067,13 +3076,13 @@ function Studio({ bridge }) {
                   <div className="tb-setting-title">
                     {snap.platform === 'macos' ? 'הפעלה אוטומטית עם הכניסה ל-Mac' : 'הפעלה אוטומטית עם עליית המחשב'}
                   </div>
-                  <div className="tb-setting-sub" id="login-desktop-help">{windowsHost ? 'הרצה שקטה באזור ההתראות מיד עם פתיחת המחשב' : 'הפעלה עם עליית המחשב זמינה באפליקציית המחשב ל-Windows.'}</div>
+                  <div className="tb-setting-sub" id="login-desktop-help">{snap.preview ? 'גרסת הבדיקה נפתחת ידנית בלבד.' : windowsHost ? 'הרצה שקטה באזור ההתראות מיד עם פתיחת המחשב' : 'הפעלה עם עליית המחשב זמינה באפליקציית המחשב ל-Windows.'}</div>
                 </div>
                 <Switch
                   className="tb-switch"
                   aria-label="הפעלה אוטומטית עם עליית המחשב"
                   checked={Boolean(snap.startAtLogin)}
-                  disabled={!windowsHost}
+                  disabled={!windowsHost || snap.preview}
                   aria-describedby="login-desktop-help"
                   onCheckedChange={(next) => bridge.invoke('setStartAtLogin', { enabled: next })}
                 >

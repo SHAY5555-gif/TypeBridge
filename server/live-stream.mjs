@@ -7,6 +7,61 @@ const MAX_PENDING_OUTBOUND_BYTES = 4 * 1024 * 1024;
 const SESSION_IDLE_TTL_MS = 90_000;
 const SILENCE_PAD_PCM_B64 = Buffer.alloc(3200).toString('base64'); // 100ms at 16kHz 16-bit mono
 
+// Match Android SpeechCoverage. An apparently fluent final sentence can omit
+// an entire second language. Compare word times with energy in 20 ms windows,
+// allowing 320 ms on each side for alignment and 240 ms for bumps or breaths.
+class SpeechCoverage {
+  windows = [];
+  count = 0;
+  energy = 0;
+  coveredThrough = 0;
+  valid = true;
+  hasWord = false;
+
+  add(pcm) {
+    if (pcm.length % 2) this.valid = false;
+    for (let i = 0; i + 1 < pcm.length; i += 2) {
+      this.energy += Math.abs(pcm.readInt16LE(i));
+      if (++this.count === 320) {
+        this.windows.push(this.energy >= 300 * 320);
+        this.count = this.energy = 0;
+      }
+    }
+  }
+
+  checkGap(until) {
+    let missed = 0;
+    for (let i = this.coveredThrough; i < until; i++) {
+      if (this.windows[i] && ++missed > 12) {
+        this.valid = false;
+        return;
+      }
+    }
+  }
+
+  account(words) {
+    let timed = false;
+    for (const word of Array.isArray(words) ? words : []) {
+      if (word?.type !== 'word') continue;
+      const { start, end } = word;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start
+          || end * 50 > this.windows.length + 50) {
+        this.valid = false;
+        return;
+      }
+      this.checkGap(Math.floor(start * 50) - 16);
+      this.coveredThrough = Math.max(this.coveredThrough, Math.ceil(end * 50) + 16);
+      timed = this.hasWord = true;
+    }
+    if (!timed) this.valid = false;
+  }
+
+  complete() {
+    this.checkGap(this.windows.length);
+    return this.valid && this.hasWord;
+  }
+}
+
 export function createLiveStreamManager({
   getApiKey,
   WebSocketImpl = globalThis.WebSocket,
@@ -48,10 +103,12 @@ export function createLiveStreamManager({
     return /^[a-z]{2,3}$/.test(langMeta.code) ? langMeta.code : langMeta.elevenlabsCode;
   }
 
-  function startSession({ language = 'en', casualStyle = 'casual', model = '', syncScope = null } = {}) {
+  function startSession({ language = 'en', casualStyle = 'casual', model = '', syncScope = null,
+    processingScope = null, ticket = '', checkScope = () => {} } = {}) {
     reapStaleSessions();
-    const apiKey = typeof getApiKey === 'function' ? String(getApiKey() || '').trim() : '';
-    if (!apiKey) {
+    checkScope();
+    const apiKey = !ticket && typeof getApiKey === 'function' ? String(getApiKey() || '').trim() : '';
+    if (!apiKey && !ticket) {
       throw new ProviderError('NO_PROVIDERS_CONFIGURED', 503);
     }
     if (typeof WebSocketImpl !== 'function') {
@@ -67,19 +124,23 @@ export function createLiveStreamManager({
     const params = new URLSearchParams({
       model_id: activeModel,
       audio_format: 'pcm_16000',
-      commit_strategy: 'vad',
+      commit_strategy: 'manual',
+      include_timestamps: 'true',
       no_verbatim: style === 'verbatim' ? 'false' : 'true',
     });
     if (langCode) params.set('language_code', langCode);
+    if (ticket) params.set('token', ticket);
 
     const sessionId = 'live-' + randomUUID();
     const ws = new WebSocketImpl(`${wsBaseUrl}?${params.toString()}`, {
-      headers: { 'xi-api-key': apiKey },
+      headers: ticket ? {} : { 'xi-api-key': apiKey },
     });
 
     const session = {
       id: sessionId,
       syncScope,
+      processingScope,
+      checkScope,
       ws,
       model: activeModel,
       language: language || 'auto',
@@ -91,6 +152,7 @@ export function createLiveStreamManager({
       finishing: false,
       commitsAfterFinish: 0,
       committedSegments: [],
+      coverage: new SpeechCoverage(),
       currentPartial: '',
       pendingFrames: [],
       pendingBytes: 0,
@@ -107,6 +169,7 @@ export function createLiveStreamManager({
 
     const flushPending = () => {
       if (!session.open || session.closed) return;
+      if (!scopeValid(session)) return;
       while (session.pendingFrames.length > 0) {
         const frame = session.pendingFrames.shift();
         try {
@@ -139,11 +202,15 @@ export function createLiveStreamManager({
         session.currentPartial = String(msg.text || '').trim();
         return;
       }
-      if (type === 'committed_transcript' || type === 'committed_transcript_with_timestamps') {
+      // The plain commit is followed by the same text with alignment data.
+      if (type === 'committed_transcript_with_timestamps') {
         const seg = String(msg.text || '').trim();
-        if (seg) session.committedSegments.push(seg);
+        if (seg) {
+          session.coverage.account(msg.words);
+          session.committedSegments.push(seg);
+        }
         session.currentPartial = '';
-        if (session.finishing) {
+        if (session.finishing && seg) {
           session.commitsAfterFinish += 1;
           if (session.finishResolver) {
             const resolve = session.finishResolver;
@@ -175,9 +242,21 @@ export function createLiveStreamManager({
     return { sessionId, model: activeModel };
   }
 
+  function scopeValid(session) {
+    try {
+      session.checkScope();
+      return true;
+    } catch {
+      session.error = new ProviderError('PROVIDER_SELECTION_CHANGED', 409);
+      closeSessionInternal(session);
+      return false;
+    }
+  }
+
   function sendFrame(session, payloadObj) {
+    if (!scopeValid(session)) return;
     const json = JSON.stringify(payloadObj);
-    if (session.open && !session.closed) {
+    if (session.open && !session.closed && (session.ws.bufferedAmount || 0) < MAX_PENDING_OUTBOUND_BYTES) {
       try {
         session.ws.send(json);
       } catch {
@@ -186,9 +265,12 @@ export function createLiveStreamManager({
       }
       return;
     }
-    if (!session.closed && session.pendingBytes + json.length <= MAX_PENDING_OUTBOUND_BYTES) {
+    if (!session.open && !session.closed && session.pendingBytes + json.length <= MAX_PENDING_OUTBOUND_BYTES) {
       session.pendingFrames.push(json);
       session.pendingBytes += json.length;
+    } else if (!session.closed) {
+      session.error = new ProviderError('LIVE_BACKPRESSURE', 502);
+      closeSessionInternal(session);
     }
   }
 
@@ -197,6 +279,7 @@ export function createLiveStreamManager({
     if (!session) throw new ProviderError('LIVE_SESSION_NOT_FOUND', 404);
     session.lastActivityAt = now();
     if (typeof pcmBase64 === 'string' && pcmBase64.length > 0 && !session.closed && !session.finishing) {
+      session.coverage.add(Buffer.from(pcmBase64, 'base64'));
       sendFrame(session, {
         message_type: 'input_audio_chunk',
         audio_base_64: pcmBase64,
@@ -223,6 +306,7 @@ export function createLiveStreamManager({
     let commitAudioB64 = SILENCE_PAD_PCM_B64;
     if (typeof tailPcmBase64 === 'string' && tailPcmBase64.length > 0) {
       const tailBuf = Buffer.from(tailPcmBase64, 'base64');
+      session.coverage.add(tailBuf);
       commitAudioB64 = Buffer.concat([tailBuf, Buffer.alloc(3200)]).toString('base64');
     }
 
@@ -254,12 +338,13 @@ export function createLiveStreamManager({
     sessions.delete(sessionId);
 
     const rawText = session.getRawText();
-    if (!rawText && session.error) {
-      throw session.error;
-    }
+    if (session.error) throw session.error;
+    if (!session.commitsAfterFinish || session.currentPartial) throw new ProviderError('LIVE_INCOMPLETE', 502);
+    if (!session.coverage.complete()) throw new ProviderError('LIVE_REQUIRES_FULL', 409);
     return {
       rawText,
       syncScope: session.syncScope,
+      processingScope: session.processingScope,
       cleanedText: rawText ? cleanDictationText(rawText, session.casualStyle) : '',
       model: session.model,
       casualStyle: session.casualStyle,

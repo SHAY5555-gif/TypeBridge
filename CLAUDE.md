@@ -12,3 +12,7 @@ Follow every rule in `AGENTS.md` alongside the operational discipline below.
 
 - Every release must include clear notes explaining what changed.
 - Whenever a release is tested and confirmed working on core basics, create and push an annotated Git tag (`verified-baseline-<version>`) noting that the release was tested and basics are working, include that note on the GitHub release, and record the tag below for fast rollback.
+
+## App Map QA
+
+Maintain [the App Map](qa/APP-MAP.md) with each user-visible change. Keep identifiers stable. Add new actions as NEW and mark changed or affected actions NEEDS-VERIFY. Exercise the marked workflows in the actual app or browser before marking them verified. Record the surface, build and remaining gaps in the test report. Keep private evidence out of Git. Retire a check only when the feature is intentionally removed.

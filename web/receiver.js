@@ -15170,7 +15170,7 @@ Error generating stack: ` + x.message + `
       cloudSyncEnabled: !0,
       doubleTapCtrlToggle: !1,
       casualStyle: "casual",
-      liveMode: "per_language",
+      liveMode: "always",
       liveLanguages: ["en"],
       isCurrentLanguageLive: !1,
       pasteTargetMode: "local",
@@ -28666,7 +28666,7 @@ Error generating stack: ` + x.message + `
           wakePhrase: prefs.voiceWakePhrase || "",
           stopPhrase: prefs.voiceStopPhrase || "",
           casualStyle: prefs.casualStyle || "casual",
-          liveMode: prefs.liveMode || "per_language",
+          liveMode: prefs.liveMode || "always",
           liveLanguages: prefs.liveLanguages || ["en"],
           pasteTargetMode: prefs.pasteTargetMode || "local",
           platform: snap.platform || "windows"
@@ -28722,7 +28722,7 @@ Error generating stack: ` + x.message + `
               /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-brand-mark", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Mic, { size: 17, strokeWidth: 2 }) }),
               /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-brand-title", dir: "ltr", children: [
                 "TypeBridge ",
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-version-pill", children: snap.version })
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-version-pill", children: snap.preview ? "Preview" : snap.version })
               ] })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "חיבור למרחב הכתיבה המקומי" }),
@@ -28763,7 +28763,7 @@ Error generating stack: ` + x.message + `
       return lower && !["en", "he", "auto"].includes(lower);
     });
     function renderElevenLabsLiveAndCasualSection(testIdSuffix) {
-      let currentCasual = prefs.casualStyle || "casual", currentLiveMode = prefs.liveMode || "per_language";
+      let currentCasual = prefs.casualStyle || "casual", currentLiveMode = prefs.liveMode || "always";
       return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": `elevenlabs-live-card-${testIdSuffix}`, children: [
         /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
           /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
@@ -28795,7 +28795,7 @@ Error generating stack: ` + x.message + `
         /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
           /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
             /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "מצב תמלול חי בזמן דיבור (Scribe v3 Live + תצוגה מקדימה)" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "הזרמת הקול תוך כדי הדיבור להצגת המילים בזמן אמת ולהדבקה כמעט מיידית בסיום המשפט" })
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "כשהתמלול החי ברור ובשפה אחת, הטקסט מוכן בסיום הדיבור. כשיש ערבוב שפות, חוסר בהירות או ניתוק, נעבור לתמלול ההקלטה המלאה." })
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
             SegmentedControl,
@@ -28805,9 +28805,9 @@ Error generating stack: ` + x.message + `
               onValueChange: (val) => val && bridge2.invoke("updatePreferences", { liveMode: val }),
               children: [
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "per_language", children: "לפי שפה (מומלץ)" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "always", children: "תמיד בלייב" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "off", children: "כבוי (רגיל בלבד)" })
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "per_language", children: "לפי שפה" }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "always", children: "חי עם גיבוי (מומלץ)" }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "off", children: "תמלול מלא בלבד" })
               ]
             }
           )
@@ -28912,7 +28912,7 @@ Error generating stack: ` + x.message + `
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-brand-mark", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Mic, { size: 17, strokeWidth: 2 }) }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-brand-title", dir: "ltr", children: [
                     "TypeBridge",
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-version-pill", children: snap.version })
+                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-version-pill", children: snap.preview ? "Preview" : snap.version })
                   ] })
                 ] }),
                 (snap.update?.available || snap.update?.installing) && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
@@ -30294,7 +30294,10 @@ Error generating stack: ` + x.message + `
                   ] }, m.id)) })
                 ] })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsPanel, { className: "tb-panel", value: "cloud", "data-testid": "panel-cloud", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TabsPanel, { className: "tb-panel", value: "cloud", "data-testid": "panel-cloud", children: snap.preview ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("header", { className: "tb-page-header", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "TypeBridge Preview" }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "בגרסת הבדיקה ההיסטוריה נשמרת במחשב זה בלבד. סנכרון וחיבור למכשירים אחרים מושבתים." })
+              ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("header", { className: "tb-page-header", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "מכשירים, הדבקה ממחשב למחשב וענן אישי" }),
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "הדבקה מוצפנת בין מחשבים (Windows ו-Mac, כולל בזמן שיתוף מסך ומחשב של אדם אחר), חיבור טלפון ומסד אישי." })
@@ -30779,7 +30782,7 @@ Error generating stack: ` + x.message + `
                     }
                   ) })
                 ] })
-              ] }),
+              ] }) }),
               /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsPanel, { className: "tb-panel", value: "settings", "data-testid": "panel-settings", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("header", { className: "tb-page-header", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "הגדרות, הפעלה קולית וקיצורי מקשים" }),
@@ -31069,7 +31072,7 @@ Error generating stack: ` + x.message + `
                   /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
                       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: snap.platform === "macos" ? "הפעלה אוטומטית עם הכניסה ל-Mac" : "הפעלה אוטומטית עם עליית המחשב" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", id: "login-desktop-help", children: windowsHost ? "הרצה שקטה באזור ההתראות מיד עם פתיחת המחשב" : "הפעלה עם עליית המחשב זמינה באפליקציית המחשב ל-Windows." })
+                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", id: "login-desktop-help", children: snap.preview ? "גרסת הבדיקה נפתחת ידנית בלבד." : windowsHost ? "הרצה שקטה באזור ההתראות מיד עם פתיחת המחשב" : "הפעלה עם עליית המחשב זמינה באפליקציית המחשב ל-Windows." })
                     ] }),
                     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                       Switch,
@@ -31077,7 +31080,7 @@ Error generating stack: ` + x.message + `
                         className: "tb-switch",
                         "aria-label": "הפעלה אוטומטית עם עליית המחשב",
                         checked: !!snap.startAtLogin,
-                        disabled: !windowsHost,
+                        disabled: !windowsHost || snap.preview,
                         "aria-describedby": "login-desktop-help",
                         onCheckedChange: (next2) => bridge2.invoke("setStartAtLogin", { enabled: next2 }),
                         children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })

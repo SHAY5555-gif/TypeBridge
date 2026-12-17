@@ -96,7 +96,7 @@ public struct MacPreferences: Codable {
     public var selectedPresetId: String = "polish-default"
     public var doubleTapCtrlToggle: Bool = true
     public var casualStyle: String = "casual"
-    public var liveMode: String = "per_language"
+    public var liveMode: String = "always"
     public var liveLanguages: [String] = ["en"]
     public var hasConfiguredLiveLanguages: Bool = true
     public var pasteTargetMode: String = "local"
@@ -199,7 +199,7 @@ public struct MacPreferences: Codable {
 
     public static func normalizeLiveMode(_ raw: String?) -> String {
         let s = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return (s == "per_language" || s == "always" || s == "off") ? s : "per_language"
+        return (s == "per_language" || s == "always" || s == "off") ? s : "always"
     }
 
     public static func normalizePasteTargetMode(_ raw: String?) -> String {

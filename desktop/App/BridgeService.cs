@@ -70,7 +70,7 @@ public sealed class DesktopPreferences
     public string SelectedPresetId { get; set; } = "polish-default";
     public bool DoubleTapCtrlToggle { get; set; } = true;
     public string CasualStyle { get; set; } = "casual"; // casual | clean | verbatim
-    public string LiveMode { get; set; } = "per_language"; // per_language | always | off
+    public string LiveMode { get; set; } = "always"; // per_language | always | off
     public List<string> LiveLanguages { get; set; } = new() { "en" };
     public bool HasConfiguredLiveLanguages { get; set; }
     public string PasteTargetMode { get; set; } = "local"; // local | device | guest
@@ -315,6 +315,8 @@ internal sealed class ActiveRecordingSession
     public string LiveSessionId { get; set; } = "";
     public volatile bool LiveStopping;
     public Task LiveSessionInitTask { get; set; }
+    public Task LivePump { get; set; } = Task.CompletedTask;
+    public volatile bool LiveFailed;
     public readonly object LivePcmLock = new();
     public MemoryStream LivePcmBuffer { get; } = new();
     public ScreenLensSnapshot CapturedLensSnapshot { get; init; }
@@ -330,6 +332,7 @@ internal sealed class ActiveRecordingSession
             {
                 LivePcmBuffer.Write(chunk, 0, chunk.Length);
             }
+            else LiveFailed = true;
         }
     }
 
@@ -431,7 +434,7 @@ public sealed class BridgeService : IDisposable
 
     public async Task CheckForUpdateAsync(bool force = false)
     {
-        if (Interlocked.CompareExchange(ref updateCheckRunning, 1, 0) != 0) return;
+        if (AppEntry.IsPreview || Interlocked.CompareExchange(ref updateCheckRunning, 1, 0) != 0) return;
         try
         {
             lastUpdateCheckUtc = DateTime.UtcNow;
@@ -457,7 +460,7 @@ public sealed class BridgeService : IDisposable
 
     public async Task InstallUpdateAsync()
     {
-        if (UpdateInstalling) return;
+        if (AppEntry.IsPreview || UpdateInstalling) return;
         if (!UpdateAvailable) await CheckForUpdateAsync(true);
         if (!UpdateAvailable) throw new InvalidOperationException("NO_UPDATE_AVAILABLE");
         UpdateInstalling = true;
@@ -569,6 +572,8 @@ public sealed class BridgeService : IDisposable
         };
         LogEvent("SERVICE_INIT", $"port={port}");
 
+        // Preview owns its provider store. Never import production or account settings.
+        if (AppEntry.IsPreview) return;
         var initial = ReadSecrets();
         bool updated = false;
         foreach (string key in new[] {
@@ -1962,10 +1967,13 @@ public sealed class BridgeService : IDisposable
             {
                 try
                 {
-                    if (session.LiveSessionInitTask != null && string.IsNullOrWhiteSpace(session.LiveSessionId))
+                    if (session.LiveSessionInitTask != null)
                     {
-                        await Task.WhenAny(session.LiveSessionInitTask, Task.Delay(450));
+                        await session.LiveSessionInitTask.WaitAsync(TimeSpan.FromMilliseconds(650));
                     }
+                    // A drained chunk may still be on its way to the receiver.
+                    await session.LivePump.WaitAsync(TimeSpan.FromMilliseconds(650));
+                    if (session.LiveFailed) throw new InvalidOperationException("LIVE_INCOMPLETE");
                     if (!string.IsNullOrWhiteSpace(session.LiveSessionId))
                     {
                         byte[] tailPcm = session.DrainLivePcm(session.TrimTailBytes);
@@ -1996,7 +2004,8 @@ public sealed class BridgeService : IDisposable
                     {
                         throw;
                     }
-                    LogEvent("LIVE_FALLBACK_BATCH", $"id={reqId} reason={liveEx.Message}");
+                    LogEvent("LIVE_FALLBACK_BATCH", $"id={reqId} reason={liveEx.GetType().Name}");
+                    ShowProcessing("מתמלל את ההקלטה המלאה");
                     _ = CancelLiveSessionSafeAsync(session);
                 }
             }
@@ -2996,7 +3005,7 @@ public sealed class BridgeService : IDisposable
     public static string NormalizeLiveMode(string mode)
     {
         string clean = (mode ?? "").Trim().ToLowerInvariant();
-        return clean is ("per_language" or "always" or "off") ? clean : "per_language";
+        return clean is ("per_language" or "always" or "off") ? clean : "always";
     }
 
     public bool ShouldUseLiveForLanguage(string langCode)
@@ -3063,11 +3072,12 @@ public sealed class BridgeService : IDisposable
             {
                 return;
             }
-            _ = Task.Run(() => PumpLiveChunksLoopAsync(session, sid));
+            session.LivePump = Task.Run(() => PumpLiveChunksLoopAsync(session, sid));
         }
         catch (Exception ex)
         {
-            LogEvent("LIVE_START_ERR", ex.Message);
+            session.LiveFailed = true;
+            LogEvent("LIVE_START_ERR", ex.GetType().Name);
         }
     }
 
@@ -3095,6 +3105,7 @@ public sealed class BridgeService : IDisposable
                     }
                     if (res.TryGetProperty("ok", out var okEl) && !okEl.GetBoolean())
                     {
+                        session.LiveFailed = true;
                         break;
                     }
                 }
@@ -3103,7 +3114,7 @@ public sealed class BridgeService : IDisposable
         }
         catch
         {
-            // Any transient live streaming error falls back cleanly to the disk WAV on Stop.
+            session.LiveFailed = true;
         }
     }
 
@@ -3183,7 +3194,12 @@ public sealed class BridgeService : IDisposable
     {
         string file = Path.Combine(Data, "desktop-preferences.json");
         DesktopPreferences loaded;
-        if (!File.Exists(file)) loaded = new DesktopPreferences { HasConfiguredLiveLanguages = true };
+        if (!File.Exists(file)) loaded = new DesktopPreferences
+        {
+            HasConfiguredLiveLanguages = true,
+            VoiceActivationEnabled = !AppEntry.IsPreview,
+            CloudSyncEnabled = !AppEntry.IsPreview,
+        };
         else
         {
             try { loaded = JsonSerializer.Deserialize<DesktopPreferences>(File.ReadAllText(file), jsonOptions) ?? new DesktopPreferences(); }
@@ -3333,6 +3349,18 @@ public sealed class BridgeService : IDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+        if (AppEntry.IsPreview)
+        {
+            // Keep inherited login, relay, remote storage and provider credentials out of the receiver.
+            start.Environment.Clear();
+            foreach (string name in new[] { "SystemRoot", "WINDIR", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP", "PATH" })
+            {
+                string value = Environment.GetEnvironmentVariable(name);
+                if (!string.IsNullOrEmpty(value)) start.Environment[name] = value;
+            }
+            start.Environment["TYPEBRIDGE_DISABLE_CLOUD"] = "1";
+            start.Environment["TYPEBRIDGE_REMOTE"] = "0";
+        }
         start.ArgumentList.Add(Path.Combine(Root, "server", "index.mjs"));
         start.Environment["TYPEBRIDGE_DATA"] = Data;
         start.Environment["TYPEBRIDGE_PORT"] = port.ToString();

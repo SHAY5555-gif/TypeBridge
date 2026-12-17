@@ -677,8 +677,15 @@ final class LanguageCatalog {
 
         TextView title = ui.text(titleText, 20, BridgeUi.INK);
         title.setTypeface(ui.medium);
-        title.setPadding(0, 0, 0, ui.dp(8));
-        root.addView(title);
+        // A bottom dialog button can fall behind the IME on short displays.
+        LinearLayout heading = ui.row();
+        heading.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button cancel = ui.button("ביטול", null, false);
+        cancel.setMinWidth(ui.dp(64));
+        cancel.setMinHeight(ui.dp(48));
+        heading.addView(cancel);
+        heading.setPadding(0, 0, 0, ui.dp(8));
+        root.addView(heading);
 
         EditText searchBox = ui.field("חיפוש שפה, מדינה או קוד", 1);
         searchBox.setSingleLine(true);
@@ -706,8 +713,8 @@ final class LanguageCatalog {
 
         final AlertDialog dialog = new AlertDialog.Builder(context)
                 .setView(root)
-                .setNegativeButton("ביטול", null)
                 .create();
+        cancel.setOnClickListener(v -> dialog.cancel());
 
         final String[] activeRegion = {"all"};
         final String[][] regionFilters = {

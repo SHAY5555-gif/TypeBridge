@@ -152,6 +152,10 @@ test('desktop processing pins hosted and local provider selection throughout the
 test('withdrawing and renewing a grant stops remaining upload, ASR retry and rewrite chunks', async t => {
   const { createCloudLink } = await import('../server/cloud-link.mjs');
   const scenarios = [
+    { name: 'live ticket', route: '/api/speech/ticket', workers: 1,
+      run: link => link.speechViaCloud('/api/speech/ticket', {}, link.captureHostedProcessingScope()) },
+    { name: 'live review', route: '/api/speech/resolve', workers: 1,
+      run: link => link.speechViaCloud('/api/speech/resolve', { mode: 'dictation' }, link.captureHostedProcessingScope()) },
     { name: 'large upload', route: '/api/transcribe/upload', workers: 1,
       run: link => link.transcribeViaCloud({ audio: Buffer.alloc(4 * 1024 * 1024), mimeType: 'audio/wav' }) },
     { name: 'inline retry', route: '/api/transcribe', workers: 1,
@@ -177,6 +181,7 @@ test('withdrawing and renewing a grant stops remaining upload, ASR retry and rew
           assert.equal(init.redirect, 'error');
           if (writes.length === scenario.workers) started.resolve();
           await release.promise;
+          if (route.startsWith('/api/speech/')) return Response.json({ accepted: true, token: 'single-use-fixture' });
           if (route === '/api/transcribe/upload') return Response.json({
             pathname: 'queued.wav', uploadUrl: 'https://scope-blob.example.invalid/queued.wav',
           });

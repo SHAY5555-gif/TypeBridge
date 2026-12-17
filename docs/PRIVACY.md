@@ -1,6 +1,6 @@
 # TypeBridge privacy and data handling
 
-Source edition updated December 3, 2026. This policy covers the Android packages `app.typebridge` and `com.typebridge.mobile` and the iPhone remote-paste client.
+Source edition updated December 16, 2026. This policy covers the Android packages `app.typebridge` and `com.typebridge.mobile`, the separate Android preview, desktop dictation and the iPhone remote-paste client.
 
 | Feature | Data and destination | Retention and controls |
 | --- | --- | --- |
@@ -16,6 +16,20 @@ Source edition updated December 3, 2026. This policy covers the Android packages
 | Logs | Desktop diagnostics and server logs can contain event metadata, errors and operational identifiers. Earlier Windows builds also logged recognized wake/stop text and configured phrases. | Treat old logs as private. Verify hosting logs, backups and third-party retention with the service operator. No global deletion deadline has been verified. |
 
 Android Settings includes links to the privacy policy and a TypeBridge account deletion request. Both links also work in a browser after uninstalling the app. Publish the service URL ending in `/api/account-deletion` in the Play deletion field. The configured public privacy mailbox receives the request. Verify control of the sign-in email by a separate confirmation before acting. Handle the hosted profile, provider keys, devices, tickets, invites, guest sessions, deliveries and attributed transcripts. Verify removal and explain any legal, provider or backup retention before confirming the outcome. Configure and test mailbox delivery before using this path in a store declaration. Contact each database or webhook operator for copies sent there. Do not put recordings, tokens or personal details in a public issue.
+
+## Live dictation and keyboard tools
+
+When ElevenLabs is the only selected speech engine, live dictation streams microphone audio to ElevenLabs while you speak. The Android device obtains a single-use ticket from its selected authenticated service. The desktop can use a local key or a ticket from an authorized hosted connection. A local recording remains available for the full-file path. Disabling live dictation skips streaming. Stopping a recording does not retract audio already sent.
+
+TypeBridge checks the final text for mixed languages and obvious transcription problems. If a Gemini credential is configured, Gemini Decision 2 receives the transcript for a clarity and language check, without audio. A rejected or incomplete stream, failed check or timeout can cause the same recording to be processed again through the regular speech pipeline. When no decision model is configured, local checks apply.
+
+Keyboard editing uses the current selection or, with no selection, the editable field. The requested text and any custom instruction go to the configured service. Password fields are excluded. Fast Chinese and Hebrew translation sends the text to Alibaba Cloud Qwen MT. Pinyin suggestions use an on-device dictionary without uploading keystrokes. [Google Translate](https://cloud.google.com/translate) powers on-device translation with Google ML Kit language models downloaded on request. Model download and SDK diagnostics can involve Google services. Local translation does not send the source text for translation or switch to an online engine on failure.
+
+The portable Windows Preview uses its own profile, saved provider settings and local history. Live audio activity is compared with word timings in memory and discarded with the session. The Preview disables automatic update checks and the cloud connection.
+
+The Android client can use a second HTTPS address for the same TypeBridge Cloud service if it cannot connect to the primary address. This happens before the request body is sent. It does not redirect private server or Preview requests to TypeBridge Cloud.
+
+The separate Android test application has its own data and keyboard registration. Its protected Preview service accepts expiring device credentials, supports speech and text editing and has no transcript store or delivery queue. Keep the connection code and QR private. Provider and infrastructure policies still apply.
 
 ## Recording and draft recovery
 
@@ -34,6 +48,8 @@ On iPhone, if saving a draft or discarding pending audio fails, the app keeps th
 A desktop MCP client that the user connects can request transcript text, notes, meetings, dictionary entries and aggregate statistics from the active local receiver. The local configuration includes the installation and data paths. The receiver authenticates locally. Transcript results omit the surrounding document and selected passage. The client may send the results to its own service according to its settings and retention policy. When automatic sync is enabled, TypeBridge can send saved notes to the configured personal database. For a synced meeting it sends the title, summary and transcript, limited to 9,500 characters combined. Turning sync off keeps new automatic writes local. Earlier copies remain in the database. For an unpaired remote viewer that lacks a verified session-specific insert operation, TypeBridge keeps the draft available for the user to copy and paste manually.
 
 ## Google Play Data Safety
+
+For the live dictation and editing candidate, review audio collection during recording, repeat full-file processing, user-generated text including selected text and prompts, and service-provider processing for transcription, classification, editing and translation. Review ML Kit model downloads, SDK diagnostics and installation identifiers, the network-state permission and applicable collection and sharing exceptions. Local Pinyin input and on-device translation text stay on the device. Reconcile the signed package, SDK disclosures and operator agreements before updating the store form. The [Android build 40 assessment](ANDROID-DATA-SAFETY.md) records the changes for the internal track and the remaining review before wider distribution.
 
 For Android 0.11.3 (build 38), the recording fix can increase how much of the user-selected clip is processed by the existing transcription route. The data categories remain microphone audio and user-generated text, used for dictation. The fix adds no provider, collection purpose or retention period. The Studio and iPhone recovery changes do not introduce an Android SDK or Android data recipient.
 

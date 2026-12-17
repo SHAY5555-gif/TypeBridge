@@ -198,6 +198,7 @@ export function createCloudLink({
       getCloudCapabilities: () => ({ available: false, providers: [], judge: null }),
       transcribeViaCloud: async () => { throw new ProviderError('CLOUD_LINK_DISABLED', 400); },
       rewriteViaCloud: async () => { throw new ProviderError('CLOUD_LINK_DISABLED', 400); },
+      speechViaCloud: async () => { throw new ProviderError('CLOUD_LINK_DISABLED', 400); },
       learnFromEdit: async () => [],
       logout: async () => null,
     };
@@ -931,6 +932,16 @@ export function createCloudLink({
     return true;
   }
 
+  async function speechViaCloud(path, body, hostedScope) {
+    if (!['/api/speech/ticket', '/api/speech/resolve'].includes(path)) throw new ProviderError('NOT_FOUND', 404);
+    const result = await callApi(path, {
+      method: 'POST', redirect: 'error', bearer: requireHostedProcessingAuth(hostedScope).bearer, body,
+      timeoutMs: path.endsWith('/ticket') || body.mode === 'dictation' ? 4000 : 50000,
+    });
+    requireHostedProcessingAuth(hostedScope);
+    return result;
+  }
+
   async function rewriteViaCloud(input, { postTransform, hostedScope = captureHostedProcessingScope() } = {}) {
     requireHostedProcessingAuth(hostedScope);
     const started = performance.now();
@@ -964,6 +975,7 @@ export function createCloudLink({
                 context: input.context || '',
                 presetId: input.presetId || '',
                 presetPrompt: input.presetPrompt || '',
+                ...(input.translationEngine ? { translationEngine: input.translationEngine } : {}),
                 appContext: input.appContext || null,
                 dictionaryTerms: input.dictionaryTerms || [],
               },
@@ -1179,6 +1191,7 @@ export function createCloudLink({
     refreshCloudCapabilities,
     transcribeViaCloud,
     rewriteViaCloud,
+    speechViaCloud,
     learnFromEdit,
     logout,
   };

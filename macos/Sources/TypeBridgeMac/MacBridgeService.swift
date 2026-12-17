@@ -157,8 +157,10 @@ public final class MacBridgeService {
     private var activeHandsFree: Bool = false
     private var activeLiveStreaming: Bool = false
     private var activeLiveSessionId: String = ""
+    private var livePump: Task<Bool, Never>?
     private let livePcmLock = NSLock()
     private var livePcmBuffer = Data()
+    private var livePcmOverflow = false
     private var lastRecordingId: String = ""
     private var attemptedAutoRecoveryIds = Set<String>()
     private var isAutoRecovering = false
@@ -231,6 +233,8 @@ public final class MacBridgeService {
             self.livePcmLock.lock()
             if self.livePcmBuffer.count + chunk.count <= 8 * 1024 * 1024 {
                 self.livePcmBuffer.append(chunk)
+            } else {
+                self.livePcmOverflow = true
             }
             self.livePcmLock.unlock()
         }
@@ -752,6 +756,7 @@ public final class MacBridgeService {
 
         livePcmLock.lock()
         livePcmBuffer.removeAll(keepingCapacity: true)
+        livePcmOverflow = false
         livePcmLock.unlock()
 
         do {
@@ -781,7 +786,7 @@ public final class MacBridgeService {
             onChanged?()
 
             if useLive {
-                Task { await self.startAndPumpLiveStream(recId: recId) }
+                livePump = Task { await self.startAndPumpLiveStream(recId: recId) }
             }
         } catch {
             let reason = error.localizedDescription
@@ -800,24 +805,39 @@ public final class MacBridgeService {
         return out
     }
 
-    private func startAndPumpLiveStream(recId: String) async {
+    private func takeLiveTail() -> Data? {
+        livePcmLock.lock()
+        defer { livePcmLock.unlock() }
+        guard !livePcmOverflow else { return nil }
+        let data = livePcmBuffer
+        livePcmBuffer.removeAll(keepingCapacity: true)
+        return data
+    }
+
+    private func startAndPumpLiveStream(recId: String) async -> Bool {
         guard let res = try? await requestJson(
             "/api/live/start",
             body: ["language": preferences.language, "casualStyle": preferences.casualStyle],
             timeout: 6
         ), let sid = res["sessionId"] as? String, !sid.isEmpty else {
-            return
+            return false
+        }
+        guard isDictating && activeRecordingId == recId && activeLiveStreaming else {
+            _ = try? await requestJson("/api/live/cancel", body: ["sessionId": sid], timeout: 3)
+            return false
         }
         activeLiveSessionId = sid
         while isDictating && activeRecordingId == recId && activeLiveStreaming {
             let chunk = drainLivePcm()
             if !chunk.isEmpty {
-                if let cRes = try? await requestJson(
+                guard let cRes = try? await requestJson(
                     "/api/live/chunk",
                     body: ["sessionId": sid, "pcmBase64": chunk.base64EncodedString()],
-                    timeout: 5
-                ), let preview = cRes["previewText"] as? String, isDictating {
+                    timeout: 2
+                ), cRes["ok"] as? Bool == true else { return false }
+                if let preview = cRes["previewText"] as? String, isDictating && activeRecordingId == recId {
                     await MainActor.run {
+                        guard self.isDictating && self.activeRecordingId == recId else { return }
                         self.capsulePanel?.updateLivePreview(preview)
                         self.onLivePreview?(preview)
                     }
@@ -825,10 +845,13 @@ public final class MacBridgeService {
             }
             try? await Task.sleep(nanoseconds: 140_000_000)
         }
+        return true
     }
 
     public func cancelRecording() {
         guard isDictating else { return }
+        livePump?.cancel()
+        livePump = nil
         activeRecordingInserter = MacTextInserter.insertAtCurrentFocus
         let liveSid = activeLiveSessionId
         activeLiveStreaming = false
@@ -859,6 +882,8 @@ public final class MacBridgeService {
         let presetId = activePresetId.isEmpty ? preferences.selectedPresetId : activePresetId
         let liveSid = activeLiveSessionId
         let usedLive = activeLiveStreaming
+        let pump = livePump
+        livePump = nil
         let wasMeeting = isMeetingRecording
 
         activeLiveStreaming = false
@@ -869,6 +894,7 @@ public final class MacBridgeService {
         shortcutMonitor.isHandsFreeActive = false
 
         let clip = recorder.stopRecording()
+        let liveTail = usedLive ? takeLiveTail() : nil
         logEvent("RECORD_STOP", "id=\(recId) dur=\(String(format: "%.2f", clip.durationSec))s bytes=\(clip.totalWavBytes) peakRms=\(String(format: "%.4f", clip.peakRms)) hasVoice=\(clip.hasVoice) input=\(clip.inputFormat) rawPeak=\(String(format: "%.5f", clip.rawPeak)) voiceProcessing=\(clip.usedVoiceProcessing)")
         await MainActor.run {
             self.onLivePreview?("")
@@ -954,8 +980,8 @@ public final class MacBridgeService {
 
         do {
             var res: [String: Any]?
-            if usedLive && !liveSid.isEmpty && effectiveMode == "dictation" && toolKind == "dictate" {
-                let tail = drainLivePcm()
+            if usedLive && !liveSid.isEmpty && effectiveMode == "dictation" && toolKind == "dictate",
+               let tail = liveTail, await pump?.value == true {
                 res = try? await requestJson(
                     "/api/live/finish",
                     body: [
@@ -975,6 +1001,9 @@ public final class MacBridgeService {
             }
 
             if res == nil {
+                if !liveSid.isEmpty {
+                    _ = try? await requestJson("/api/live/cancel", body: ["sessionId": liveSid], timeout: 3)
+                }
                 res = try await requestJson(
                     "/api/transcribe",
                     body: [
