@@ -190,6 +190,7 @@ final class KeyboardInputView extends LinearLayout {
     private final HorizontalScrollView candidates;
     private final LinearLayout candidateRow;
     private String pinyin = "";
+    private boolean loadingPinyin;
     private String command = "";
     private EditorSelection commandSource;
     private boolean choosingVoiceTarget;
@@ -559,6 +560,52 @@ final class KeyboardInputView extends LinearLayout {
         setPanelMode(PanelMode.ACCESS_GRID);
     }
 
+    private static Mode typingMode(String language) {
+        return switch (language) {
+            case "zh" -> Mode.PINYIN;
+            case "he" -> Mode.HEBREW;
+            case "en" -> Mode.ENGLISH;
+            default -> null;
+        };
+    }
+
+    private static String typingLanguage(Mode mode) {
+        return mode == Mode.PINYIN ? "zh" : mode == Mode.ENGLISH ? "en" : "he";
+    }
+
+    void onSystemLanguage(String language) {
+        Mode target = typingMode(language);
+        if (target == null) return;
+        String previous = options.getString("kb-system-language", "");
+        // Android can keep reporting its default subtype after a manual globe change.
+        // Only a new selection should override the user's saved layout.
+        if (language.equals(previous)) return;
+        options.edit().putString("kb-system-language", language).apply();
+        if ((!previous.isEmpty() || target == Mode.PINYIN) && target != lastLetterMode) {
+            applyTypingMode(target);
+        }
+    }
+
+    private void selectTypingMode(Mode target) {
+        applyTypingMode(target);
+        if (ime instanceof BridgeKeyboard service) service.syncPickerLanguage(typingLanguage(target));
+    }
+
+    private void applyTypingMode(Mode target) {
+        cancelPinyin();
+        mode = lastLetterMode = target;
+        var edit = options.edit().putInt("kb-lang", target == Mode.PINYIN ? 2 : target == Mode.ENGLISH ? 1 : 0);
+        if (target == Mode.PINYIN && !pinyinEnabled()) {
+            edit.putBoolean("kb-pinyin", true);
+            loadPinyin();
+        }
+        edit.apply();
+        capsLock = false;
+        syncEnglishAutoCaps();
+        if (panelMode != PanelMode.KEYS) setPanelMode(PanelMode.KEYS);
+        rebuildKeys();
+    }
+
     void setModeForPreview(Mode targetMode) {
         mode = targetMode;
         if (targetMode == Mode.HEBREW || targetMode == Mode.ENGLISH || targetMode == Mode.PINYIN) {
@@ -585,7 +632,7 @@ final class KeyboardInputView extends LinearLayout {
         editorGeneration++;
         commandSource = null;
         command = "";
-        pinyin = "";
+        cancelPinyin();
         choosingVoiceTarget = false;
         updateToolbarVisuals();
         stopBackspaceRepeat();
@@ -943,12 +990,7 @@ final class KeyboardInputView extends LinearLayout {
         if (mode == Mode.PINYIN) {
             KeyView latin = createTextKey("ABC", "", kh, 14f, weight, shiftBackground(), shiftForeground(), 7f, false);
             keyContainer.bindModifier(latin);
-            latin.setOnClickListener(v -> {
-                cancelPinyin();
-                mode = lastLetterMode = Mode.ENGLISH;
-                options.edit().putInt("kb-lang", 1).apply();
-                rebuildKeys();
-            });
+            latin.setOnClickListener(v -> selectTypingMode(Mode.ENGLISH));
             return latin;
         }
         ImageButton btn = createIconKey(shiftIcon(), "Shift", kh, weight, shiftBackground(), shiftForeground(), 6f);
@@ -1087,14 +1129,8 @@ final class KeyboardInputView extends LinearLayout {
         keyContainer.bindModifier(globeBtn);
         globeBtn.setOnClickListener(v -> {
             performHaptic();
-            cancelPinyin();
-            lastLetterMode = lastLetterMode == Mode.HEBREW ? Mode.ENGLISH
-                    : lastLetterMode == Mode.ENGLISH && pinyinEnabled() ? Mode.PINYIN : Mode.HEBREW;
-            mode = lastLetterMode;
-            options.edit().putInt("kb-lang", mode == Mode.PINYIN ? 2 : mode == Mode.ENGLISH ? 1 : 0).apply();
-            capsLock = false;
-            syncEnglishAutoCaps();
-            rebuildKeys();
+            selectTypingMode(lastLetterMode == Mode.HEBREW ? Mode.ENGLISH
+                    : lastLetterMode == Mode.ENGLISH && pinyinEnabled() ? Mode.PINYIN : Mode.HEBREW);
         });
         globeBtn.setOnLongClickListener(v -> {
             showImePicker();
@@ -1189,6 +1225,7 @@ final class KeyboardInputView extends LinearLayout {
 
     private String spaceLabel() {
         Mode display = (mode == Mode.SYMBOLS || mode == Mode.SYMBOLS_MORE) ? lastLetterMode : mode;
+        if (display == Mode.PINYIN && !EditorSelection.allowed(ime.getCurrentInputEditorInfo())) return "English";
         return display == Mode.PINYIN ? "中文 · 拼音" : display == Mode.ENGLISH ? "English" : "עברית";
     }
 
@@ -1534,6 +1571,14 @@ final class KeyboardInputView extends LinearLayout {
         inlineBody.removeAllViews();
         inlineBody.addView(panelHeader("הגדרות מקלדת", () -> setPanelMode(PanelMode.KEYS)));
 
+        inlineBody.addView(sectionTitle("שפת הקלדה"));
+        inlineBody.addView(stringChipRow(
+            new String[]{"עברית", "English", "סינית · 中文"},
+            new String[]{"he", "en", "zh"},
+            typingLanguage(lastLetterMode),
+            code -> selectTypingMode(typingMode(code))
+        ));
+
         int recMode = Math.max(0, Math.min(2, options.getInt("mode", 0)));
         inlineBody.addView(sectionTitle("מצב הכתבה קולית"));
         inlineBody.addView(chipRow(
@@ -1631,19 +1676,16 @@ final class KeyboardInputView extends LinearLayout {
             }
         ));
 
-        inlineBody.addView(sectionTitle("שפות הקלדה"));
-        inlineBody.addView(toggleCard("סינית · 中文 (Pinyin)", pinyinEnabled(), enabled -> {
-            options.edit().putBoolean("kb-pinyin", enabled).apply();
-            if (enabled) loadPinyin();
-            else if (lastLetterMode == Mode.PINYIN) {
-                pinyin = "";
-                lastLetterMode = mode = Mode.HEBREW;
-                options.edit().putInt("kb-lang", 0).apply();
-                rebuildKeys();
-            }
-            renderInlineSettings();
-        }));
         inlineBody.addView(sectionTitle("העדפות הקלדה"));
+        inlineBody.addView(toggleCard("סינית במקש החלפת השפה", pinyinEnabled(), enabled -> {
+            if (enabled) {
+                selectTypingMode(Mode.PINYIN);
+            } else {
+                options.edit().putBoolean("kb-pinyin", false).apply();
+                if (lastLetterMode == Mode.PINYIN) selectTypingMode(Mode.HEBREW);
+                else renderInlineSettings();
+            }
+        }));
         inlineBody.addView(toggleCard("גבולות מקשים (Gboard Key Borders)", showKeyBorders(), next -> {
             options.edit().putBoolean("kb-borders", next).apply();
             rebuildKeys();
@@ -2196,14 +2238,14 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void commitAndSyncShift(String s) {
-        if (mode == Mode.PINYIN && s.matches("[a-z]") && EditorSelection.allowed(ime.getCurrentInputEditorInfo())) {
-            stopBackspaceRepeat();
-            if (pinyin.length() < 48) pinyin += s;
-            renderPinyin();
-            return;
-        }
-        if (mode == Mode.PINYIN) {
-            finishPinyin();
+        if (mode == Mode.PINYIN && EditorSelection.allowed(ime.getCurrentInputEditorInfo())) {
+            if (s.matches("[a-z]")) {
+                stopBackspaceRepeat();
+                if (pinyin.length() < 48) pinyin += s;
+                renderPinyin();
+                return;
+            }
+            if (finishPinyin() && !pinyin.isEmpty()) return;
             if (s.equals(".")) s = "。";
             else if (s.equals(",")) s = "，";
         }
@@ -2236,15 +2278,16 @@ final class KeyboardInputView extends LinearLayout {
         if (before != shifted) refreshEnglishCase();
     }
 
-    private void commitCharacter(String s) {
+    private boolean commitCharacter(String s) {
         stopBackspaceRepeat();
         if (commandSource != null) {
-            if (command.length() + s.length() <= 1200) command += s;
+            if (command.length() + s.length() > 1200) return false;
+            command += s;
             commandLabel.setText(command);
-            return;
+            return true;
         }
         InputConnection ic = ime.getCurrentInputConnection();
-        if (ic != null) ic.commitText(s, 1);
+        return ic != null && ic.commitText(s, 1);
     }
 
     private void insertTextSmart(String text) {
@@ -2526,9 +2569,15 @@ final class KeyboardInputView extends LinearLayout {
     private boolean pinyinEnabled() { return options.getBoolean("kb-pinyin", BridgeClient.PRIVATE_PREVIEW); }
 
     private void loadPinyin() {
-        executor.execute(() -> {
+        if (loadingPinyin || PinyinLexicon.loaded()) return;
+        loadingPinyin = true;
+        // A long transcription or translation must not block the offline dictionary.
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
             PinyinLexicon.load(ime.getApplicationContext());
-            handler.post(() -> { if (!disposed && !pinyin.isEmpty()) renderPinyin(); });
+            handler.post(() -> {
+                loadingPinyin = false;
+                if (!disposed && !pinyin.isEmpty()) renderPinyin();
+            });
         });
     }
 
@@ -2536,21 +2585,35 @@ final class KeyboardInputView extends LinearLayout {
         candidateRow.removeAllViews();
         updateToolbarVisuals();
         if (pinyin.isEmpty()) return;
+        var choices = PinyinLexicon.choices(pinyin);
+        if (choices.isEmpty()) {
+            TextView hint = new TextView(ime);
+            hint.setText(loadingPinyin ? "טוען מילון…" : PinyinLexicon.loaded() ? "להמשיך להקליד" : "המילון לא זמין");
+            hint.setTextColor(palette.label);
+            hint.setPadding(dp(10), 0, dp(10), 0);
+            hint.setGravity(Gravity.CENTER);
+            candidateRow.addView(hint, new LayoutParams(-2, dp(40)));
+        } else {
+            addCandidate(choices.get(0), false);
+        }
         addCandidate(new PinyinLexicon.Choice(pinyin, pinyin.length()), true);
-        for (var choice : PinyinLexicon.choices(pinyin)) addCandidate(choice, false);
+        for (int i = 1; i < choices.size(); i++) addCandidate(choices.get(i), false);
         candidates.scrollTo(0, 0);
     }
 
     private void addCandidate(PinyinLexicon.Choice choice, boolean literal) {
         TextView option = new TextView(ime);
-        option.setText(choice.word());
+        boolean primary = candidateRow.getChildCount() == 0;
+        option.setText(literal ? "ABC · " + choice.word() : choice.word());
         option.setTextSize(literal ? 15 : 21);
         option.setSingleLine();
         option.setGravity(Gravity.CENTER);
-        option.setTextColor(palette.label);
+        option.setTextColor(primary ? palette.actionKeyFg : palette.label);
         option.setPadding(dp(13), 0, dp(13), 0);
-        if (literal) option.setBackground(pillSurface(palette.modKeyBg, 0, 16));
+        if (primary) option.setBackground(pillSurface(palette.actionKeyBg, 0, 16));
+        option.setOnTouchListener(KeyboardInputView::onCandidateTouch);
         option.setOnClickListener(v -> {
+            if (v.getParent() != candidateRow || disposed) return;
             performHaptic();
             choosePinyin(choice);
             if (pinyin.isEmpty()) headerStrip.candidateAccepted();
@@ -2558,14 +2621,35 @@ final class KeyboardInputView extends LinearLayout {
         candidateRow.addView(option, new LayoutParams(-2, dp(40)));
     }
 
+    // A TextView normally posts its click. Accept on release so a different toolbar
+    // action in the same frame reaches the toolbar, not the old candidate strip.
+    private static boolean onCandidateTouch(View option, MotionEvent event) {
+        boolean inside = event.getX() >= 0 && event.getX() < option.getWidth()
+                && event.getY() >= 0 && event.getY() < option.getHeight();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN -> option.setPressed(inside);
+            case MotionEvent.ACTION_MOVE -> {
+                if (!inside) option.setPressed(false);
+            }
+            case MotionEvent.ACTION_UP -> {
+                boolean accept = option.isPressed() && inside;
+                option.setPressed(false);
+                if (accept) option.performClick();
+            }
+            // The horizontal scroll view sends CANCEL when a swipe takes over.
+            default -> option.setPressed(false);
+        }
+        return true;
+    }
+
     private void choosePinyin(PinyinLexicon.Choice choice) {
-        if (choice.consumed() > pinyin.length()) return;
+        if (choice.consumed() > pinyin.length() || !EditorSelection.allowed(ime.getCurrentInputEditorInfo())) return;
+        if (!commitCharacter(choice.word())) return;
         pinyin = pinyin.substring(choice.consumed());
-        commitCharacter(choice.word());
         renderPinyin();
     }
 
-    private void cancelPinyin() {
+    void cancelPinyin() {
         // Switching layouts is not a selection of the top candidate.
         if (pinyin.isEmpty()) return;
         pinyin = "";
@@ -2575,8 +2659,8 @@ final class KeyboardInputView extends LinearLayout {
     private boolean finishPinyin() {
         if (pinyin.isEmpty()) return false;
         var choices = PinyinLexicon.choices(pinyin);
-        choosePinyin(!choices.isEmpty() && choices.get(0).consumed() == pinyin.length() ? choices.get(0)
-                : new PinyinLexicon.Choice(pinyin, pinyin.length()));
+        // Space and Enter accept only Chinese. Latin text requires the explicit ABC choice.
+        if (!choices.isEmpty()) choosePinyin(choices.get(0));
         return true;
     }
 
