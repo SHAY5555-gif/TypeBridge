@@ -16,18 +16,25 @@ Android live dictation, writing tools and desktop compatibility. Published check
 ## Keyboard in a text field
 
 - IME-101 [VERIFIED 2026-12-16] Type alternating letters quickly and press backspace. Each intended letter appears once and only the last one disappears.
-- IME-102 [VERIFIED 2026-12-16] Switch through Hebrew and English to Chinese. Type nihao, choose 你好 and reopen the editor. No unfinished Pinyin remains.
-- IME-103 [VERIFIED 2026-12-16] Delete part of a Pinyin prefix and switch language. The unconfirmed syllable stays out of the field and the next letter works.
+- IME-102 [VERIFIED 2026-12-19] Switch through Hebrew and English to Chinese. Type nihao, choose 你好 and reopen the editor. No unfinished Pinyin remains.
+- IME-103 [VERIFIED 2026-12-19] Delete part of a Pinyin prefix and switch language. The unconfirmed syllable stays out of the field and the next letter works.
 - IME-104 [VERIFIED 2026-12-16] Press two different keys before releasing either, then lift in reverse order. The editor receives both letters once, in press order.
-- IME-105 [VERIFIED 2026-12-16] Double tap a terminal Pinyin candidate above the translation control. Only the selected text is inserted and the translation mode stays unchanged.
-- IME-106 [VERIFIED 2026-12-16] Double tap a terminal candidate above the clipboard control. The clipboard stays closed.
-- IME-107 [VERIFIED 2026-12-16] Select a candidate, then immediately tap a different toolbar button. The intended panel opens on the first tap.
+- IME-105 [VERIFIED 2026-12-19] Double tap a terminal Pinyin candidate above the translation control. Only the selected text is inserted and the translation mode stays unchanged.
+- IME-106 [VERIFIED 2026-12-19] Double tap a terminal candidate above the clipboard control. The clipboard stays closed.
+- IME-107 [VERIFIED 2026-12-19] Select 你好 and immediately tap the settings button at a different position without a pause. The word appears once and the settings panel opens on the first tap.
 - IME-108 [VERIFIED 2026-12-16] Type ni during recording. Stop and cancel remain available. Selecting 你 inserts that character without the Latin prefix.
 - IME-109 [VERIFIED 2026-12-16] Switch from the numeric panel to the second symbol page and back. The previous alphabet returns with no stray symbol.
 - IME-110 [VERIFIED 2026-12-16] Hold backspace, release it and type again. Deletion stops on release and leaves the new letter in place.
 - IME-111 [VERIFIED 2026-12-16] Tap Shift, a and b before the next frame. The field contains Ab. Overlapping contacts preserve press order in either release order.
 - IME-112 [VERIFIED 2026-12-16] Tap Shift twice and type two letters immediately. Both letters are uppercase. The next Shift turns Caps Lock off.
 - IME-113 [VERIFIED 2026-12-16] Switch to numbers and type 12 without a pause. Switch back, tap the globe twice and type. Both page changes take effect before the next tap. Holding the globe opens the keyboard picker.
+- IME-114 [VERIFIED 2026-12-19] Choose Chinese under typing language at the top of keyboard settings. The keys return immediately, the spacebar reads 中文 · 拼音 and the speech and translation choices are unchanged. Reopen the editor and verify the selected layout.
+- IME-115 [VERIFIED 2026-12-19] With multiple TypeBridge languages enabled in Android, choose Chinese in the system picker. Type zhongguo and press space. The field shows 中国. Press ABC and check the picker, then choose Chinese again. The keyboard follows each selection.
+- IME-116 [VERIFIED 2026-12-19] Type nihaow and press space. Only 你好 enters the editor. Press space again, complete the remaining syllable with o and press Enter. The result is 你好我 without a line break or Latin letters.
+- IME-117 [VERIFIED 2026-12-19] Type nihao and inspect the first candidate. Select the explicit ABC option to insert nihao literally. Type xiexie and a period to append 谢谢。 without leaving Chinese mode.
+- IME-118 [VERIFIED 2026-12-19] Disable Chinese on the globe key and verify the Hebrew and English cycle. Enable it again. The Chinese layout opens immediately and remains available from the globe.
+- IME-119 [VERIFIED 2026-12-19] Move from an unfinished syllable to a password field. No candidates carry over. Letters and punctuation stay literal there. Return to a regular editor and confirm Chinese composition still works.
+- IME-120 [VERIFIED 2026-12-19] Swipe horizontally through Pinyin suggestions. The row scrolls without inserting anything. Tap a visible alternative and verify a single insertion.
 
 ## Voice translation and offline language packs
 
