@@ -500,6 +500,38 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         });
     }
 
+    public void testPinyinTapRestoresToolbarBeforeNextFrameAndScrollCancels() throws Throwable {
+        PinyinLexicon.load(context());
+        runTestOnUiThread(() -> {
+            Host host = new Host(context());
+            var keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.setModeForPreview(KeyboardInputView.Mode.PINYIN);
+                press(keyboard, "n", "i", "h", "a", "o");
+                keyboard.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                keyboard.layout(0, 0, 1080, keyboard.getMeasuredHeight());
+                View choice = find(keyboard, "你好");
+                View strip = (View) choice.getParent().getParent();
+                ViewGroup header = (ViewGroup) strip.getParent();
+                long now = SystemClock.uptimeMillis();
+                for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL}) {
+                    var event = MotionEvent.obtain(now, now, action, 10, 10, 0);
+                    try { assertTrue(choice.dispatchTouchEvent(event)); }
+                    finally { event.recycle(); }
+                }
+                assertEquals("", host.editor.getText().toString());
+                assertFalse(choice.isPressed());
+                tapKey(header, bounds(header, choice));
+                assertEquals("你好", host.editor.getText().toString());
+                assertEquals(View.GONE, strip.getVisibility());
+                assertEquals(View.VISIBLE, find(keyboard, "הגדרות מקלדת").getVisibility());
+            } finally {
+                keyboard.dispose();
+            }
+        });
+    }
+
     public void testPinyinDuringVoiceKeepsControlsAndNeverInsertsRawKeys() throws Throwable {
         PinyinLexicon.load(context());
         runTestOnUiThread(() -> {

@@ -2611,6 +2611,7 @@ final class KeyboardInputView extends LinearLayout {
         option.setTextColor(primary ? palette.actionKeyFg : palette.label);
         option.setPadding(dp(13), 0, dp(13), 0);
         if (primary) option.setBackground(pillSurface(palette.actionKeyBg, 0, 16));
+        option.setOnTouchListener(KeyboardInputView::onCandidateTouch);
         option.setOnClickListener(v -> {
             if (v.getParent() != candidateRow || disposed) return;
             performHaptic();
@@ -2618,6 +2619,27 @@ final class KeyboardInputView extends LinearLayout {
             if (pinyin.isEmpty()) headerStrip.candidateAccepted();
         });
         candidateRow.addView(option, new LayoutParams(-2, dp(40)));
+    }
+
+    // A TextView normally posts its click. Accept on release so a different toolbar
+    // action in the same frame reaches the toolbar, not the old candidate strip.
+    private static boolean onCandidateTouch(View option, MotionEvent event) {
+        boolean inside = event.getX() >= 0 && event.getX() < option.getWidth()
+                && event.getY() >= 0 && event.getY() < option.getHeight();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN -> option.setPressed(inside);
+            case MotionEvent.ACTION_MOVE -> {
+                if (!inside) option.setPressed(false);
+            }
+            case MotionEvent.ACTION_UP -> {
+                boolean accept = option.isPressed() && inside;
+                option.setPressed(false);
+                if (accept) option.performClick();
+            }
+            // The horizontal scroll view sends CANCEL when a swipe takes over.
+            default -> option.setPressed(false);
+        }
+        return true;
     }
 
     private void choosePinyin(PinyinLexicon.Choice choice) {
