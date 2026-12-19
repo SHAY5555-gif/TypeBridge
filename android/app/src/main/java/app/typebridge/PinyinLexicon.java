@@ -15,6 +15,8 @@ final class PinyinLexicon {
     private static volatile Map<String, String[]> dictionary;
     record Choice(String word, int consumed) { }
 
+    static boolean loaded() { return dictionary != null; }
+
     static synchronized void load(Context context) {
         if (dictionary != null) return;
         Map<String, String[]> map = new HashMap<>();
@@ -32,21 +34,25 @@ final class PinyinLexicon {
         List<Choice> out = new ArrayList<>();
         var map = dictionary;
         if (map == null || keys.isEmpty()) return out;
-        // Keep the most likely segmentation first and expose other characters to scroll.
+        // Prefer the longest translatable prefix, then the fewest dictionary entries.
+        // A trailing unfinished syllable stays in the keyboard for the next key.
         String[] best = new String[keys.length() + 1];
+        int[] through = new int[best.length];
         int[] cost = new int[best.length];
-        best[keys.length()] = "";
-        for (int i = keys.length() - 1; i >= 0; i--) {
-            cost[i] = Integer.MAX_VALUE;
+        for (int i = keys.length(); i >= 0; i--) {
+            best[i] = "";
+            through[i] = i;
             for (int end = Math.min(keys.length(), i + 24); end > i; end--) {
                 String[] words = map.get(keys.substring(i, end));
-                if (words != null && best[end] != null && cost[end] + 1 < cost[i]) {
+                if (words != null && (through[end] > through[i]
+                        || (through[end] == through[i] && cost[end] + 1 < cost[i]))) {
                     best[i] = words[0] + best[end];
+                    through[i] = through[end];
                     cost[i] = cost[end] + 1;
                 }
             }
         }
-        if (best[0] != null) out.add(new Choice(best[0], keys.length()));
+        if (through[0] > 0) out.add(new Choice(best[0], through[0]));
         for (int end = Math.min(keys.length(), 24); end > 0; end--) {
             String[] words = map.get(keys.substring(0, end));
             if (words == null) continue;

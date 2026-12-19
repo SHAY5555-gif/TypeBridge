@@ -89,7 +89,119 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         assertEquals("你好", PinyinLexicon.choices("nihao").get(0).word());
         assertEquals("谢谢", PinyinLexicon.choices("xiexie").get(0).word());
         assertTrue(PinyinLexicon.choices("nihao").contains(new PinyinLexicon.Choice("你", 2)));
+        assertEquals(new PinyinLexicon.Choice("你好谢谢", 11), PinyinLexicon.choices("nihaoxiexiew").get(0));
+        assertTrue(PinyinLexicon.choices("zh").isEmpty());
         assertTrue(PinyinLexicon.choices("").isEmpty());
+    }
+
+    private static void press(View keyboard, String... labels) {
+        for (String label : labels) {
+            View key = find(keyboard, label);
+            assertNotNull(label, key);
+            assertTrue(label, key.performClick());
+        }
+    }
+
+    public void testPinyinSpaceKeepsUnfinishedSyllableAndLatinIsExplicit() throws Throwable {
+        PinyinLexicon.load(context());
+        runTestOnUiThread(() -> {
+            Host host = new Host(context());
+            var keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.setModeForPreview(KeyboardInputView.Mode.PINYIN);
+                press(keyboard, "n", "i", "h", "a", "o", "w");
+                View primary = find(keyboard, "你好");
+                assertSame(primary, ((ViewGroup) primary.getParent()).getChildAt(0));
+                assertEquals("", host.editor.getText().toString());
+                press(keyboard, "中文 · 拼音", "中文 · 拼音", "אישור", ".");
+                assertEquals("你好", host.editor.getText().toString());
+                press(keyboard, "o", "אישור");
+                assertEquals("你好我", host.editor.getText().toString());
+                press(keyboard, "n", "i", "ABC · ni", "x", "i", "e", "x", "i", "e", ".");
+                assertEquals("你好我ni谢谢。", host.editor.getText().toString());
+                press(keyboard, "n", "i");
+                View old = find(keyboard, "你");
+                keyboard.onEditorStarted(host.info);
+                old.performClick();
+                assertEquals("你好我ni谢谢。", host.editor.getText().toString());
+                assertNull(find(keyboard, "你"));
+            } finally {
+                keyboard.dispose();
+            }
+        });
+    }
+
+    public void testChineseTypingAndSystemPickerPersistIndependentlyOfSpeech() throws Throwable {
+        PinyinLexicon.load(context());
+        runTestOnUiThread(() -> {
+            var prefs = context().getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+            var original = prefs.getAll();
+            String spoken = LanguageCatalog.getSpokenLanguage(prefs);
+            String target = LanguageCatalog.getTargetLanguage(prefs);
+            prefs.edit().putInt("kb-lang", 1).putBoolean("kb-pinyin", false).remove("kb-system-language").apply();
+            Host host = new Host(context());
+            var keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.onSystemLanguage("en");
+                keyboard.openInlineSettings();
+                press(keyboard, "סינית · 中文");
+                assertEquals(KeyboardInputView.PanelMode.KEYS, keyboard.currentPanelMode());
+                assertTrue(prefs.getBoolean("kb-pinyin", false));
+                assertEquals(2, prefs.getInt("kb-lang", -1));
+                keyboard.dispose();
+                keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+                keyboard.onSystemLanguage("en");
+                press(keyboard, "n", "i", "h", "a", "o", "中文 · 拼音", "ABC");
+                assertEquals("你好", host.editor.getText().toString());
+                keyboard.openInlineSettings();
+                assertTrue(((View) find(keyboard, "סינית במקש החלפת השפה").getParent()).performClick());
+                assertFalse(prefs.getBoolean("kb-pinyin", true));
+                keyboard.setPanelMode(KeyboardInputView.PanelMode.KEYS);
+                keyboard.onSystemLanguage("zh");
+                press(keyboard, "w", "o", "中文 · 拼音", "החלפת שפה");
+                keyboard.onSystemLanguage("zh");
+                press(keyboard, "ש");
+                keyboard.onSystemLanguage("en");
+                press(keyboard, "a");
+                assertEquals("你好我שa", host.editor.getText().toString());
+                assertEquals(spoken, LanguageCatalog.getSpokenLanguage(prefs));
+                assertEquals(target, LanguageCatalog.getTargetLanguage(prefs));
+            } finally {
+                keyboard.dispose();
+                var restore = prefs.edit();
+                for (String key : new String[]{"kb-lang", "kb-pinyin", "kb-system-language"}) {
+                    Object saved = original.get(key);
+                    if (saved instanceof Integer i) restore.putInt(key, i);
+                    else if (saved instanceof Boolean v) restore.putBoolean(key, v);
+                    else if (saved instanceof String s) restore.putString(key, s);
+                    else restore.remove(key);
+                }
+                restore.apply();
+            }
+        });
+    }
+
+    public void testPinyinNeverComposesPasswordsAndRestoresInNormalEditor() throws Throwable {
+        PinyinLexicon.load(context());
+        runTestOnUiThread(() -> {
+            Host host = new Host(context());
+            var keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                keyboard.setModeForPreview(KeyboardInputView.Mode.PINYIN);
+                press(keyboard, "n", "i");
+                host.info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
+                keyboard.onEditorStarted(host.info);
+                press(keyboard, "n", "i", ".");
+                assertEquals("ni.", host.editor.getText().toString());
+                assertNull(find(keyboard, "你"));
+                host.info.inputType = InputType.TYPE_CLASS_TEXT;
+                keyboard.onEditorStarted(host.info);
+                press(keyboard, "n", "i", "中文 · 拼音");
+                assertEquals("ni.你", host.editor.getText().toString());
+            } finally {
+                keyboard.dispose();
+            }
+        });
     }
 
     public void testSelectedTextCannotOverwriteNewerTextOrPasswords() throws Throwable {
