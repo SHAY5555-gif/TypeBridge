@@ -24,6 +24,7 @@ namespace TypeBridge.Desktop
     {
         public uint CurrentSequence = 10u;
         public bool FailStage;
+        public uint? AcceptedInputCount;
         public bool IncrementSequenceBeforeRestore;
         public int CaptureCalls;
         public string StagedText;
@@ -45,6 +46,7 @@ namespace TypeBridge.Desktop
             CaptureCalls++;
             NativeInsertion.ClipboardBackup copy = new NativeInsertion.ClipboardBackup();
             copy.Captured = InitialBackup.Captured;
+            copy.Sequence = CurrentSequence;
             for (int i = 0; i < InitialBackup.Items.Count; i++)
             {
                 copy.Items.Add(new NativeInsertion.ClipboardFormatItem
@@ -56,9 +58,11 @@ namespace TypeBridge.Desktop
             return copy;
         }
 
-        public bool StageClipboardText(string crlfText, out uint sequenceNumber)
+        public bool IsClipboardCurrent(uint sequenceNumber) { return sequenceNumber == CurrentSequence; }
+
+        public bool StageClipboardText(string crlfText, uint expectedSequence, out uint sequenceNumber)
         {
-            if (FailStage)
+            if (FailStage || !IsClipboardCurrent(expectedSequence))
             {
                 sequenceNumber = 0u;
                 return false;
@@ -83,7 +87,7 @@ namespace TypeBridge.Desktop
         public uint SendInputs(NativeInsertion.Input[] inputs)
         {
             SentBatches.Add(inputs);
-            return inputs != null ? (uint)inputs.Length : 0u;
+            return AcceptedInputCount ?? (inputs != null ? (uint)inputs.Length : 0u);
         }
 
         public void Sleep(int milliseconds)
@@ -180,11 +184,228 @@ namespace TypeBridge.Desktop
                 && !NativeInsertion.IsRemoteDesktopProcessName(""),
                 "Remote Desktop and Windows App viewers are recognized");
 
+            RunRemoteEditorTests();
+            RunHiddenEditorTest();
+            RunHostedClipboardTest();
             RunViewerPasteTests();
             RunDraftFeedbackTests();
             RunPairedDraftSendTests().GetAwaiter().GetResult();
             RunRecordingQueueTests().GetAwaiter().GetResult();
-            Console.WriteLine("PASS: desktop delivery, recording queue, clipboard and modifier checks. No desktop input was sent.");
+            Console.WriteLine("PASS: desktop delivery, hidden editor, recording queue, clipboard and modifier checks. No foreground input was sent.");
+        }
+
+        [DllImport("user32.dll")] private static extern int CountClipboardFormats();
+
+        private static void RunHostedClipboardTest()
+        {
+            // Never touch the clipboard on a developer machine or a self-hosted runner.
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true"
+                || Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted"
+                || Environment.GetEnvironmentVariable("RUNNER_OS") != "Windows") return;
+            Require(CountClipboardFormats() == 0, "Disposable runner must start with an empty clipboard");
+            Exception failure = null;
+            var thread = new System.Threading.Thread(delegate()
+            {
+                try
+                {
+                    var transport = NativeInsertion.Win32PasteTransport.Instance;
+                    const string draft = "שלום\r\n你好";
+                    System.Windows.Forms.Clipboard.SetText("original");
+                    var original = transport.CaptureClipboard();
+                    Require(original.Captured && original.Items.Count > 0, "Capture native clipboard");
+                    uint staged;
+                    Require(transport.IsClipboardCurrent(original.Sequence), "Native clipboard snapshot changed");
+                    Require(transport.StageClipboardText(draft, original.Sequence, out staged), "Stage multiline Unicode");
+                    Require(staged != 0, "Native clipboard ownership lost on close");
+                    Require(transport.IsClipboardCurrent(staged), "Native clipboard sequence changed after close");
+                    Require(System.Windows.Forms.Clipboard.GetText() == draft, "Native clipboard Unicode mismatch");
+                    transport.RestoreClipboard(original, staged);
+                    Require(System.Windows.Forms.Clipboard.GetText() == "original", "Restore native clipboard");
+
+                    original = transport.CaptureClipboard();
+                    System.Windows.Forms.Clipboard.SetText("new copy");
+                    Require(!transport.StageClipboardText(draft, original.Sequence, out staged)
+                        && System.Windows.Forms.Clipboard.GetText() == "new copy", "Preserve copy before staging");
+                    original = transport.CaptureClipboard();
+                    Require(transport.StageClipboardText(draft, original.Sequence, out staged), "Stage second draft");
+                    System.Windows.Forms.Clipboard.SetText("newer copy");
+                    transport.RestoreClipboard(original, staged);
+                    Require(System.Windows.Forms.Clipboard.GetText() == "newer copy", "Preserve copy during paste");
+                }
+                catch (Exception ex) { failure = ex; }
+            });
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.IsBackground = true;
+            thread.Start();
+            Require(thread.Join(10000), "Native clipboard test timed out");
+            if (failure != null) throw new Exception("Native clipboard check failed", failure);
+            Console.WriteLine("PASS native clipboard staging, restore and both ownership changes on hosted Windows.");
+        }
+
+        private static void RunHiddenEditorTest()
+        {
+            // Real Win32 Edit control on its own message loop. Never show or focus it.
+            var ready = new System.Threading.ManualResetEventSlim();
+            IntPtr handle = IntPtr.Zero;
+            System.Windows.Forms.TextBox editor = null;
+            System.Windows.Forms.ApplicationContext loop = null;
+            var thread = new System.Threading.Thread(delegate()
+            {
+                using (var form = new System.Windows.Forms.Form())
+                using (var box = new System.Windows.Forms.TextBox { Multiline = true })
+                {
+                    form.Controls.Add(box);
+                    form.CreateControl();
+                    editor = box;
+                    handle = box.Handle;
+                    loop = new System.Windows.Forms.ApplicationContext();
+                    ready.Set();
+                    System.Windows.Forms.Application.Run(loop);
+                }
+            });
+            thread.IsBackground = true;
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.Start();
+            Require(ready.Wait(10000), "Background editor started");
+            try
+            {
+                var element = System.Windows.Automation.AutomationElement.FromHandle(handle);
+                Func<bool> isTarget = () => element.Current.NativeWindowHandle == handle.ToInt32()
+                    && element.Current.ProcessId == System.Diagnostics.Process.GetCurrentProcess().Id;
+                Func<bool> unchanged = () => isTarget() && NativeInsertion.ReadText(element) == "";
+                const string text = "שלום\n你好 from Windows";
+                var blocked = NativeInsertion.TryNativeReplace(element, text, isTarget, handle, () => false);
+                Require(blocked.state == "blocked" && unchanged(), "A changed input cancels before the native write");
+                var result = NativeInsertion.TryNativeReplace(element, text, isTarget, handle, unchanged);
+                Require(result.state == "inserted" && NativeInsertion.ReadText(element).Replace("\r\n", "\n") == text,
+                    "A real edit changes its value exactly once and still reports success");
+
+                const string original = "שלום שם שם";
+                editor.Invoke((Action)delegate { editor.Text = original; editor.Select(0, 4); });
+                var replaced = NativeInsertion.TryNativeReplace(element, "שלום שם", isTarget, handle,
+                    () => isTarget() && NativeInsertion.ReadText(element) == original);
+                Require(replaced.state == "inserted" && NativeInsertion.ReadText(element) == "שלום שם שם שם",
+                    "Replacing a selection next to repeated words is confirmed once");
+            }
+            finally
+            {
+                loop.ExitThread();
+                ready.Dispose();
+            }
+        }
+
+        private static void RunRemoteEditorTests()
+        {
+            int probes = 0;
+            int delay = 0;
+            string result = NativeInsertion.WaitForEditor(() => true, () => ++probes < 3 ? "NO_INPUT_FIELD" : null,
+                ms => delay += ms);
+            Require(result == null && probes == 3 && delay == 150, "A cold accessibility provider can settle");
+            probes = 0;
+            result = NativeInsertion.WaitForEditor(() => probes == 0, () => { probes++; return "NO_INPUT_FIELD"; }, ms => { });
+            Require(result == "FOCUS_CHANGED" && probes == 1, "Never follow focus into another editor");
+            probes = 0;
+            result = NativeInsertion.WaitForEditor(() => true, () => { probes++; return "NO_INPUT_FIELD"; }, ms => { });
+            Require(result == "NO_INPUT_FIELD" && probes == 4, "An unavailable provider has a bounded wait");
+            foreach (string refused in new[] { "PASSWORD_FIELD", "READ_ONLY_INPUT_FIELD", "DISABLED_INPUT_FIELD",
+                "NO_EDITABLE_INPUT_FIELD", "FOCUS_CHANGED" })
+            {
+                probes = 0;
+                result = NativeInsertion.WaitForEditor(() => true, () => { probes++; return refused; }, ms => { });
+                Require(result == refused && probes == 1, "An explicit refusal cannot become an insertion");
+            }
+
+            const string window = "Chrome_WidgetWin_1";
+            const string message = "שלום 你好 QA";
+            Require(NativeInsertion.PreferUnicode(window, message)
+                && !NativeInsertion.PreferUnicode("Other", message)
+                && !NativeInsertion.PreferUnicode(window, new string('x', 1025))
+                && !NativeInsertion.PreferUnicode(window, "a\nb")
+                && !NativeInsertion.PreferUnicode(window, "a\rb"), "Only short single-line editor text skips the clipboard");
+            var uncertain = InsertionResult.Of("uncertain", "INSERTION_NOT_VERIFIED");
+            var transport = new FakePasteTransport();
+            var sink = new NativeInsertion(transport);
+            var sent = sink.SendUnicode(message, () => true,
+                attempt => attempt < 5 ? null : InsertionResult.Of("inserted", ""), uncertain);
+            Require(sent.state == "inserted" && transport.SentBatches.Count == 1 && transport.CaptureCalls == 0
+                && transport.RestoreCalls == 0 && transport.StagedText == null, "A delayed readback never replays a paste");
+            var keys = transport.SentBatches[0];
+            for (int i = 0; i < message.Length; i++)
+            {
+                var down = keys[i * 2].data.keyboard;
+                var up = keys[i * 2 + 1].data.keyboard;
+                Require(down.virtualKey == 0 && down.scanCode == message[i] && down.flags == 4 &&
+                    up.virtualKey == 0 && up.scanCode == message[i] && up.flags == 6,
+                    "Preserve multilingual text as Unicode packets without command keys");
+            }
+            Require(sink.SendUnicode(message, () => false, null, uncertain).reason == "FOCUS_CHANGED"
+                && transport.SentBatches.Count == 1, "Loss of focus cancels before dispatch");
+            transport.AcceptedInputCount = 1;
+            Require(sink.SendUnicode(message, () => true, null, uncertain).reason == "PARTIAL_INSERTION"
+                && transport.SentBatches.Count == 2, "Partial dispatch cannot fall back and duplicate text");
+            transport.AcceptedInputCount = null;
+            Require(sink.SendUnicode(message, () => true, attempt => null, uncertain).state == "uncertain"
+                && transport.SentBatches.Count == 3, "A successful OS call alone is not proof of insertion");
+            Require(NativeInsertion.VerifiedChange("", message, message)
+                && NativeInsertion.VerifiedChange("AB", "A" + message + "B", message)
+                && NativeInsertion.VerifiedChange("AxB", "A" + message + "B", message)
+                && NativeInsertion.VerifiedChange("ABB", "AB", "A")
+                && NativeInsertion.VerifiedChange("ABB", "ABBB", "AB")
+                && !NativeInsertion.VerifiedChange("AXB", "AZB", "A")
+                && !NativeInsertion.VerifiedChange("AB", "A", "")
+                && !NativeInsertion.VerifiedChange("AB", "A", "AB")
+                && !NativeInsertion.VerifiedChange(message, message, message)
+                && !NativeInsertion.VerifiedChange("", message + message, message)
+                && !NativeInsertion.VerifiedChange("AB", "AX" + message + "B", message),
+                "Verify the actual insertion including surrounding text");
+            var busy = new FakePasteTransport();
+            busy.InitialBackup.Captured = false;
+            var fallback = new NativeInsertion(busy);
+            var multiline = fallback.ExecutePasteWithClipboard("one\ntwo", () => true, null, uncertain);
+            Require(multiline.state == "blocked" && busy.StagedText == null && busy.SentBatches.Count == 0,
+                "An unavailable clipboard cannot be overwritten or simulated with Enter");
+            var changed = new FakePasteTransport();
+            var changedResult = new NativeInsertion(changed).ExecutePasteWithClipboard("one\ntwo", delegate
+            {
+                if (changed.StagedText != null) changed.CurrentSequence++;
+                return true;
+            }, null, uncertain);
+            Require(changedResult.reason == "CLIPBOARD_CHANGED" && changed.SentBatches.Count == 0
+                && changed.RestoredItemCount == 0, "Never paste or overwrite a newer clipboard item");
+            var outOfTime = new FakePasteTransport();
+            var lateSink = new NativeInsertion(outOfTime) { HasClipboardBudget = () => false };
+            Require(lateSink.ExecutePasteWithClipboard("a\nb", () => true, null, uncertain).reason == "CLIPBOARD_TIMEOUT"
+                && outOfTime.StagedText == null, "Reserve enough time to restore before staging");
+            var slow = new FakePasteTransport();
+            using (var resume = new System.Threading.ManualResetEventSlim())
+            {
+                var stalled = new NativeInsertion(slow).ExecutePasteWithClipboard("a\nb", delegate
+                {
+                    if (slow.StagedText != null) resume.Wait(1400);
+                    return true;
+                }, null, uncertain);
+                resume.Set();
+                Require(stalled.reason == "ACCESSIBILITY_TIMEOUT" && slow.SentBatches.Count == 0
+                    && slow.RestoredItemCount == 1, "Abandon late checks without leaving staged clipboard data");
+            }
+            var interrupted = new FakePasteTransport();
+            try
+            {
+                new NativeInsertion(interrupted).ExecutePasteWithClipboard("one\ntwo", () => true,
+                    attempt =>
+                    {
+                        Require(interrupted.RestoredItemCount == 1, "The clipboard is restored before editor readback");
+                        throw new InvalidOperationException();
+                    }, uncertain);
+            }
+            catch (InvalidOperationException) { }
+            Require(interrupted.RestoreCalls == 1 && interrupted.RestoredItemCount == 1,
+                "Restore the captured clipboard even if the editor disappears during verification");
+            Require(NativeInsertion.TimeoutReceipt("").reason == "ACCESSIBILITY_TIMEOUT"
+                && NativeInsertion.TimeoutReceipt("clipboard").reason == "CLIPBOARD_TIMEOUT"
+                && NativeInsertion.TimeoutReceipt("clipboard\ndispatch").state == "uncertain"
+                && NativeInsertion.TimeoutReceipt("dispatch").reason == "INSERTION_NOT_VERIFIED",
+                "Distinguish inaccessible controls, a delayed clipboard and an unconfirmed insertion");
         }
 
         private static void RunViewerPasteTests()
@@ -218,7 +439,7 @@ namespace TypeBridge.Desktop
                 bool copied;
                 string feedback = DraftPasteFeedback.DescribeFailure(dictation.state, dictation.reason, delegate {
                     uint sequence;
-                    return transport.StageClipboardText(draft, out sequence);
+                    return transport.StageClipboardText(draft, transport.CurrentSequence, out sequence);
                 }, out copied);
                 Require(!copied && feedback.Contains("\"העתק\""), "Viewer refusal offers the draft Copy action");
                 process = "notepad";

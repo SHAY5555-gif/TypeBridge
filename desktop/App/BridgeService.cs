@@ -3565,8 +3565,40 @@ public sealed class BridgeService : IDisposable
 
 internal sealed class ProcessInsertion : ITextSink
 {
+    // The pipe carries the intended window and native focus along with the text.
+    // Nothing from the editor, clipboard or draft belongs on the command line.
+    private const int WorkerTimeoutMs = 8000;
+    private sealed record Request(long Window, long Control, string Text, long Started);
+
+    internal static InsertionResult ReadAndInsert()
+    {
+        var request = JsonSerializer.Deserialize<Request>(Console.OpenStandardInput());
+        InsertionResult result = null;
+        // UIA must not compete with the WPF entry thread's single-threaded apartment.
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                var sink = new NativeInsertion
+                {
+                    ReportPhase = phase => Console.Error.WriteLine(phase),
+                    HasClipboardBudget = () => Stopwatch.GetElapsedTime(request.Started).TotalMilliseconds < WorkerTimeoutMs - 2500,
+                };
+                result = sink.InsertReceived(request.Text, new IntPtr(request.Window), new IntPtr(request.Control));
+            }
+            catch { result = InsertionResult.Of("uncertain", "INSERTION_INTERRUPTED"); }
+        });
+        worker.SetApartmentState(ApartmentState.MTA);
+        worker.Start();
+        worker.Join();
+        return result;
+    }
+
     public InsertionResult Insert(string text)
     {
+        IntPtr window = NativeInsertion.GetForegroundWindow();
+        if (window == IntPtr.Zero) return InsertionResult.Of("blocked", "NO_INPUT_FIELD");
+        var request = new Request(window.ToInt64(), NativeInsertion.FocusHandle(window).ToInt64(), text, Stopwatch.GetTimestamp());
         var start = new ProcessStartInfo(Environment.ProcessPath)
         {
             UseShellExecute = false,
@@ -3578,10 +3610,26 @@ internal sealed class ProcessInsertion : ITextSink
         start.ArgumentList.Add("--insert");
         using var child = Process.Start(start);
         var output = child.StandardOutput.ReadToEndAsync();
-        child.StandardInput.Write(text);
-        child.StandardInput.Close();
-        if (!child.WaitForExit(8000)) { child.Kill(); return InsertionResult.Of("uncertain", "ACCESSIBILITY_TIMEOUT"); }
-        try { return JsonSerializer.Deserialize<InsertionResult>(output.GetAwaiter().GetResult()) ?? InsertionResult.Of("uncertain", "INSERTION_NOT_VERIFIED"); }
+        var phases = child.StandardError.ReadToEndAsync();
+        // Bound pipe writes too. A stalled helper may never read a large payload.
+        var stream = child.StandardInput;
+        var writer = Task.Run(() =>
+        {
+            using (stream) JsonSerializer.Serialize(stream.BaseStream, request);
+        });
+        if (!child.WaitForExit(WorkerTimeoutMs))
+        {
+            try { child.Kill(); } catch (InvalidOperationException) { }
+            child.WaitForExit();
+            try { writer.GetAwaiter().GetResult(); } catch (IOException) { }
+            return NativeInsertion.TimeoutReceipt(phases.GetAwaiter().GetResult());
+        }
+        try
+        {
+            writer.GetAwaiter().GetResult();
+            return JsonSerializer.Deserialize<InsertionResult>(output.GetAwaiter().GetResult())
+                ?? InsertionResult.Of("uncertain", "INSERTION_NOT_VERIFIED");
+        }
         catch { return InsertionResult.Of("uncertain", "INSERTION_NOT_VERIFIED"); }
     }
 }

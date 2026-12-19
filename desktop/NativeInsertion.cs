@@ -25,6 +25,7 @@ namespace TypeBridge.Desktop
         internal sealed class ClipboardBackup
         {
             public bool Captured;
+            public uint Sequence;
             public List<ClipboardFormatItem> Items;
 
             public ClipboardBackup()
@@ -36,13 +37,24 @@ namespace TypeBridge.Desktop
         internal interface IPasteTransport
         {
             ClipboardBackup CaptureClipboard();
-            bool StageClipboardText(string crlfText, out uint sequenceNumber);
+            bool StageClipboardText(string crlfText, uint expectedSequence, out uint sequenceNumber);
+            bool IsClipboardCurrent(uint sequenceNumber);
             void RestoreClipboard(ClipboardBackup backup, uint expectedSequence);
             uint SendInputs(Input[] inputs);
             void Sleep(int milliseconds);
         }
 
         private readonly IPasteTransport transport;
+        internal Action<string> ReportPhase = delegate { };
+        internal Func<bool> HasClipboardBudget = () => true;
+
+        internal static InsertionResult TimeoutReceipt(string phases)
+        {
+            // Only a receipt from the editor can confirm success. Never replay a timeout.
+            if (phases.Contains("dispatch")) return InsertionResult.Of("uncertain", "INSERTION_NOT_VERIFIED");
+            if (phases.Contains("clipboard")) return InsertionResult.Of("uncertain", "CLIPBOARD_TIMEOUT");
+            return InsertionResult.Of("uncertain", "ACCESSIBILITY_TIMEOUT");
+        }
 
         public NativeInsertion()
             : this(Win32PasteTransport.Instance)
@@ -56,8 +68,29 @@ namespace TypeBridge.Desktop
 
         public InsertionResult Insert(string text)
         {
-            IntPtr ignored;
-            return InsertAtCurrentFocus(text, 0, IntPtr.Zero, IntPtr.Zero, out ignored);
+            IntPtr window = GetForegroundWindow();
+            return InsertReceived(text, window, FocusHandle(window));
+        }
+
+        // Pin the native window before starting the isolated accessibility helper.
+        // Chromium can expose many logical editors in a single native window.
+        internal static IntPtr FocusHandle(IntPtr window)
+        {
+            if (window == IntPtr.Zero) return IntPtr.Zero;
+            uint pid;
+            uint thread = GetWindowThreadProcessId(window, out pid);
+            var gui = new GuiThreadInfo { size = Marshal.SizeOf(typeof(GuiThreadInfo)) };
+            return thread != 0 && GetGUIThreadInfo(thread, ref gui) ? gui.focus : IntPtr.Zero;
+        }
+
+        internal InsertionResult InsertReceived(string text, IntPtr window, IntPtr control)
+        {
+            if (string.IsNullOrWhiteSpace(text) || text.Length > 200000) return Blocked("INVALID_TEXT");
+            if (window == IntPtr.Zero) return Blocked("NO_INPUT_FIELD");
+            if (!WaitForModifiersReleased(150, delegate(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }))
+                return Blocked("MODIFIER_KEY_HELD");
+            if (GetForegroundWindow() != window || FocusHandle(window) != control) return Blocked("FOCUS_CHANGED");
+            return InsertAtCurrentFocus(text, window, IntPtr.Zero, IntPtr.Zero, control);
         }
 
         public InsertionResult InsertAtCurrentFocus(string text, int waitModifierMs, IntPtr barWindow, IntPtr mainWindow, out IntPtr window)
@@ -70,11 +103,12 @@ namespace TypeBridge.Desktop
             return InsertAtCurrentFocus(text, window, barWindow, mainWindow);
         }
 
-        internal InsertionResult InsertAtCurrentFocus(string text, IntPtr window, IntPtr barWindow, IntPtr mainWindow)
+        internal InsertionResult InsertAtCurrentFocus(string text, IntPtr window, IntPtr barWindow, IntPtr mainWindow,
+            IntPtr? receivedControl = null)
         {
             if (window == IntPtr.Zero) return Blocked("NO_INPUT_FIELD");
             if (window == barWindow || IsShellNonEditorWindow(window)) return Blocked("NO_EDITABLE_INPUT_FIELD");
-            return RoutePasteTarget(WindowProcessName(window), delegate { return InsertInLocalEditor(text, window, mainWindow); });
+            return RoutePasteTarget(WindowProcessName(window), delegate { return InsertInLocalEditor(text, window, mainWindow, receivedControl); });
         }
 
         internal static InsertionResult RoutePasteTarget(string processName, Func<InsertionResult> insertInLocalEditor)
@@ -85,65 +119,84 @@ namespace TypeBridge.Desktop
             return insertInLocalEditor();
         }
 
-        private InsertionResult InsertInLocalEditor(string text, IntPtr window, IntPtr mainWindow)
+        // Retry only an unavailable provider, never a rejected control or an input operation.
+        internal static string WaitForEditor(Func<bool> stillTarget, Func<string> resolve, Action<int> sleep)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                if (!stillTarget()) return "FOCUS_CHANGED";
+                string reason = resolve();
+                if (reason != "NO_INPUT_FIELD" || attempt == 3) return reason;
+                sleep(50 * (attempt + 1));
+            }
+        }
+
+        private InsertionResult InsertInLocalEditor(string text, IntPtr window, IntPtr mainWindow, IntPtr? receivedControl)
         {
             if (IsTerminalWindow(window)) return Blocked("UNSUPPORTED_INPUT_FIELD");
-
-            AutomationElement initialFocus = null;
-            bool hasKeyboardFocus = false;
-            try
+            IntPtr control = receivedControl ?? FocusHandle(window);
+            Func<bool> sameWindow = () => GetForegroundWindow() == window && FocusHandle(window) == control;
+            AutomationElement focused = null;
+            int[] targetId = null;
+            Func<string> resolve = delegate
             {
-                initialFocus = AutomationElement.FocusedElement;
-                hasKeyboardFocus = initialFocus != null && initialFocus.Current.HasKeyboardFocus;
-                if (hasKeyboardFocus && window == mainWindow && initialFocus.Current.AutomationId != "PracticeField")
-                    return Blocked("NO_EDITABLE_INPUT_FIELD");
-            }
-            catch (ElementNotAvailableException) { return Blocked("NO_INPUT_FIELD"); }
-            catch (InvalidOperationException) { return Blocked("NO_INPUT_FIELD"); }
-            catch (COMException) { return Blocked("NO_INPUT_FIELD"); }
+                try
+                {
+                    AutomationElement initial = AutomationElement.FocusedElement;
+                    if (initial == null || !initial.Current.HasKeyboardFocus) return "NO_INPUT_FIELD";
+                    int[] id = SafeGetRuntimeId(initial);
+                    if (id == null || id.Length == 0) return "NO_INPUT_FIELD";
+                    if (targetId != null && !targetId.SequenceEqual(id)) return "FOCUS_CHANGED";
+                    targetId = id;
+                    if (window == mainWindow && initial.Current.AutomationId != "PracticeField") return "NO_EDITABLE_INPUT_FIELD";
+                    string rejection;
+                    focused = ResolveEditable(initial, out rejection);
+                    if (focused == null) return rejection;
+                    // Renderers can have a different PID from their top-level window.
+                    IntPtr root = RootWindow(focused);
+                    if (root == IntPtr.Zero) return "NO_INPUT_FIELD";
+                    return root == window ? null : "FOCUS_CHANGED";
+                }
+                catch (ElementNotAvailableException) { return "NO_INPUT_FIELD"; }
+                catch (InvalidOperationException) { return "NO_INPUT_FIELD"; }
+                catch (COMException) { return "NO_INPUT_FIELD"; }
+            };
+            string failure = receivedControl.HasValue ? WaitForEditor(sameWindow, resolve, transport.Sleep) : resolve();
+            if (failure != null) return Blocked(failure);
+            if (!sameWindow()) return Blocked("FOCUS_CHANGED");
 
-            if (initialFocus == null || !hasKeyboardFocus) return Blocked("NO_INPUT_FIELD");
-            string rejection;
-            AutomationElement focused = ResolveEditable(initialFocus, out rejection);
-            if (focused == null) return Blocked(rejection);
-            // Browser renderers can have a different PID from their top-level window.
-            // Compare the actual root window, not a PID heuristic.
-            if (RootWindow(focused) != window) return Blocked("FOCUS_CHANGED");
-            int[] targetId = SafeGetRuntimeId(initialFocus);
-            if (targetId == null) return Blocked("NO_INPUT_FIELD");
             string previousText = ReadText(focused);
             string normalized = NormalizeLineBreaks(text);
-            var gui = new GuiThreadInfo { size = Marshal.SizeOf(typeof(GuiThreadInfo)) };
-            uint unusedPid;
-            uint threadId = GetWindowThreadProcessId(window, out unusedPid);
-            GetGUIThreadInfo(threadId, ref gui);
-            var native = TryNativeReplace(focused, normalized, () => SameFocus(window, targetId), gui.focus);
+            Func<bool> beforeSend = delegate
+            {
+                if (!sameWindow() || !SameFocus(window, targetId)) return false;
+                if (!receivedControl.HasValue) return true;
+                string rejection;
+                return ResolveEditable(focused, out rejection) != null && ReadText(focused) == previousText
+                    && SameFocus(window, targetId) && sameWindow()
+                    && WaitForModifiersReleased(0, key => (GetAsyncKeyState(key) & 0x8000) != 0);
+            };
+            var native = TryNativeReplace(focused, normalized, () => sameWindow() && SameFocus(window, targetId), control, beforeSend);
             if (native != null) return native;
 
-            return ExecutePasteWithClipboard(
-                normalized,
-                delegate
-                {
-                    AutomationElement current = null;
-                    try { current = AutomationElement.FocusedElement; }
-                    catch { return false; }
-                    int[] currentId = SafeGetRuntimeId(current);
-                    return GetForegroundWindow() == window && currentId != null && targetId.SequenceEqual(currentId);
-                },
-                delegate
-                {
-                    AutomationElement current = null;
-                    try { current = AutomationElement.FocusedElement; }
-                    catch { return InsertionResult.Of("uncertain", "FOCUS_CHANGED_AFTER_INSERTION"); }
-                    int[] currentId = SafeGetRuntimeId(current);
-                    if (GetForegroundWindow() != window || currentId == null || !targetId.SequenceEqual(currentId))
-                        return InsertionResult.Of("uncertain", "FOCUS_CHANGED_AFTER_INSERTION");
-                    string currentText = ReadText(focused);
-                    if (VerifiedChange(previousText, currentText, normalized))
-                        return InsertionResult.Of("inserted", "");
-                    return null;
-                },
-                InsertionResult.Of("uncertain", "INSERTION_NOT_VERIFIED"));
+            Func<int, InsertionResult> verify = delegate
+            {
+                if (!sameWindow() || !SameFocus(window, targetId))
+                    return InsertionResult.Of("uncertain", "FOCUS_CHANGED_AFTER_INSERTION");
+                if (VerifiedChange(previousText, ReadText(focused), normalized))
+                    return InsertionResult.Of("inserted", "");
+                return null;
+            };
+            var unverified = InsertionResult.Of("uncertain", "INSERTION_NOT_VERIFIED");
+            if (receivedControl.HasValue && previousText != null && focused.Current.ControlType == ControlType.Edit
+                && focused.Current.HasKeyboardFocus && focused.Current.IsKeyboardFocusable)
+            {
+                var name = new StringBuilder(128);
+                GetClassName(window, name, name.Capacity);
+                if (PreferUnicode(name.ToString(), normalized))
+                    return SendUnicode(normalized, beforeSend, verify, unverified);
+            }
+            return ExecutePasteWithClipboard(normalized, beforeSend, verify, unverified);
         }
 
         public static bool WaitForModifiersReleased(int timeoutMs, Func<int, bool> isKeyDown)
@@ -343,74 +396,86 @@ namespace TypeBridge.Desktop
             return inputs;
         }
 
+        // A redirected clipboard may synchronously fetch data from the RDP client.
+        // Only use text packets for short, single-line, readable Chromium edit controls.
+        internal static bool PreferUnicode(string windowClass, string text)
+        {
+            return windowClass.StartsWith("Chrome_WidgetWin_", StringComparison.Ordinal)
+                && text.Length > 0 && text.Length <= 1024 && !text.Any(char.IsControl);
+        }
+
+        internal InsertionResult SendUnicode(string text, Func<bool> stillTarget,
+            Func<int, InsertionResult> verify, InsertionResult unverified)
+        {
+            // Never turn a line break from a draft into an Enter key in a message field.
+            if (text.Any(char.IsControl)) return Blocked("CLIPBOARD_UNAVAILABLE");
+            Input[] inputs = BuildUnicodeInputs(text);
+            if (stillTarget != null && !stillTarget()) return Blocked("FOCUS_CHANGED");
+            ReportPhase("dispatch");
+            uint sent = transport.SendInputs(inputs);
+            if (sent == 0) return Blocked("WINDOW_REJECTED_INPUT");
+            if (sent != inputs.Length) return InsertionResult.Of("uncertain", "PARTIAL_INSERTION");
+            if (verify == null) return InsertionResult.Of("inserted", "UNICODE_FALLBACK");
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                transport.Sleep(60);
+                InsertionResult step = verify(attempt);
+                if (step != null) return step;
+            }
+            return unverified;
+        }
+
         internal InsertionResult ExecutePasteWithClipboard(
             string normalized,
             Func<bool> beforeSendStillTarget,
             Func<int, InsertionResult> verifyAfterSend,
             InsertionResult unverifiedResult)
         {
+            ReportPhase("clipboard");
             ClipboardBackup backup = transport.CaptureClipboard();
             if (beforeSendStillTarget != null && !beforeSendStillTarget()) return Blocked("FOCUS_CHANGED");
-            uint sequence;
-            bool staged = transport.StageClipboardText(NormalizeForClipboard(normalized), out sequence);
-            if (!staged)
+            // Leave room for the focus check and restore before the helper's deadline.
+            if (!HasClipboardBudget()) return Blocked("CLIPBOARD_TIMEOUT");
+            uint sequence = 0u;
+            if (backup == null || !backup.Captured ||
+                !transport.StageClipboardText(NormalizeForClipboard(normalized), backup.Sequence, out sequence))
             {
-                if (beforeSendStillTarget != null && !beforeSendStillTarget()) return Blocked("FOCUS_CHANGED");
-                Input[] fallbackInputs = BuildUnicodeInputs(normalized);
-                uint sentFallback = transport.SendInputs(fallbackInputs);
-                if (sentFallback == 0) return Blocked("WINDOW_REJECTED_INPUT");
-                if (sentFallback != fallbackInputs.Length) return InsertionResult.Of("uncertain", "PARTIAL_INSERTION");
-                if (verifyAfterSend == null) return InsertionResult.Of("inserted", "UNICODE_FALLBACK");
-                for (int attempt = 0; attempt < 4; attempt++)
+                if (sequence != 0u) transport.RestoreClipboard(backup, sequence);
+                return SendUnicode(normalized, beforeSendStillTarget, verifyAfterSend, unverifiedResult);
+            }
+            try
+            {
+                // Only a read-only probe may outlive this wait. Never dispatch from that task.
+                if (beforeSendStillTarget != null)
                 {
-                    transport.Sleep(60);
-                    InsertionResult step = verifyAfterSend(attempt);
-                    if (step != null) return step;
+                    var check = System.Threading.Tasks.Task.Run(beforeSendStillTarget);
+                    if (!check.Wait(650)) return Blocked("ACCESSIBILITY_TIMEOUT");
+                    if (!check.Result) return Blocked("FOCUS_CHANGED");
                 }
-                return unverifiedResult;
-            }
-
-            if (beforeSendStillTarget != null && !beforeSendStillTarget())
-            {
-                transport.RestoreClipboard(backup, sequence);
-                return Blocked("FOCUS_CHANGED");
-            }
-
-            Input[] ctrlV = BuildCtrlVInputs();
-            uint sent = transport.SendInputs(ctrlV);
-            if (sent == 0)
-            {
-                transport.RestoreClipboard(backup, sequence);
-                return Blocked("WINDOW_REJECTED_INPUT");
-            }
-            if (sent != ctrlV.Length)
-            {
-                transport.Sleep(120);
-                transport.RestoreClipboard(backup, sequence);
-                return InsertionResult.Of("uncertain", "PARTIAL_INSERTION");
-            }
-
-            if (verifyAfterSend != null)
-            {
-                for (int attempt = 0; attempt < 4; attempt++)
+                if (!transport.IsClipboardCurrent(sequence)) return Blocked("CLIPBOARD_CHANGED");
+                Input[] ctrlV = BuildCtrlVInputs();
+                ReportPhase("dispatch");
+                uint sent = transport.SendInputs(ctrlV);
+                if (sent == 0) return Blocked("WINDOW_REJECTED_INPUT");
+                if (sent != ctrlV.Length)
                 {
-                    transport.Sleep(60);
-                    InsertionResult step = verifyAfterSend(attempt);
-                    if (step != null)
-                    {
-                        // Give the target app enough time to finish reading the clipboard on early exits.
-                        if (step.state != "inserted" && attempt < 2)
-                            transport.Sleep((2 - attempt) * 60);
-                        transport.RestoreClipboard(backup, sequence);
-                        return step;
-                    }
+                    transport.Sleep(120);
+                    return InsertionResult.Of("uncertain", "PARTIAL_INSERTION");
                 }
-                transport.RestoreClipboard(backup, sequence);
-                return unverifiedResult;
+                transport.Sleep(ClipboardPasteSettleMs);
             }
-
-            transport.Sleep(ClipboardPasteSettleMs);
-            transport.RestoreClipboard(backup, sequence);
+            finally
+            {
+                transport.RestoreClipboard(backup, sequence);
+            }
+            // A hung provider cannot strand the staged draft during readback.
+            if (verifyAfterSend == null) return unverifiedResult;
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                if (attempt > 0) transport.Sleep(60);
+                InsertionResult step = verifyAfterSend(attempt);
+                if (step != null) return step;
+            }
             return unverifiedResult;
         }
 
@@ -500,7 +565,8 @@ namespace TypeBridge.Desktop
             {
                 var focus = AutomationElement.FocusedElement;
                 int[] focusId = SafeGetRuntimeId(focus);
-                return GetForegroundWindow() == window && focusId != null && target != null && target.SequenceEqual(focusId);
+                return GetForegroundWindow() == window && focusId != null && target != null
+                    && target.SequenceEqual(focusId) && focus.Current.HasKeyboardFocus;
             }
             catch
             {
@@ -510,7 +576,8 @@ namespace TypeBridge.Desktop
 
         // Standard Win32 and RichEdit controls support a caret-preserving message.
         // This also permits background integration checks without physical input.
-        public static InsertionResult TryNativeReplace(AutomationElement element, string text, Func<bool> stillTarget, IntPtr knownHandle = default(IntPtr))
+        public static InsertionResult TryNativeReplace(AutomationElement element, string text, Func<bool> stillTarget,
+            IntPtr knownHandle = default(IntPtr), Func<bool> beforeInsert = null)
         {
             string rejection;
             if (ResolveEditable(element, out rejection) == null) return Blocked(rejection);
@@ -523,7 +590,8 @@ namespace TypeBridge.Desktop
                 || name.IndexOf(".EDIT.", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf(".RichEdit", StringComparison.OrdinalIgnoreCase) >= 0;
             if (!nativeEdit) return null;
             string before = ReadText(element);
-            if (!stillTarget()) return Blocked("FOCUS_CHANGED");
+            // Comparing the old value is meaningful only before the write.
+            if (!(beforeInsert ?? stillTarget)()) return Blocked("FOCUS_CHANGED");
             IntPtr result;
             IntPtr success = SendMessageTimeout(handle, 0x00C2, new IntPtr(1), text.Replace("\n", "\r\n"), 0x0002, 1500, out result);
             if (success == IntPtr.Zero) return InsertionResult.Of("uncertain", "NATIVE_INSERTION_TIMEOUT");
@@ -531,21 +599,21 @@ namespace TypeBridge.Desktop
             return VerifiedChange(before, ReadText(element), text) ? InsertionResult.Of("inserted", "") : InsertionResult.Of("uncertain", "INSERTION_NOT_VERIFIED");
         }
 
-        private static bool VerifiedChange(string before, string after, string inserted)
+        internal static bool VerifiedChange(string before, string after, string inserted)
         {
-            if (before == null || after == null) return false;
+            if (before == null || after == null || string.IsNullOrEmpty(inserted)) return false;
             before = Normalize(before); after = Normalize(after); inserted = Normalize(inserted);
-            if (before == after) return false;
-            int prefix = 0;
-            while (prefix < before.Length && prefix < after.Length && before[prefix] == after[prefix]) prefix++;
-            // A caret can fall inside a repeated prefix, so examine possible insertion starts.
-            for (int start = Math.Max(0, prefix - inserted.Length); start <= prefix; start++) {
-                if (start + inserted.Length > after.Length || after.Substring(start, inserted.Length) != inserted) continue;
-                string suffix = after.Substring(start + inserted.Length);
-                if (before.StartsWith(after.Substring(0, start), StringComparison.Ordinal)
-                    && before.Length >= start + suffix.Length && before.EndsWith(suffix, StringComparison.Ordinal)) return true;
-            }
-            return false;
+            int outside = after.Length - inserted.Length;
+            if (before == after || outside < 0 || outside > before.Length) return false;
+
+            // The text outside a single replacement must split into a matching prefix and suffix.
+            // Repeated words can hide the selection start far behind the first visible difference.
+            int prefix = 0, suffix = 0;
+            while (prefix < outside && before[prefix] == after[prefix]) prefix++;
+            while (suffix < outside && before[before.Length - 1 - suffix] == after[after.Length - 1 - suffix]) suffix++;
+            int first = outside - suffix;
+            return first <= prefix &&
+                after.IndexOf(inserted, first, prefix - first + inserted.Length, StringComparison.Ordinal) >= 0;
         }
         private static string Normalize(string text) { return text.Replace("\r\n", "\n").Replace('\r', '\n'); }
 
@@ -564,13 +632,13 @@ namespace TypeBridge.Desktop
             } } };
         }
 
-        private sealed class Win32PasteTransport : IPasteTransport
+        internal sealed class Win32PasteTransport : IPasteTransport
         {
             public static readonly Win32PasteTransport Instance = new Win32PasteTransport();
 
             public ClipboardBackup CaptureClipboard()
             {
-                if (!TryOpenClipboardWithRetry(8, 12))
+                if (!TryOpenClipboardWithRetry(IntPtr.Zero, 8, 12))
                 {
                     return new ClipboardBackup { Captured = false };
                 }
@@ -581,10 +649,12 @@ namespace TypeBridge.Desktop
                     bool hasUnicode = IsClipboardFormatAvailable(13u);
                     int totalBytes = 0;
                     uint format = EnumClipboardFormats(0u);
+                    bool hadData = format != 0u;
                     while (format != 0u)
                     {
                         if (IsSafeHGlobalClipboardFormat(format, hasUnicode))
                         {
+                            int previousCount = backup.Items.Count;
                             IntPtr handle = GetClipboardData(format);
                             if (handle != IntPtr.Zero)
                             {
@@ -608,9 +678,12 @@ namespace TypeBridge.Desktop
                                     }
                                 }
                             }
+                            if (backup.Items.Count == previousCount) backup.Captured = false;
                         }
                         format = EnumClipboardFormats(format);
                     }
+                    backup.Sequence = GetClipboardSequenceNumber();
+                    if (hadData && backup.Items.Count == 0) backup.Captured = false;
                 }
                 catch
                 {
@@ -623,23 +696,32 @@ namespace TypeBridge.Desktop
                 return backup;
             }
 
-            public bool StageClipboardText(string crlfText, out uint sequenceNumber)
+            public bool IsClipboardCurrent(uint sequenceNumber)
+            {
+                return sequenceNumber != 0u && GetClipboardSequenceNumber() == sequenceNumber;
+            }
+
+            public bool StageClipboardText(string crlfText, uint expectedSequence, out uint sequenceNumber)
             {
                 sequenceNumber = 0u;
                 byte[] unicodeBytes = Encoding.Unicode.GetBytes((crlfText ?? "") + "\0");
-                if (!TryOpenClipboardWithRetry(10, 15)) return false;
+                IntPtr owner = OpenClipboardForWrite();
+                if (owner == IntPtr.Zero) return false;
                 try
                 {
-                    if (!EmptyClipboard()) return false;
+                    if (!IsClipboardCurrent(expectedSequence) || !EmptyClipboard()) return false;
                     bool staged = SetClipboardBytes(13u, unicodeBytes);
                     if (staged) MarkExcludeFromHistory();
-                    // Sample under the same clipboard lock as the write, never a subsequent owner's sequence.
-                    sequenceNumber = GetClipboardSequenceNumber();
                     return staged;
                 }
                 finally
                 {
                     CloseClipboard();
+                    // Windows may finish adding formats on close. Read the sequence first, then
+                    // prove the private writer still owns it so a newer copy cannot be restored over.
+                    uint closedSequence = GetClipboardSequenceNumber();
+                    if (GetClipboardOwner() == owner) sequenceNumber = closedSequence;
+                    DestroyWindow(owner);
                 }
             }
 
@@ -647,7 +729,8 @@ namespace TypeBridge.Desktop
             {
                 if (backup == null || !backup.Captured) return;
                 if (expectedSequence == 0u || GetClipboardSequenceNumber() != expectedSequence) return;
-                if (!TryOpenClipboardWithRetry(10, 15)) return;
+                IntPtr owner = OpenClipboardForWrite();
+                if (owner == IntPtr.Zero) return;
                 try
                 {
                     if (GetClipboardSequenceNumber() != expectedSequence) return;
@@ -665,6 +748,7 @@ namespace TypeBridge.Desktop
                 finally
                 {
                     CloseClipboard();
+                    DestroyWindow(owner);
                 }
             }
 
@@ -679,11 +763,22 @@ namespace TypeBridge.Desktop
                 if (milliseconds > 0) Thread.Sleep(milliseconds);
             }
 
-            private static bool TryOpenClipboardWithRetry(int attempts, int delayMs)
+            private static IntPtr OpenClipboardForWrite()
+            {
+                // EmptyClipboard requires an owner for SetClipboardData. HWND_MESSAGE never takes focus.
+                IntPtr owner = CreateWindowEx(0, "STATIC", null, 0, 0, 0, 0, 0,
+                    new IntPtr(-3), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                if (owner == IntPtr.Zero) return IntPtr.Zero;
+                if (TryOpenClipboardWithRetry(owner, 10, 15)) return owner;
+                DestroyWindow(owner);
+                return IntPtr.Zero;
+            }
+
+            private static bool TryOpenClipboardWithRetry(IntPtr owner, int attempts, int delayMs)
             {
                 for (int i = 0; i < attempts; i++)
                 {
-                    if (OpenClipboard(IntPtr.Zero)) return true;
+                    if (OpenClipboard(owner)) return true;
                     if (i + 1 < attempts) Thread.Sleep(delayMs);
                 }
                 return false;
@@ -776,7 +871,7 @@ namespace TypeBridge.Desktop
             public UIntPtr extraInfo;
         }
 
-        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
         [StructLayout(LayoutKind.Sequential)] private struct GuiThreadInfo { public int size; public int flags; public IntPtr active, focus, capture, menuOwner, moveSize, caret; public int left, top, right, bottom; }
         [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint threadId, ref GuiThreadInfo info);
@@ -787,6 +882,10 @@ namespace TypeBridge.Desktop
         [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
         [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, Input[] inputs, int size);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr CreateWindowEx(
+            uint extendedStyle, string className, string windowName, uint style, int x, int y, int width, int height,
+            IntPtr parent, IntPtr menu, IntPtr instance, IntPtr parameter);
+        [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr window);
         [DllImport("user32.dll", SetLastError = true)] private static extern bool OpenClipboard(IntPtr hWndNewOwner);
         [DllImport("user32.dll", SetLastError = true)] private static extern bool CloseClipboard();
         [DllImport("user32.dll", SetLastError = true)] private static extern bool EmptyClipboard();
@@ -796,6 +895,7 @@ namespace TypeBridge.Desktop
         [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern uint RegisterClipboardFormat(string lpszFormat);
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern int GetClipboardFormatName(uint format, StringBuilder lpszFormatName, int cchMaxCount);
+        [DllImport("user32.dll")] private static extern IntPtr GetClipboardOwner();
         [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
         [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
         [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalFree(IntPtr hMem);

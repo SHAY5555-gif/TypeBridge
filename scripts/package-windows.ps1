@@ -15,6 +15,8 @@ if ($Release) {
     if (-not $primary -or $branch -ne $primary -or $head -ne $remoteHead -or @(& git -C $root status --porcelain).Count -gt 0) {
         throw 'Release packaging requires the clean, current, merged primary branch.'
     }
+    & node (Join-Path $root 'scripts/verify-paste-release.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Both live Windows paste checks are required before release.' }
 }
 if (-not $Output) { $Output = Join-Path $root ('.local/package-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 $Output = [IO.Path]::GetFullPath($Output)

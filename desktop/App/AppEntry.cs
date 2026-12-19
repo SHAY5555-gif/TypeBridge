@@ -20,7 +20,7 @@ public static class AppEntry
     {
         if (Array.IndexOf(args, "--insert") >= 0)
         {
-            try { Console.WriteLine(JsonSerializer.Serialize(new NativeInsertion().Insert(Console.In.ReadToEnd()))); }
+            try { Console.WriteLine(JsonSerializer.Serialize(ProcessInsertion.ReadAndInsert())); }
             catch { Console.WriteLine(JsonSerializer.Serialize(InsertionResult.Of("uncertain", "INSERTION_INTERRUPTED"))); }
             return 0;
         }
