@@ -33,6 +33,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Test the optional mirror input with three isolated window sessions
+        working-directory: scripts/ime-agent
+        run: |
+          python3 -B -m unittest
+          clang -Wall -Werror -fobjc-arc TBMirrorAction.m -framework Cocoa -framework ApplicationServices -o "$RUNNER_TEMP/tb-insert-text"
+          clang -Wall -Werror -fobjc-arc TBMirrorInputTest.m -framework Cocoa -o "$RUNNER_TEMP/test-mirror"
+          "$RUNNER_TEMP/test-mirror" "$PWD/mirror_fixture.py"
       - name: Build native macOS app and run self-tests
         run: ./scripts/build-macos.sh
       - name: Package preview macOS installer

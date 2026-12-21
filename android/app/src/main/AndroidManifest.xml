@@ -10,6 +10,8 @@
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false" android:supportsRtl="true"
         android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="false"
         android:networkSecurityConfig="@xml/network_security_config">
+        <provider android:name=".AgentPipeProvider" android:authorities="${applicationId}.ime.agent"
+            android:exported="true" android:permission="android.permission.DUMP" android:grantUriPermissions="false" />
         <activity android:name=".PairActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|uiMode|layoutDirection|fontScale|locale|mcc|mnc|navigation|touchscreen">
             <intent-filter>

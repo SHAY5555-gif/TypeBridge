@@ -19,6 +19,10 @@ Android Settings includes links to the privacy policy and a TypeBridge account d
 
 ## Live dictation and keyboard tools
 
+AI mode hides the keys. Recording and translation still follow the settings below. Direct input from a computer is off by default and has its own switch in AI mode. Use it only when you trust the computers authorized for Android debugging. Tap the AI keyboard chip to leave the strip and revoke access. The choice of layout persists. Permission for computer input ends when you leave AI mode or the input service stops.
+
+The optional mirror adapter passes complete text to the focused Android editor over an authorized ADB connection. The adapter selects USB devices. Android grants access to the authorized shell, which can also be reachable through other enabled debugging transports. The computer receives readiness and result codes, not the editor contents. This route does not use the clipboard, store the text in TypeBridge history, or send it to a model or hosted service. The receiving app can process, save, change or reject what it receives. Avoid entering secrets. Some apps do not identify sensitive fields to the keyboard.
+
 When ElevenLabs is the only selected speech engine, live dictation streams microphone audio to ElevenLabs while you speak. The Android device obtains a single-use ticket from its selected authenticated service. The desktop can use a local key or a ticket from an authorized hosted connection. A local recording remains available for the full-file path. Disabling live dictation skips streaming. Stopping a recording does not retract audio already sent.
 
 TypeBridge checks the final text for mixed languages and obvious transcription problems. If a Gemini credential is configured, Gemini Decision 2 receives the transcript for a clarity and language check, without audio. A rejected or incomplete stream, failed check or timeout can cause the same recording to be processed again through the regular speech pipeline. When no decision model is configured, local checks apply.
