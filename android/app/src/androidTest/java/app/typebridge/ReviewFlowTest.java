@@ -375,46 +375,40 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         clickDialogTextByDesc("סגירת הגדרות");
     }
 
-    private void clickDialogTextByDesc(String desc) throws Exception {
-        long until = System.currentTimeMillis() + 6000;
-        while (System.currentTimeMillis() < until) {
+    private AccessibilityNodeInfo dialogControl(String name, boolean editable) throws Exception {
+        long until = android.os.SystemClock.elapsedRealtime() + 6000;
+        while (android.os.SystemClock.elapsedRealtime() < until) {
             AccessibilityNodeInfo root = getInstrumentation().getUiAutomation().getRootInActiveWindow();
-            if (root != null) {
-                java.util.ArrayDeque<AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
-                q.add(root);
-                while (!q.isEmpty()) {
-                    AccessibilityNodeInfo n = q.poll();
-                    if (desc.contentEquals(n.getContentDescription() == null ? "" : n.getContentDescription()) && n.isClickable()) {
-                        assertTrue(n.performAction(AccessibilityNodeInfo.ACTION_CLICK));
-                        getInstrumentation().waitForIdleSync();
-                        return;
-                    }
-                    for (int i = 0; i < n.getChildCount(); i++) {
-                        AccessibilityNodeInfo child = n.getChild(i);
-                        if (child != null) q.add(child);
-                    }
+            java.util.ArrayDeque<AccessibilityNodeInfo> queue = new java.util.ArrayDeque<>();
+            if (root != null) queue.add(root);
+            while (!queue.isEmpty()) {
+                AccessibilityNodeInfo node = queue.remove();
+                if (editable) {
+                    // Searching visible text alone misses a hint when the field already holds a value.
+                    if (node.isEditable() && android.text.TextUtils.equals(name, node.getHintText())) return node;
+                } else if (node.isClickable() && android.text.TextUtils.equals(name, node.getContentDescription())) {
+                    return node;
+                }
+                for (int i = 0; i < node.getChildCount(); i++) {
+                    AccessibilityNodeInfo child = node.getChild(i);
+                    if (child != null) queue.add(child);
                 }
             }
             Thread.sleep(60);
         }
-        fail("Dialog description unavailable: " + desc);
+        throw new AssertionError("Dialog control unavailable: " + name);
     }
 
-    private void typeInDialogSearch(String hint, String value) throws Exception {
-        long until = android.os.SystemClock.elapsedRealtime() + 6000;
-        while (android.os.SystemClock.elapsedRealtime() < until) {
-            AccessibilityNodeInfo root = getInstrumentation().getUiAutomation().getRootInActiveWindow();
-            if (root != null) for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(hint)) {
-                if (!node.isEditable()) continue;
-                android.os.Bundle args = new android.os.Bundle();
-                args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
-                assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
-                getInstrumentation().waitForIdleSync();
-                return;
-            }
-            Thread.sleep(60);
-        }
-        fail("Search field not found: " + hint);
+    private void clickDialogTextByDesc(String desc) throws Exception {
+        assertTrue(dialogControl(desc, false).performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        getInstrumentation().waitForIdleSync();
+    }
+
+    private void typeInDialogField(String hint, String value) throws Exception {
+        android.os.Bundle args = new android.os.Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+        assertTrue(dialogControl(hint, true).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
+        getInstrumentation().waitForIdleSync();
     }
 
     private void assertSystemBarContrast(boolean night) {
@@ -434,6 +428,30 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         });
     }
 
+    public void testSettingsChoicesAndWritingContextSurviveReopening() throws Exception {
+        SharedPreferences prefs = context.getSharedPreferences("dictation-options", 0);
+        boolean initial = prefs.getBoolean("auto-stop-silence", false);
+        prefs.edit().putString("context", "Weekly sync").commit();
+        click("הגדרות");
+        clickDialogTextByDesc("הקלטה והדבקה");
+        clickDialogText("עצירה אוטומטית אחרי שתי דקות רצופות של שקט");
+        assertEquals(!initial, prefs.getBoolean("auto-stop-silence", initial));
+        screenshot("settings-recording");
+        clickDialogTextByDesc("חזרה להגדרות");
+        clickDialogTextByDesc("מילים ושמות");
+        String sample = "TypeBridge, שיחת צוות";
+        typeInDialogField("שמות, מונחים והקשר לכתיבה", sample);
+        screenshot("settings-writing");
+        clickDialogText("שמירה");
+        restart();
+        assertEquals(sample, prefs.getString("context", ""));
+        assertEquals(!initial, prefs.getBoolean("auto-stop-silence", initial));
+        click("הגדרות");
+        clickDialogTextByDesc("שפות ותרגום");
+        screenshot("settings-languages");
+        clickDialogTextByDesc("סגירת הגדרות");
+    }
+
     public void testAppearanceAndNavigationPreserveDraftAndKeyboardTheme() throws Exception {
         SharedPreferences prefs = context.getSharedPreferences("dictation-options", 0);
         prefs.edit().putInt("kb-theme", 0).commit();
@@ -441,7 +459,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         edit(draft);
         click("הגדרות");
         screenshot("appearance-settings");
-        typeInDialogSearch("חיפוש בהגדרות", "כהה");
+        typeInDialogField("חיפוש בהגדרות", "כהה");
         clickDialogTextByDesc("מראה האפליקציה");
         clickDialogText("כהה");
         assertTrue(BridgeUi.nightForApp(activity));
@@ -460,7 +478,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         clickDialogTextByDesc("מנועי תמלול");
         screenshot("appearance-engines");
         clickDialogTextByDesc("חזרה להגדרות");
-        typeInDialogSearch("חיפוש בהגדרות", "בהיר");
+        typeInDialogField("חיפוש בהגדרות", "בהיר");
         clickDialogTextByDesc("מראה האפליקציה");
         clickDialogText("בהיר");
         assertFalse(BridgeUi.nightForApp(activity));
@@ -481,7 +499,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         awaitText("");
         String saved = history().toString();
         click("היסטוריה");
-        typeInDialogSearch("חיפוש בתמלולים", "SLIDES");
+        typeInDialogField("חיפוש בתמלולים", "SLIDES");
         assertEquals(saved, history().toString());
         clickDialogText(second);
         clickDialogText("פתיחה כטיוטה");
