@@ -16,16 +16,28 @@ public final class PairActivity extends Activity {
     private boolean consumed;
 
     @Override public void onCreate(Bundle state) {
+        setTheme(BridgeUi.nightForApp(this) ? R.style.TypeBridgeNight : R.style.TypeBridgeDay);
         super.onCreate(state);
         if (BridgeClient.PRIVATE_PREVIEW) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         BridgeUi ui = new BridgeUi(this);
         LinearLayout content = ui.column();
-        content.setPadding(32, 60, 32, 40);
-        content.setBackgroundColor(BridgeUi.PAPER);
+        ui.window(getWindow(), ui.dark);
+        content.setOnApplyWindowInsetsListener((v, insets) -> {
+            BridgeUi.navigationInset(v, insets);
+            v.setPadding(ui.dp(22) + insets.getSystemWindowInsetLeft(), ui.dp(22) + insets.getSystemWindowInsetTop(),
+                    ui.dp(22) + insets.getSystemWindowInsetRight(), ui.dp(20) + insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        content.setBackgroundColor(ui.paper());
         content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        content.addView(ui.text(BridgeClient.PRIVATE_PREVIEW ? "TypeBridge Preview" : "חיבור למחשב אורח", 26, BridgeUi.INK));
+        TextView title = ui.text(BridgeClient.PRIVATE_PREVIEW ? "TypeBridge Preview" : "חיבור למחשב אורח", 26, BridgeUi.INK);
+        title.setTypeface(ui.heading);
+        title.setCompoundDrawablesRelative(ui.glyph("qr", ui.accent(), 26), null, null, null);
+        title.setCompoundDrawablePadding(ui.dp(10));
+        content.addView(title);
         status = ui.text(BridgeClient.PRIVATE_PREVIEW ? "סרקו את קוד החיבור הפרטי של גרסת הבדיקה."
                 : "סרקו קוד QR כדי לחבר את הטלפון למחשב אחר. לחיבור אוטומטי למחשבים שלכם מספיק להתחבר לאותו חשבון Google.", 15, BridgeUi.MUTED);
+        status.setPadding(0, ui.dp(12), 0, ui.dp(18));
         content.addView(status);
         scanner = new DecoratedBarcodeView(this);
         scanner.setStatusText("");

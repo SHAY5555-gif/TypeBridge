@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Retain the separate Preview background and its corner marker. -->
+    <item android:drawable="@drawable/ic_launcher_monochrome" />
+</layer-list>

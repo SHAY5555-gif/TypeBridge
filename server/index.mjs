@@ -159,7 +159,10 @@ const CACHE_BUFFER_LIMIT = 16 * 1024 * 1024;
 const MAX_TEXT_DELIVERY_LENGTH = 2_000_000;
 const publicFiles = new Map([
   ['/', ['web/index.html', 'text/html; charset=utf-8']],
+  ['/theme.js', ['web/theme.js', 'text/javascript; charset=utf-8']],
   ['/receiver.js', ['web/receiver.js', 'text/javascript; charset=utf-8']],
+  ...['heebo-400', 'heebo-600', 'heebo-800', 'manrope-600', 'manrope-800'].map(name =>
+    [`/${name}.woff2`, [`web/${name}.woff2`, 'font/woff2']]),
   ['/THIRD-PARTY.txt', ['web/THIRD-PARTY.txt', 'text/plain; charset=utf-8']],
   ['/style.css', ['web/style.css', 'text/css; charset=utf-8']],
 ]);

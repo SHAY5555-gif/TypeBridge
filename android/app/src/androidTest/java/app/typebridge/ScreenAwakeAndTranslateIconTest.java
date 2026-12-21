@@ -104,6 +104,10 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
     @Override protected void tearDown() throws Exception {
         if (activity != null) {
             getInstrumentation().runOnMainSync(() -> activity.finish());
+            // onStop saves the draft. Wait for it before restoring the next test's preferences.
+            long deadline = android.os.SystemClock.elapsedRealtime() + 10000;
+            while (!activity.isDestroyed() && android.os.SystemClock.elapsedRealtime() < deadline) Thread.sleep(50);
+            assertTrue("Recording screen finished saving its draft", activity.isDestroyed());
             getInstrumentation().waitForIdleSync();
             activity = null;
         }
@@ -309,7 +313,7 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
                 Bitmap iconBmp = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
                 Canvas iconCanvas = new Canvas(iconBmp);
                 iconCanvas.drawColor(Color.WHITE);
-                BridgeUi.Icon translateIcon = new BridgeUi.Icon("translate", BridgeUi.INK, 224);
+                android.graphics.drawable.Drawable translateIcon = new BridgeUi(context).materialIcon("translate", BridgeUi.INK);
                 translateIcon.setBounds(16, 16, 240, 240);
                 translateIcon.draw(iconCanvas);
                 savePng(iconBmp, "translate_icon_closeup.png");

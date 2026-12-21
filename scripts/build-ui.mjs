@@ -28,6 +28,8 @@ const bundle = await build({
 await build({
   entryPoints: [path.join(root, 'ui-src', 'styles.css')],
   outfile: outCss,
+  loader: { '.webp': 'dataurl', '.woff2': 'file' },
+  assetNames: '[name]',
   bundle: true,
   charset: 'utf8',
   legalComments: 'none',
@@ -45,6 +47,10 @@ const notices = [...packages].sort().map(name => {
   const { version } = JSON.parse(readFileSync(path.join(base, 'package.json'), 'utf8'));
   return name + ' ' + version + '\n\n' + readFileSync(path.join(base, 'LICENSE'), 'utf8').trim();
 });
+for (const family of ['Heebo', 'Manrope']) {
+  const license = path.join(root, 'ui-src', 'assets', family.toLowerCase() + '-license.txt');
+  notices.push(family + '\n\n' + readFileSync(license, 'utf8').trim());
+}
 writeFileSync(path.join(root, 'web', 'THIRD-PARTY.txt'), notices.join('\n\n') + '\n');
 
 // Sanitize any third-party typographic dashes in bundled dependencies so repo policy holds strictly.

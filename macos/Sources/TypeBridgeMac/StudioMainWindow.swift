@@ -34,6 +34,7 @@ private final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
         case "js": mime = "text/javascript; charset=utf-8"
         case "css": mime = "text/css; charset=utf-8"
         case "png": mime = "image/png"
+        case "woff2": mime = "font/woff2"
         default: mime = "text/plain; charset=utf-8"
         }
         let resp = HTTPURLResponse(

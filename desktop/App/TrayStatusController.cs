@@ -254,16 +254,22 @@ public sealed class TrayStatusController : IDisposable
             g.DrawPath(borderPen, path);
         }
 
-        // Crisp TypeBridge monogram ("T" + bridge accent) shifted slightly top-left to leave room for badge
-        using (var tBrush = new SolidBrush(Color.FromArgb(227, 227, 227)))
+        // The diagonal arrow and rounded T leave room for the live status badge.
+        using (var tBrush = new SolidBrush(Color.White))
+        using (var crossbar = CreateRoundedRect(new RectangleF(5.6f * scale, 6f * scale, 17f * scale, 4f * scale), 1.2f * scale))
+        using (var stem = CreateRoundedRect(new RectangleF(10.6f * scale, 8f * scale, 4.2f * scale, 14.8f * scale), 1.2f * scale))
         {
-            g.FillRectangle(tBrush, 6.2f * scale, 6.8f * scale, 13.6f * scale, 3.0f * scale);
-            g.FillRectangle(tBrush, 11.4f * scale, 6.8f * scale, 3.2f * scale, 15.2f * scale);
+            g.FillPath(tBrush, crossbar);
+            g.FillPath(tBrush, stem);
         }
-        using (var arrowPen = new Pen(Color.FromArgb(197, 197, 197), 2.1f * scale) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        using (var pen = new Pen(Color.White, 1.9f * scale) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
         {
-            g.DrawLine(arrowPen, 16.5f * scale, 14.5f * scale, 21.8f * scale, 14.5f * scale);
-            g.DrawLine(arrowPen, 19.3f * scale, 11.8f * scale, 22.0f * scale, 14.5f * scale);
+            g.DrawLine(pen, 17f * scale, 17.6f * scale, 22.2f * scale, 12.4f * scale);
+            g.DrawLines(pen, new[] {
+                new PointF(18.4f * scale, 12.4f * scale),
+                new PointF(22.2f * scale, 12.4f * scale),
+                new PointF(22.2f * scale, 16.2f * scale),
+            });
         }
 
         // High-contrast bottom-right status badge

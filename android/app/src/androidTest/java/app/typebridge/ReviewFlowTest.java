@@ -351,6 +351,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
             assertTrue(engine.getText().toString().contains("ElevenLabs Scribe v3"));
         });
         click("הגדרות");
+        clickDialogTextByDesc("מנועי תמלול");
         long until = System.currentTimeMillis() + 6000;
         boolean foundAll = false;
         while (System.currentTimeMillis() < until && !foundAll) {
@@ -399,6 +400,95 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         fail("Dialog description unavailable: " + desc);
     }
 
+    private void typeInDialogSearch(String hint, String value) throws Exception {
+        long until = android.os.SystemClock.elapsedRealtime() + 6000;
+        while (android.os.SystemClock.elapsedRealtime() < until) {
+            AccessibilityNodeInfo root = getInstrumentation().getUiAutomation().getRootInActiveWindow();
+            if (root != null) for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(hint)) {
+                if (!node.isEditable()) continue;
+                android.os.Bundle args = new android.os.Bundle();
+                args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+                assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
+                getInstrumentation().waitForIdleSync();
+                return;
+            }
+            Thread.sleep(60);
+        }
+        fail("Search field not found: " + hint);
+    }
+
+    private void assertSystemBarContrast(boolean night) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return;
+        getInstrumentation().runOnMainSync(() -> {
+            int status = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+            int navigation = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            int appearance = activity.getWindow().getInsetsController().getSystemBarsAppearance();
+            assertEquals(night ? 0 : status, appearance & status);
+            android.view.WindowInsets bars = activity.getWindow().getDecorView().getRootWindowInsets();
+            boolean taskbar = android.os.Build.VERSION.SDK_INT >= 35 && bars != null
+                    && bars.getInsets(android.view.WindowInsets.Type.tappableElement()).bottom > 0
+                    && bars.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom > 0;
+            boolean systemNight = (activity.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            assertEquals((taskbar ? systemNight : night) ? 0 : navigation, appearance & navigation);
+        });
+    }
+
+    public void testAppearanceAndNavigationPreserveDraftAndKeyboardTheme() throws Exception {
+        SharedPreferences prefs = context.getSharedPreferences("dictation-options", 0);
+        prefs.edit().putInt("kb-theme", 0).commit();
+        String draft = "ניפגש ביום חמישי בשעה עשר.";
+        edit(draft);
+        click("הגדרות");
+        screenshot("appearance-settings");
+        typeInDialogSearch("חיפוש בהגדרות", "כהה");
+        clickDialogTextByDesc("מראה האפליקציה");
+        clickDialogText("כהה");
+        assertTrue(BridgeUi.nightForApp(activity));
+        assertEquals(0, prefs.getInt("kb-theme", -1));
+        assertEquals(draft, text());
+        restart();
+        assertTrue(BridgeUi.nightForApp(activity));
+        assertEquals(draft, text());
+        assertSystemBarContrast(true);
+        screenshot("appearance-draft");
+        click("מקור ופרטים");
+        clickDialogText("חזרה לטיוטה");
+        assertEquals(draft, text());
+        click("הגדרות");
+        screenshot("appearance-settings-dark");
+        clickDialogTextByDesc("מנועי תמלול");
+        screenshot("appearance-engines");
+        clickDialogTextByDesc("חזרה להגדרות");
+        typeInDialogSearch("חיפוש בהגדרות", "בהיר");
+        clickDialogTextByDesc("מראה האפליקציה");
+        clickDialogText("בהיר");
+        assertFalse(BridgeUi.nightForApp(activity));
+        getInstrumentation().waitForIdleSync();
+        assertSystemBarContrast(false);
+        assertEquals(draft, text());
+    }
+
+    public void testHistorySearchIsLocalAndOpeningResultRetainsOtherDrafts() throws Exception {
+        context.getSharedPreferences("dictation-options", 0).edit().putBoolean(TranscriptHistory.RETAIN_TEXT, true).commit();
+        String first = "ניפגש ביום חמישי בשעה עשר.";
+        String second = "Please review the slides.";
+        edit(first);
+        click("תמלול חדש");
+        awaitText("");
+        edit(second);
+        click("תמלול חדש");
+        awaitText("");
+        String saved = history().toString();
+        click("היסטוריה");
+        typeInDialogSearch("חיפוש בתמלולים", "SLIDES");
+        assertEquals(saved, history().toString());
+        clickDialogText(second);
+        clickDialogText("פתיחה כטיוטה");
+        awaitText(second);
+        assertEquals(first, history().getJSONObject(1).getString("text"));
+    }
+
     public void testReviewRewriteUndoFailureAndExplicitSend() throws Exception {
         context.getSharedPreferences("dictation-options",0).edit().putBoolean(TranscriptHistory.RETAIN_TEXT,true).commit();
         screenshot("review-home");
@@ -413,7 +503,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         edit("אני אה אני רוצה לשלוח את זה מחר אולי."); click("ליטוש הניסוח");
         awaitText("אני רוצה לשלוח את זה מחר, אולי.");
         screenshot("review-hebrew");
-        getInstrumentation().runOnMainSync(()->activity.finish()); getInstrumentation().waitForIdleSync(); launch();
+        restart();
         assertEquals("אני רוצה לשלוח את זה מחר, אולי.",text());
         click("ביטול הליטוש"); awaitText("אני אה אני רוצה לשלוח את זה מחר אולי.");
         edit("FAIL: keep my unsent draft"); click("ליטוש הניסוח");
@@ -435,8 +525,9 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
     private JSONArray history() throws Exception {
         return new JSONArray(context.getSharedPreferences("draft",0).getString("history","[]"));
     }
-    private void restart() {
-        getInstrumentation().runOnMainSync(()->activity.finish()); getInstrumentation().waitForIdleSync(); launch();
+    private void restart() throws InterruptedException {
+        finishAndAwaitDraft();
+        launch();
     }
     private void awaitEnabled(String name) throws Exception {
         long until=System.currentTimeMillis()+6000; final boolean[] enabled={false};
@@ -731,6 +822,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         for (boolean keep : new boolean[]{false, true}) {
             if (keep) {
                 click("הגדרות");
+                clickDialogTextByDesc("שמירה במכשיר");
                 clickDialogText("שמירת עותק מקומי של הקלטות חדשות");
                 clickDialogTextByDesc("סגירת הגדרות");
             }
@@ -777,6 +869,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         restart();
         assertEquals("טיוטה שעוד לא נשלחה", text());
         click("הגדרות");
+        clickDialogTextByDesc("שמירה במכשיר");
         clickDialogText("שמירת היסטוריית תמלולים במכשיר הזה");
         clickDialogTextByDesc("סגירת הגדרות");
         edit(retained);
@@ -785,6 +878,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         assertEquals(retained, history().getJSONObject(0).getString("text"));
 
         click("הגדרות");
+        clickDialogTextByDesc("שמירה במכשיר");
         clickDialogText("שמירת היסטוריית תמלולים במכשיר הזה");
         clickDialogTextByDesc("סגירת הגדרות");
         restart();

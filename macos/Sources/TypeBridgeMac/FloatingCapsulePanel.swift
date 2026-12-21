@@ -20,7 +20,7 @@ public final class FloatingCapsulePanel: NSPanel {
     public var remoteTargetLabel: String = ""
 
     private let shellView = NSView()
-    private let statusDot = NSView()
+    private let idleHandle = NSView()
     private let timerLabel = NSTextField(labelWithString: "0:00")
     private let livePreviewLabel = NSTextField(labelWithString: "")
     private let subLabel = NSTextField(labelWithString: "")
@@ -62,10 +62,10 @@ public final class FloatingCapsulePanel: NSPanel {
         shellView.layer?.cornerRadius = 5.5
         contentView = shellView
 
-        statusDot.wantsLayer = true
-        statusDot.layer?.backgroundColor = NSColor(calibratedWhite: 0.85, alpha: 1.0).cgColor
-        statusDot.layer?.cornerRadius = 2.5
-        shellView.addSubview(statusDot)
+        idleHandle.wantsLayer = true
+        idleHandle.layer?.backgroundColor = NSColor(calibratedWhite: 0.85, alpha: 1.0).cgColor
+        idleHandle.layer?.cornerRadius = 1
+        shellView.addSubview(idleHandle)
 
         for _ in 0..<MacAudioRecorder.barCount {
             let v = NSView()
@@ -116,14 +116,19 @@ public final class FloatingCapsulePanel: NSPanel {
         button.action = action
         button.isBordered = false
         button.wantsLayer = true
-        button.layer?.cornerRadius = 11
-        button.layer?.backgroundColor = (primary
-            ? NSColor(calibratedWhite: 0.28, alpha: 1.0)
-            : NSColor(calibratedWhite: 0.16, alpha: 1.0)).cgColor
+        button.layer?.cornerRadius = 14
+        button.layer?.backgroundColor = (primary ? Self.textPrimary : NSColor(white: 0.16, alpha: 1)).cgColor
+        let tint = primary ? NSColor(white: 0.08, alpha: 1) : Self.textPrimary
+        let symbol = primary ? "stop.fill" : "xmark"
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        button.imagePosition = .imageLeading
+        button.contentTintColor = tint
+        button.setAccessibilityLabel(button.title)
         let titleAttr = NSAttributedString(
             string: button.title,
             attributes: [
-                .foregroundColor: primary ? Self.textPrimary : Self.textMuted,
+                .foregroundColor: tint,
                 .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
             ]
         )
@@ -293,7 +298,7 @@ public final class FloatingCapsulePanel: NSPanel {
     private func applyState(_ state: FloatingCapsuleState) {
         currentState = state
         let hideAll = {
-            self.statusDot.isHidden = true
+            self.idleHandle.isHidden = true
             self.timerLabel.isHidden = true
             self.livePreviewLabel.isHidden = true
             self.subLabel.isHidden = true
@@ -313,8 +318,8 @@ public final class FloatingCapsulePanel: NSPanel {
             width = 44
             height = 11
             radius = 5.5
-            statusDot.isHidden = false
-            statusDot.frame = NSRect(x: 19.5, y: 3, width: 5, height: 5)
+            idleHandle.isHidden = false
+            idleHandle.frame = NSRect(x: 12, y: 4.5, width: 20, height: 2)
 
         case .recording:
             let hasLive = !livePreviewLabel.stringValue.isEmpty
@@ -327,7 +332,7 @@ public final class FloatingCapsulePanel: NSPanel {
 
             if hasLive {
                 livePreviewLabel.isHidden = false
-                livePreviewLabel.frame = NSRect(x: 84, y: height - 24, width: width - 210, height: 18)
+                livePreviewLabel.frame = NSRect(x: 84, y: height - 24, width: width - 230, height: 18)
             }
 
             let waveY: CGFloat = hasLive ? 31 : 32
@@ -338,12 +343,12 @@ public final class FloatingCapsulePanel: NSPanel {
             }
 
             subLabel.isHidden = false
-            subLabel.frame = NSRect(x: 80, y: 6, width: width - 204, height: 15)
+            subLabel.frame = NSRect(x: 80, y: 6, width: width - 224, height: 15)
 
             cancelButton.isHidden = false
             stopButton.isHidden = false
-            cancelButton.frame = NSRect(x: width - 118, y: (height - 24) / 2, width: 48, height: 24)
-            stopButton.frame = NSRect(x: width - 64, y: (height - 24) / 2, width: 48, height: 24)
+            cancelButton.frame = NSRect(x: width - 140, y: (height - 28) / 2, width: 60, height: 28)
+            stopButton.frame = NSRect(x: width - 74, y: (height - 28) / 2, width: 60, height: 28)
 
         case .processing, .feedback:
             width = 330

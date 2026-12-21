@@ -673,7 +673,7 @@ final class LanguageCatalog {
         LinearLayout root = ui.column();
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(14));
-        root.setBackgroundColor(BridgeUi.PAPER);
+        root.setBackgroundColor(ui.paper());
 
         TextView title = ui.text(titleText, 20, BridgeUi.INK);
         title.setTypeface(ui.medium);
@@ -780,7 +780,7 @@ final class LanguageCatalog {
                     boolean selected = entry.code.equalsIgnoreCase(normalizedCurrent);
                     LinearLayout item = ui.row();
                     item.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
-                    item.setBackground(ui.surface(selected ? BridgeUi.LAVENDER : Color.WHITE, 12));
+                    item.setBackground(ui.surface(selected ? ui.subtle() : ui.card(), 12));
                     item.setOnClickListener(v -> {
                         dialog.dismiss();
                         onSelected.accept(entry.code);
