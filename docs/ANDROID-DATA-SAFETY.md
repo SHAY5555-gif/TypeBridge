@@ -13,3 +13,9 @@ Version 0.11.5, package `com.typebridge.mobile`, December 16, 2026. Scope is the
 The Android manifest adds network-state access for the ML Kit translation library and the package-specific AndroidX signature permission for internal receivers. No new runtime permission is required. Compare the signed bundle against the prior store package before upload.
 
 Before distribution beyond internal testing, reconcile the live policy and account deletion URL, actual provider contracts, optional and required collection, sharing, encryption and retention with the app-wide Play form. Keep separate evidence for [Google Play Data safety](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en) and [ML Kit Android data disclosure](https://developers.google.com/ml-kit/android-data-disclosure). This document records the review in source. It does not publish a policy or change the Play form.
+
+## AI strip Preview assessment
+
+The optional agent path receives user-directed text from an authorized computer and hands it to the current editor. The return channel carries ephemeral pairing material, availability and result codes. No editor text, microphone audio, persistent history, clipboard copies, telemetry or cloud provider calls are part of that operation. Existing voice, rewrite and translation disclosures still apply when those tools are used.
+
+The new provider requires the caller to hold Android's DUMP permission and run as the shell. The keyboard does not request DUMP for itself. The socket is local to the device, and the bundled adapter selects one USB transport. Review other authorized debugging transports, editor metadata limitations, the target app's data handling and the signed manifest before any store submission. This Preview does not change the published Play form.

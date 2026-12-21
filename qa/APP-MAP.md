@@ -36,6 +36,21 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - IME-119 [VERIFIED 2026-12-19] Move from an unfinished syllable to a password field. No candidates carry over. Letters and punctuation stay literal there. Return to a regular editor and confirm Chinese composition still works.
 - IME-120 [VERIFIED 2026-12-19] Swipe horizontally through Pinyin suggestions. The row scrolls without inserting anything. Tap a visible alternative and verify a single insertion.
 
+## AI mode and direct input
+
+Reach the keyboard from a disposable text field. Open keyboard settings and select AI. For local input tests use the separately enabled agent switch, a trusted test host and the instrumentation-only editor.
+
+- IME-121 [VERIFIED 2026-12-21] In the typing-language row select AI beside Hebrew, English and Chinese. Only the recording toolbar remains above system navigation, including with voice translation enabled.
+- IME-122 [VERIFIED 2026-12-21] Select Chinese, open AI mode, close and reopen the editor, then tap the keyboard icon on the AI chip. Type nihao and press space. Confirm 你好 without changing the spoken or target language.
+- IME-123 [VERIFIED 2026-12-21] Hold the AI tools button to enter strip mode. A short tap on the same button still opens the writing tools. Close tools and settings separately and confirm that only the strip returns.
+- IME-124 [VERIFIED 2026-12-21] Enable the optional AI choice on the globe. Cycle to the strip, return to the previous layout and advance to Hebrew. With the option off the normal language order is unchanged.
+- IME-125 [VERIFIED 2026-12-21] With AI selected and hardware keyboard suppression on, focus an ordinary field. The strip and recording controls stay available, without a global settings change.
+- IME-126 [VERIFIED 2026-12-21] While in AI mode dictate synthetic Hebrew, then repeat with translation to Mandarin. The partial transcript, cancel, stop and final text work without a second row. Incoming agent input is blocked during capture.
+- IME-127 [VERIFIED 2026-12-21] With the agent switch off, refuse a local input session. Enable it in AI mode and insert one mixed string into the isolated editor that refuses accessibility edits. Confirm one commit and zero submit actions. Leave AI and confirm revocation.
+- IME-128 [VERIFIED 2026-12-21] Use a fresh field, a selection and a mid-string cursor. Confirm exact text and cursor placement. Switch fields before committing, hide the strip, and try a password, verification code and private field. No stale or sensitive write is allowed.
+- IME-129 [VERIFIED 2026-12-21] Give the synthetic editor a length limit or make it reject input. Keep the result distinct from independent verification. Do not retry, submit, paste or type digits separately.
+- IME-130 [VERIFIED 2026-12-21] Choose AI and a regular layout in the Android subtype picker. Verify the right layout on reopening without changing the active keyboard.
+
 ## Voice translation and offline language packs
 
 - TRN-101 [VERIFIED 2026-12-16] Enable translation, reopen the input field, then turn it off. The banner and toolbar selection agree after every transition.
@@ -96,3 +111,5 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - FLOW-106 [VERIFIED 2026-12-16] On a phone, fail over before sending a request to the protected standby address. Check the server version and repeat the request directly.
 - FLOW-107 [VERIFIED 2026-12-16] Use the phone keyboard to type hello in a temporary language filter. Ask AI to translate it to Mandarin. One greeting appears and the keyboard returns.
 - FLOW-108 [VERIFIED 2026-12-16] Over build 40, install a QA update with the previous Android implementation and a higher version code. Check drafts, history, settings, recordings and retry state after relaunch.
+- FLOW-112 [VERIFIED 2026-12-21] Route complete Unicode strings from a Mac test client over an isolated link to the Android test editor. Check the final digest, cursor and exact count across 100 warm requests.
+- FLOW-113 [VERIFIED 2026-12-21] Exercise the native mirror accessory with three simulated device windows. Reject unfocused, cancelled and overlapping writes and ensure one request reaches each intended destination.

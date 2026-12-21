@@ -30,6 +30,42 @@ public final class BridgeKeyboard extends InputMethodService {
     private int lastInsetLeft;
     private int lastInsetRight;
     private int lastInsetBottom;
+    private final AgentEditor agent = new AgentEditor();
+    private boolean composing;
+    private boolean editorVisible;
+
+    boolean agentEnabled() { return agent.enabled(); }
+
+    void enableAgent(boolean enabled) {
+        agent.setEnabled(enabled && keyboardView != null && keyboardView.isAiStrip());
+        updateAgent(false);
+    }
+
+    void keyboardStateChanged(KeyboardInputView view) {
+        if (view != keyboardView) return;
+        if (!view.isAiStrip()) enableAgent(false);
+        else updateAgent(false);
+    }
+
+    private void updateAgent(boolean newEditor) {
+        if (!agent.enabled()) return;
+        boolean visible = editorVisible && keyboardView != null && keyboardView.isShown() && isInputViewShown();
+        boolean blocked = composing || keyboardView == null || keyboardView.agentInputBusy();
+        agent.update(this, newEditor, visible, blocked);
+    }
+
+    private boolean wantsAiStrip() {
+        return getSharedPreferences("dictation-options", MODE_PRIVATE).getBoolean("kb-ai-strip", false);
+    }
+
+    @Override public boolean onEvaluateInputViewShown() {
+        return wantsAiStrip() || super.onEvaluateInputViewShown();
+    }
+
+    @Override public boolean onShowInputRequested(int flags, boolean configChange) {
+        // A mirrored phone can have a hardware keyboard. The strip has no letter keys to suppress.
+        return wantsAiStrip() || super.onShowInputRequested(flags, configChange);
+    }
 
     boolean canReceiveCloudText() {
         EditorInfo editor = getCurrentInputEditorInfo();
@@ -117,6 +153,7 @@ public final class BridgeKeyboard extends InputMethodService {
     @SuppressWarnings("deprecation")
     private static String subtypeLanguage(InputMethodSubtype subtype) {
         if (subtype == null || !"keyboard".equals(subtype.getMode())) return "";
+        if (subtype.containsExtraValueKey("TypeBridgeAiStrip")) return "ai";
         String tag = subtype.getLanguageTag();
         // Installed keyboards can still have the legacy locale-only subtypes in method.xml.
         if (tag.isEmpty()) tag = subtype.getLocale().replace('_', '-');
@@ -153,17 +190,29 @@ public final class BridgeKeyboard extends InputMethodService {
         }
     }
 
+    @Override public void onStartInput(EditorInfo info, boolean restarting) {
+        super.onStartInput(info, restarting);
+        composing = false;
+        editorVisible = false;
+        updateAgent(true);
+    }
+
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         Window imeWin = currentImeWindow();
         if (panel != null) panel.setExplicitHostWindow(imeWin);
         if (keyboardView != null) keyboardView.onEditorStarted(info);
+        editorVisible = true;
+        updateAgent(true);
+        if (root != null) root.post(() -> updateAgent(false));
         applySafePaddingAndTheme();
         if (root != null) root.requestApplyInsets();
     }
 
     @Override public void onUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart, int newSelEnd, int candidatesStart, int candidatesEnd) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
+        composing = candidatesStart >= 0 && candidatesEnd > candidatesStart;
+        updateAgent(false);
         if (keyboardView != null) keyboardView.onSelectionUpdated(newSelStart, newSelEnd);
     }
 
@@ -313,6 +362,7 @@ public final class BridgeKeyboard extends InputMethodService {
             voiceContainer.setVisibility(View.GONE);
             keyboardView.setVisibility(View.VISIBLE);
         }
+        updateAgent(true);
         applySafePaddingAndTheme();
     }
 
@@ -325,7 +375,15 @@ public final class BridgeKeyboard extends InputMethodService {
         if (panel != null) { panel.dispose(); panel = null; }
     }
 
+    @Override public void onFinishInputView(boolean finishingInput) {
+        editorVisible = false;
+        updateAgent(true);
+        super.onFinishInputView(finishingInput);
+    }
+
     @Override public void onWindowHidden() {
+        editorVisible = false;
+        updateAgent(true);
         if (keyboardView != null) keyboardView.stopBackspaceRepeat();
         boolean nonInteractive = !ScreenRecordingGuard.isDeviceInteractive(this)
                 || ScreenRecordingGuard.isKeyguardLocked(this);
@@ -343,6 +401,8 @@ public final class BridgeKeyboard extends InputMethodService {
     }
 
     @Override public void onFinishInput() {
+        editorVisible = false;
+        updateAgent(true);
         if (keyboardView != null) {
             keyboardView.stopBackspaceRepeat();
             keyboardView.cancelPinyin();
@@ -359,6 +419,7 @@ public final class BridgeKeyboard extends InputMethodService {
     @Override public boolean onEvaluateFullscreenMode() { return false; }
 
     @Override public void onDestroy() {
+        enableAgent(false);
         disposeChildren();
         super.onDestroy();
     }

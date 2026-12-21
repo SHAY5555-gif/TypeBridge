@@ -102,6 +102,120 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         }
     }
 
+    public void testAiStripPreservesTypingLanguageAndRecordingControls() throws Throwable {
+        PinyinLexicon.load(context());
+        runTestOnUiThread(() -> {
+            var prefs = context().getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+            var original = prefs.getAll();
+            prefs.edit().putInt("kb-lang", 2).putBoolean("kb-pinyin", true)
+                    .putBoolean("kb-ai-strip", false).putString("kb-system-language", "zh")
+                    .putInt("mode", 1).putString("target-code", "zh").apply();
+            Host host = new Host(context());
+            var keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+            try {
+                assertTrue(keyboard.isKeyContainerVisible());
+                keyboard.openInlineSettings();
+                press(keyboard, "מצב AI ללא מקשים");
+                assertTrue(keyboard.isAiStrip());
+                assertEquals(2, prefs.getInt("kb-lang", -1));
+                assertEquals(1, prefs.getInt("mode", -1));
+                assertNull(find(keyboard, "n"));
+                for (boolean active : new boolean[]{false, true, false}) {
+                    keyboard.simulateRecordingVisualForPreview(active);
+                    assertFalse(keyboard.isKeyContainerVisible());
+                    int width = Math.round(320 * context().getResources().getDisplayMetrics().density);
+                    keyboard.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                    keyboard.layout(0, 0, width, keyboard.getMeasuredHeight());
+                    int visible = 0;
+                    for (int i = 0; i < keyboard.getChildCount(); i++) {
+                        if (keyboard.getChildAt(i).getVisibility() == View.VISIBLE) visible++;
+                    }
+                    assertEquals(1, visible);
+                    assertEquals(keyboard.getPaddingTop() + keyboard.getChildAt(0).getHeight()
+                            + keyboard.getPaddingBottom(), keyboard.getHeight());
+                    assertEquals(active, keyboard.agentInputBusy());
+                }
+                press(keyboard, "כלי AI");
+                assertEquals(KeyboardInputView.PanelMode.AI, keyboard.currentPanelMode());
+                assertTrue(keyboard.agentInputBusy());
+                keyboard.setPanelMode(KeyboardInputView.PanelMode.KEYS);
+                assertFalse(keyboard.isKeyContainerVisible());
+                keyboard.dispose();
+                keyboard = new KeyboardInputView(host, () -> {}, () -> {}, () -> {});
+                keyboard.onSystemLanguage("zh");
+                keyboard.onEditorStarted(host.info);
+                assertTrue(keyboard.isAiStrip());
+                assertFalse(keyboard.isKeyContainerVisible());
+                press(keyboard, "חזרה למקלדת 中文 · 拼音", "n", "i", "h", "a", "o", "中文 · 拼音");
+                assertEquals("你好", host.editor.getText().toString());
+                keyboard.onSystemLanguage("ai");
+                assertFalse(keyboard.isKeyContainerVisible());
+                keyboard.onSystemLanguage("he");
+                assertTrue(keyboard.isKeyContainerVisible());
+                press(keyboard, "ש");
+                assertEquals("你好ש", host.editor.getText().toString());
+                assertTrue(find(keyboard, "כלי AI").performLongClick());
+                assertTrue(keyboard.isAiStrip());
+            } finally {
+                keyboard.dispose();
+                var restore = prefs.edit();
+                for (String key : new String[]{"kb-lang", "kb-pinyin", "kb-system-language", "kb-ai-strip", "mode", "target-code"}) {
+                    Object saved = original.get(key);
+                    if (saved instanceof Integer i) restore.putInt(key, i);
+                    else if (saved instanceof Boolean v) restore.putBoolean(key, v);
+                    else if (saved instanceof String s) restore.putString(key, s);
+                    else restore.remove(key);
+                }
+                restore.apply();
+            }
+        });
+    }
+
+    public void testAgentOnlyCommitsFinalTextOnceAndNeverSubmits() throws Throwable {
+        runTestOnUiThread(() -> {
+            Host host = new Host(context());
+            host.info.packageName = "example.test";
+            assertTrue(AgentEditor.permitted(host.info));
+            host.info.hintText = "Verification code";
+            assertFalse(AgentEditor.permitted(host.info));
+            host.info.hintText = "מספר כרטיס אשראי";
+            assertFalse(AgentEditor.permitted(host.info));
+            host.info.hintText = "验证码";
+            assertFalse(AgentEditor.permitted(host.info));
+            host.info.hintText = null;
+            host.info.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+            assertFalse(AgentEditor.permitted(host.info));
+            host.info.imeOptions = 0;
+            for (int type : new int[]{InputType.TYPE_NULL, InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE,
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD}) {
+                host.info.inputType = type;
+                assertFalse(AgentEditor.permitted(host.info));
+            }
+            host.editor.setText("ABCD");
+            host.editor.setSelection(1, 3);
+            String value = "测试10 שָׁלוֹם 𠮷 👩🏽‍💻 e\u0301";
+            assertEquals("COMMIT_ACCEPTED", AgentEditor.commit(host.connection, value));
+            assertEquals("A" + value + "D", host.editor.getText().toString());
+            assertEquals(1 + value.length(), host.editor.getSelectionStart());
+            for (String bad : new String[]{"", "a\nb", "10\r", "\t", "ok\u2028", "\u0000"}) {
+                assertEquals("REJECTED", AgentEditor.commit(host.connection, bad));
+            }
+            int[] attempts = {0};
+            var reject = new android.view.inputmethod.InputConnectionWrapper(host.connection, false) {
+                @Override public boolean commitText(CharSequence text, int position) {
+                    ++attempts[0];
+                    return false;
+                }
+                @Override public boolean performEditorAction(int action) { fail("Never submit"); return false; }
+            };
+            assertEquals("REJECTED", AgentEditor.commit(reject, "测试10"));
+            assertEquals(1, attempts[0]);
+            assertEquals("A" + value + "D", host.editor.getText().toString());
+        });
+    }
+
     public void testPinyinSpaceKeepsUnfinishedSyllableAndLatinIsExplicit() throws Throwable {
         PinyinLexicon.load(context());
         runTestOnUiThread(() -> {

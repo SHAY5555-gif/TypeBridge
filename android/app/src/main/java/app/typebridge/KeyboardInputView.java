@@ -142,6 +142,7 @@ final class KeyboardInputView extends LinearLayout {
     private final LinearLayout idleHeaderRow;
     private final LinearLayout voiceHeaderRow;
     private final ImageButton gridLauncherBtn;
+    private final Button aiKeyboard;
     private final ImageButton headerSettingsBtn;
     private final ImageButton headerClipboardBtn;
     private final ImageButton headerTranslateBtn;
@@ -169,6 +170,9 @@ final class KeyboardInputView extends LinearLayout {
 
     private Mode mode = Mode.HEBREW;
     private Mode lastLetterMode = Mode.HEBREW;
+    // The strip is a presentation choice, never a language for speech, translation or Pinyin.
+    private boolean aiStrip;
+    private boolean advancePastStrip;
     private PanelMode panelMode = PanelMode.KEYS;
     private BridgeUi.GboardPalette palette;
     private boolean shifted = false;
@@ -294,6 +298,7 @@ final class KeyboardInputView extends LinearLayout {
         mode = savedLang == 1 ? Mode.ENGLISH : savedLang == 2 && pinyinEnabled() ? Mode.PINYIN : Mode.HEBREW;
         if (pinyinEnabled()) loadPinyin();
         lastLetterMode = mode;
+        aiStrip = options.getBoolean("kb-ai-strip", false);
 
         setOrientation(VERTICAL);
         setPadding(dp(3), dp(2), dp(3), dp(4));
@@ -313,6 +318,24 @@ final class KeyboardInputView extends LinearLayout {
             setPanelMode(panelMode == PanelMode.KEYS ? PanelMode.ACCESS_GRID : PanelMode.KEYS);
         });
         idleHeaderRow.addView(gridLauncherBtn, new LayoutParams(dp(36), dp(36)));
+
+        aiKeyboard = new Button(ime);
+        aiKeyboard.setText("AI");
+        aiKeyboard.setTextSize(12);
+        aiKeyboard.setTypeface(ui.medium);
+        aiKeyboard.setSingleLine();
+        aiKeyboard.setGravity(Gravity.CENTER);
+        aiKeyboard.setPadding(dp(6), 0, dp(6), 0);
+        aiKeyboard.setStateListAnimator(null);
+        aiKeyboard.setOnClickListener(v -> {
+            performHaptic();
+            selectTypingMode(lastLetterMode);
+            advancePastStrip = true;
+        });
+        aiKeyboard.setOnLongClickListener(v -> { showImePicker(); return true; });
+        LayoutParams keyboardLayout = new LayoutParams(dp(54), dp(34));
+        keyboardLayout.setMarginStart(dp(4));
+        idleHeaderRow.addView(aiKeyboard, keyboardLayout);
 
         FrameLayout centerSlot = new FrameLayout(ime);
         idleIconsGroup = new LinearLayout(ime);
@@ -346,6 +369,12 @@ final class KeyboardInputView extends LinearLayout {
         headerAiBtn = headerIconButton("כלי AI", v -> {
             performHaptic();
             setPanelMode(panelMode == PanelMode.AI ? PanelMode.KEYS : PanelMode.AI);
+        });
+        headerAiBtn.setOnLongClickListener(v -> {
+            performHaptic();
+            if (aiStrip) selectTypingMode(lastLetterMode);
+            else selectAiStrip();
+            return true;
         });
         idleIconsGroup.addView(new Space(ime), new LayoutParams(0, 1, 1f));
         for (ImageButton btn : new ImageButton[]{headerClipboardBtn, headerTranslateBtn, headerPolishBtn, headerAiBtn, headerSettingsBtn}) {
@@ -550,6 +579,13 @@ final class KeyboardInputView extends LinearLayout {
         return keyContainer.getVisibility() == VISIBLE;
     }
 
+    boolean isAiStrip() { return aiStrip; }
+
+    boolean agentInputBusy() {
+        return disposed || !aiStrip || panelMode != PanelMode.KEYS || recording || busy
+                || commandSource != null || !pinyin.isEmpty() || !pendingScreenOffTranscript.isEmpty();
+    }
+
     void openInlineSettings() {
         setVisibility(VISIBLE);
         setPanelMode(PanelMode.SETTINGS);
@@ -575,26 +611,40 @@ final class KeyboardInputView extends LinearLayout {
 
     void onSystemLanguage(String language) {
         Mode target = typingMode(language);
-        if (target == null) return;
+        boolean strip = "ai".equals(language);
+        if (target == null && !strip) return;
         String previous = options.getString("kb-system-language", "");
         // Android can keep reporting its default subtype after a manual globe change.
         // Only a new selection should override the user's saved layout.
         if (language.equals(previous)) return;
         options.edit().putString("kb-system-language", language).apply();
-        if ((!previous.isEmpty() || target == Mode.PINYIN) && target != lastLetterMode) {
-            applyTypingMode(target);
+        if (strip) {
+            if (!aiStrip) applyTypingMode(lastLetterMode, true);
+        } else if ((!previous.isEmpty() || target == Mode.PINYIN && !aiStrip)
+                && (aiStrip || target != lastLetterMode)) {
+            applyTypingMode(target, false);
         }
     }
 
+    private void selectAiStrip() {
+        applyTypingMode(lastLetterMode, true);
+        if (ime instanceof BridgeKeyboard service) service.syncPickerLanguage("ai");
+    }
+
     private void selectTypingMode(Mode target) {
-        applyTypingMode(target);
+        applyTypingMode(target, false);
         if (ime instanceof BridgeKeyboard service) service.syncPickerLanguage(typingLanguage(target));
     }
 
-    private void applyTypingMode(Mode target) {
+    private void applyTypingMode(Mode target, boolean strip) {
         cancelPinyin();
+        dismissKeyPreview();
+        dismissQuickPunct();
+        aiStrip = strip;
+        advancePastStrip = false;
         mode = lastLetterMode = target;
-        var edit = options.edit().putInt("kb-lang", target == Mode.PINYIN ? 2 : target == Mode.ENGLISH ? 1 : 0);
+        var edit = options.edit().putBoolean("kb-ai-strip", strip)
+                .putInt("kb-lang", target == Mode.PINYIN ? 2 : target == Mode.ENGLISH ? 1 : 0);
         if (target == Mode.PINYIN && !pinyinEnabled()) {
             edit.putBoolean("kb-pinyin", true);
             loadPinyin();
@@ -602,7 +652,7 @@ final class KeyboardInputView extends LinearLayout {
         edit.apply();
         capsLock = false;
         syncEnglishAutoCaps();
-        if (panelMode != PanelMode.KEYS) setPanelMode(PanelMode.KEYS);
+        setPanelMode(PanelMode.KEYS);
         rebuildKeys();
     }
 
@@ -696,7 +746,7 @@ final class KeyboardInputView extends LinearLayout {
         dismissQuickPunct();
         if (next == PanelMode.KEYS) {
             inlineHost.setVisibility(GONE);
-            keyContainer.setVisibility(VISIBLE);
+            keyContainer.setVisibility(aiStrip && commandSource == null ? GONE : VISIBLE);
         } else {
             int lockH = keyContainer.getHeight() > dp(120) ? keyContainer.getHeight() : expectedKeysHeightPx();
             ViewGroup.LayoutParams lp = inlineHost.getLayoutParams();
@@ -744,7 +794,7 @@ final class KeyboardInputView extends LinearLayout {
         commandBar.setVisibility(custom && !composing ? VISIBLE : GONE);
         boolean translating = options.getInt("mode", 0) == 1;
         String targetName = LanguageCatalog.shortLabel(LanguageCatalog.getTargetLanguage(options));
-        translationBanner.setVisibility(translating && !custom && panelMode == PanelMode.KEYS ? VISIBLE : GONE);
+        translationBanner.setVisibility(translating && !aiStrip && !custom && panelMode == PanelMode.KEYS ? VISIBLE : GONE);
         translationBanner.setEnabled(!voiceStripActive);
         translationBanner.setBackground(pillSurface(palette.modKeyBg, 0, 16));
         translationBanner.setTextColor(palette.label);
@@ -758,6 +808,18 @@ final class KeyboardInputView extends LinearLayout {
         voiceHeaderRow.setVisibility(voiceStripActive ? VISIBLE : GONE);
 
         boolean drawerOpen = panelMode != PanelMode.KEYS;
+        aiKeyboard.setVisibility(aiStrip ? VISIBLE : GONE);
+        if (ime instanceof BridgeKeyboard service) service.keyboardStateChanged(this);
+        if (aiStrip) {
+            boolean armed = ime instanceof BridgeKeyboard service && service.agentEnabled();
+            int color = armed ? palette.actionKeyFg : palette.label;
+            aiKeyboard.setTextColor(color);
+            aiKeyboard.setBackground(pillSurface(armed ? palette.actionKeyBg : palette.modKeyBg, 0, 17));
+            Drawable keyboard = ui.materialIcon("keyboard", color);
+            keyboard.setBounds(0, 0, dp(18), dp(18));
+            aiKeyboard.setCompoundDrawables(keyboard, null, null, null);
+            aiKeyboard.setContentDescription((armed ? "קלט מהסוכן פעיל. " : "") + "חזרה למקלדת " + spaceLabel());
+        }
         styleHeaderCircleButton(gridLauncherBtn, drawerOpen ? "chevron_down" : "grid", drawerOpen, true);
         styleHeaderCircleButton(headerClipboardBtn, "clipboard", panelMode == PanelMode.CLIPBOARD, false);
         styleHeaderCircleButton(headerTranslateBtn, "translate", options.getInt("mode", 0) == 1, false);
@@ -772,6 +834,7 @@ final class KeyboardInputView extends LinearLayout {
         int recMode = options.getInt("mode", 0);
         String spokenShort = LanguageCatalog.shortLabel(LanguageCatalog.getSpokenLanguage(options));
         String chipLabel = recMode == 2 ? (spokenShort + " · ליטוש") : spokenShort;
+        if (aiStrip && translating) chipLabel = "תרגום ל" + destination;
         voiceLangChip.setText(chipLabel);
         voiceLangChip.setTextColor(palette.label);
         voiceLangChip.setBackground(pillSurface(palette.modKeyBg, 0, 14));
@@ -827,6 +890,11 @@ final class KeyboardInputView extends LinearLayout {
         englishLetters.clear();
         englishShift = null;
         keyContainer.removeAllViews();
+        if (aiStrip && commandSource == null) {
+            keyContainer.setVisibility(GONE);
+            return;
+        }
+        if (panelMode == PanelMode.KEYS) keyContainer.setVisibility(VISIBLE);
         int kh = keyHeightPx();
         if (showNumberRow() && (mode == Mode.HEBREW || mode == Mode.ENGLISH || mode == Mode.PINYIN)) {
             int numH = Math.max(dp(36), kh - dp(8));
@@ -1129,8 +1197,10 @@ final class KeyboardInputView extends LinearLayout {
         keyContainer.bindModifier(globeBtn);
         globeBtn.setOnClickListener(v -> {
             performHaptic();
-            selectTypingMode(lastLetterMode == Mode.HEBREW ? Mode.ENGLISH
-                    : lastLetterMode == Mode.ENGLISH && pinyinEnabled() ? Mode.PINYIN : Mode.HEBREW);
+            if (lastLetterMode == Mode.HEBREW) selectTypingMode(Mode.ENGLISH);
+            else if (lastLetterMode == Mode.ENGLISH && pinyinEnabled()) selectTypingMode(Mode.PINYIN);
+            else if (!advancePastStrip && options.getBoolean("kb-ai-globe", false)) selectAiStrip();
+            else selectTypingMode(Mode.HEBREW);
         });
         globeBtn.setOnLongClickListener(v -> {
             showImePicker();
@@ -1573,11 +1643,20 @@ final class KeyboardInputView extends LinearLayout {
 
         inlineBody.addView(sectionTitle("שפת הקלדה"));
         inlineBody.addView(stringChipRow(
-            new String[]{"עברית", "English", "סינית · 中文"},
-            new String[]{"he", "en", "zh"},
-            typingLanguage(lastLetterMode),
-            code -> selectTypingMode(typingMode(code))
+            new String[]{"עברית", "English", "סינית · 中文", "AI"},
+            new String[]{"he", "en", "zh", "ai"},
+            aiStrip ? "ai" : typingLanguage(lastLetterMode),
+            code -> {
+                if ("ai".equals(code)) selectAiStrip();
+                else selectTypingMode(typingMode(code));
+            }
         ));
+        if (aiStrip && ime instanceof BridgeKeyboard service) {
+            inlineBody.addView(toggleCard("לאפשר לסוכן להקליד ממחשב ADB מאושר", service.agentEnabled(), enabled -> {
+                service.enableAgent(enabled);
+                setPanelMode(PanelMode.KEYS);
+            }));
+        }
 
         int recMode = Math.max(0, Math.min(2, options.getInt("mode", 0)));
         inlineBody.addView(sectionTitle("מצב הכתבה קולית"));
@@ -1685,6 +1764,11 @@ final class KeyboardInputView extends LinearLayout {
                 if (lastLetterMode == Mode.PINYIN) selectTypingMode(Mode.HEBREW);
                 else renderInlineSettings();
             }
+        }));
+        inlineBody.addView(toggleCard("מצב AI במקש החלפת השפה", options.getBoolean("kb-ai-globe", false), enabled -> {
+            options.edit().putBoolean("kb-ai-globe", enabled).apply();
+            if (enabled) selectAiStrip();
+            else renderInlineSettings();
         }));
         inlineBody.addView(toggleCard("גבולות מקשים (Gboard Key Borders)", showKeyBorders(), next -> {
             options.edit().putBoolean("kb-borders", next).apply();
@@ -1864,6 +1948,7 @@ final class KeyboardInputView extends LinearLayout {
         for (int i = 0; i < labels.length; i++) {
             final String v = values[i];
             Button chip = choiceChip(labels[i], selectedValue != null && v.equalsIgnoreCase(selectedValue));
+            if ("ai".equals(v)) chip.setContentDescription("מצב AI ללא מקשים");
             chip.setMaxLines(1);
             chip.setEllipsize(TextUtils.TruncateAt.END);
             chip.setPadding(dp(3), dp(4), dp(3), dp(4));
@@ -2259,7 +2344,7 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void syncEnglishAutoCaps() {
-        if (mode != Mode.ENGLISH || capsLock) return;
+        if (mode != Mode.ENGLISH || capsLock || (aiStrip && commandSource == null)) return;
         EditorInfo info = ime.getCurrentInputEditorInfo();
         InputConnection ic = ime.getCurrentInputConnection();
         if (info == null || ic == null || info.inputType == InputType.TYPE_NULL) return;
@@ -2404,6 +2489,7 @@ final class KeyboardInputView extends LinearLayout {
     private void clearPendingScreenOffTranscript() {
         pendingScreenOffTranscript = "";
         kbDraftPrefs.edit().remove("pending-screen-off-text").apply();
+        if (ime instanceof BridgeKeyboard service) service.keyboardStateChanged(this);
     }
 
     private void cancelActiveVoice() {
@@ -2728,6 +2814,7 @@ final class KeyboardInputView extends LinearLayout {
             commandSource = selected;
             command = "";
             commandLabel.setText("");
+            if (aiStrip) rebuildKeys();
             updateToolbarVisuals();
             return;
         }
@@ -2742,6 +2829,7 @@ final class KeyboardInputView extends LinearLayout {
         command = "";
         commandLabel.setText("");
         commandSource = null;
+        if (aiStrip) rebuildKeys();
         updateToolbarVisuals();
         if (submit && selection.equals(EditorSelection.capture(ime))) runEdit(WritingAction.CUSTOM, selection, instruction);
         else if (submit) showStatus("השדה השתנה. ההוראה בוטלה");
