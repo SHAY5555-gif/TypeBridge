@@ -561,14 +561,14 @@ final class KeyboardInputView extends LinearLayout {
         return keyContainer.getVisibility() == VISIBLE;
     }
 
-    void openVoiceSettings() {
-        panelParents.push(new PanelReturn(panelMode, inlineScroll.getScrollY(), true));
-        displayPanel(PanelMode.SETTINGS, 0);
-    }
-
     void openInlineSettings() {
         setVisibility(VISIBLE);
         setPanelMode(PanelMode.SETTINGS);
+    }
+
+    void openVoiceSettings() {
+        panelParents.push(new PanelReturn(panelMode, inlineScroll.getScrollY(), true));
+        displayPanel(PanelMode.SETTINGS, 0);
     }
 
     void openAccessPointsGrid() {
@@ -846,8 +846,8 @@ final class KeyboardInputView extends LinearLayout {
         voiceHeaderRow.setVisibility(voiceStripActive ? VISIBLE : GONE);
 
         boolean drawerOpen = panelMode != PanelMode.KEYS;
-        gridLauncherBtn.setContentDescription(drawerOpen ? backLabel() : "כלי מקלדת");
         styleHeaderCircleButton(gridLauncherBtn, drawerOpen ? "chevron_down" : "grid", drawerOpen, true);
+        gridLauncherBtn.setContentDescription(drawerOpen ? backLabel() : "כלי מקלדת");
         styleHeaderCircleButton(headerClipboardBtn, "clipboard", panelMode == PanelMode.CLIPBOARD, false);
         styleHeaderCircleButton(headerTranslateBtn, "translate", options.getInt("mode", 0) == 1, false);
         styleHeaderCircleButton(headerAiBtn, "ai", panelMode == PanelMode.AI, false);
@@ -863,7 +863,8 @@ final class KeyboardInputView extends LinearLayout {
         int recMode = options.getInt("mode", 0);
         String spokenShort = LanguageCatalog.shortLabel(LanguageCatalog.getSpokenLanguage(options));
         String chipLabel = recMode == 2 ? (spokenShort + " · ליטוש") : spokenShort;
-        voiceLangChip.setText(warning ? (InputSignal.MUTED.equals(inputWarning) ? "מושתק" : "אין קלט") : chipLabel);
+        voiceLangChip.setText(chipLabel);
+        if (warning && simultaneous) voiceLangChip.setText(InputSignal.MUTED.equals(inputWarning) ? "מושתק" : "אין קלט");
         voiceLangChip.setTextColor(warning ? Color.WHITE : palette.label);
         voiceLangChip.setBackground(pillSurface(warning ? InputSignal.RED : palette.modKeyBg, 0, 14));
         voiceStateLabel.setTextColor(warning ? Color.WHITE : palette.label);

@@ -174,7 +174,7 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
         while (System.currentTimeMillis() < until && !ready[0]) {
             getInstrumentation().runOnMainSync(() -> {
                 View v = find(activity.getWindow().getDecorView(), label);
-                ready[0] = v != null && v.isEnabled();
+                ready[0] = v != null && v.isShown() && v.isEnabled();
             });
             if (!ready[0]) Thread.sleep(60);
         }
@@ -266,6 +266,66 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
             assertEquals("FLAG_KEEP_SCREEN_ON must clear once recording stops",
                     0, activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
+    }
+
+    public void testExpandedKeyboardHintFollowsTheSelectedAction() {
+        var options = context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+        options.edit().putInt("mode", 0).apply();
+        LanguageCatalog.setTargetLanguage(options, "zh");
+        getInstrumentation().runOnMainSync(() -> {
+            var panel = new VoicePanel(context, true, () -> {}, ignored -> false);
+            try {
+                assertNotNull(find(panel, "נתמלל את הדברים כפי שנאמרו."));
+                assertNotNull(find(panel, "אפשר לערוך את הטיוטה לפני ההכנסה לשדה."));
+                options.edit().putInt("mode", 1).apply();
+                panel.refreshChoices();
+                assertNotNull(find(panel, "נתרגם את הדיבור ל" + BridgeUi.compactLanguage("zh") + "."));
+                options.edit().putInt("mode", 2).apply();
+                panel.refreshChoices();
+                assertNotNull(find(panel, "נתמלל ונלטש את הניסוח."));
+                assertNull(find(panel, "נתמלל את הדברים כפי שנאמרו."));
+            } finally {
+                panel.dispose();
+            }
+        });
+    }
+
+    public void testCancellingRetryOrAnotherTakeRestoresSavedRecordingStatus() throws Exception {
+        var draft = context.getSharedPreferences("draft", Context.MODE_PRIVATE);
+        context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE).edit()
+                .putBoolean("instant-after-review-v1", false)
+                .putBoolean("live-first", false).commit();
+        draft.edit().putString("text", "Existing draft").commit();
+        File saved = LongRecordingTest.syntheticAudio(context.getCacheDir(), 3, 0);
+        var scope = new BridgeClient(context).recordingDestination().scope();
+        VoicePanel.savePendingDraft(draft, new AudioCapture.Recording(saved, 3000000, 0, scope),
+                java.util.UUID.randomUUID().toString(), "dictation", "he", "en", "",
+                new JSONArray().put("elevenlabs"), true);
+        launchMainActivity();
+        String hint = "יש הקלטה שמורה שטרם הושלמה. אפשר להמשיך את התמלול.";
+        awaitButtonVisible(hint);
+        holdFirstResponse = true;
+        click("ניסיון חוזר לתמלול");
+        try {
+            assertTrue(requestReceived.await(8, java.util.concurrent.TimeUnit.SECONDS));
+            click("ביטול ניסיון חוזר");
+            awaitButtonVisible(hint);
+            awaitButtonVisible("ניסיון חוזר לתמלול");
+        } finally {
+            allowResponse.countDown();
+        }
+
+        click("הוספת הקלטה");
+        awaitButtonVisible("סיום הקלטה");
+        Thread.sleep(350);
+        click("ביטול ההקלטה");
+        awaitButtonVisible(hint);
+        awaitButtonVisible("ניסיון חוזר לתמלול");
+        assertEquals("Existing draft", draftText());
+        assertTrue(saved.isFile());
+        assertEquals(saved.getAbsolutePath(), new JSONObject(draft.getString("pendingRecording", "")).getString("audio"));
+        assertEquals(1, transcriptions.get());
+        assertEquals(0, desktopSends.get());
     }
 
     public void testCancelWhileServerIsWorkingAndRecordAgain() throws Exception {

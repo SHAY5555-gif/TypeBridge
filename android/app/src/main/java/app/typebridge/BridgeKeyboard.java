@@ -29,10 +29,10 @@ public final class BridgeKeyboard extends InputMethodService {
     private VoicePanel panel;
     private LinearLayout voiceContainer;
     private FrameLayout root;
+    private boolean panelBackDown;
     private int lastInsetLeft;
     private int lastInsetRight;
     private int lastInsetBottom;
-    private boolean panelBackDown;
 
     boolean canReceiveCloudText() {
         EditorInfo editor = getCurrentInputEditorInfo();
@@ -374,10 +374,10 @@ public final class BridgeKeyboard extends InputMethodService {
     }
 
     @Override public void onWindowHidden() {
+        if (keyboardView != null) keyboardView.stopBackspaceRepeat();
         panelBackDown = false;
         if (keyboardView != null) keyboardView.dismissStatus();
         if (panel != null) panel.dismissKeyboardDialog();
-        if (keyboardView != null) keyboardView.stopBackspaceRepeat();
         boolean nonInteractive = !ScreenRecordingGuard.isDeviceInteractive(this)
                 || ScreenRecordingGuard.isKeyguardLocked(this);
         if (nonInteractive) {
