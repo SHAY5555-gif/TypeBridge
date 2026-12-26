@@ -469,7 +469,12 @@ final class VoicePanel extends LinearLayout {
     }
 
     private void sizeKeyboardSheet(boolean showHero) {
-        boolean compact = showHero && getResources().getConfiguration().screenHeightDp < 500;
+        Configuration config = getResources().getConfiguration();
+        boolean compact = showHero && config.screenHeightDp < 500;
+        // The brief cancellation notice can expire between locating a button
+        // and tapping it. Keep space for the wrapping hint so the IME stays put.
+        int rows = !compact && config.screenWidthDp <= 320 * config.fontScale ? 2 : 1;
+        if (status.getMinLines() != rows) status.setMinLines(rows);
         setPadding(dp(20), dp(compact ? 2 : 12), dp(20), dp(compact ? 2 : 12));
         status.setPadding(0, dp(compact ? 0 : 4), 0, dp(compact ? 2 : 8));
         heroSubtitle.setVisibility(compact ? GONE : VISIBLE);

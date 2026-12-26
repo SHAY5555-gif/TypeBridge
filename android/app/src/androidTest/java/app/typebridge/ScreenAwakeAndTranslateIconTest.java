@@ -268,9 +268,9 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
         });
     }
 
-    public void testExpandedRecordingPromptFitsNarrowAndShortDisplays() {
+    public void testExpandedRecordingPromptFitsNarrowAndShortDisplays() throws Throwable {
         context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE).edit().putInt("mode", 0).apply();
-        getInstrumentation().runOnMainSync(() -> {
+        runTestOnUiThread(() -> {
             for (boolean portrait : new boolean[]{true, false}) {
                 var config = new android.content.res.Configuration(context.getResources().getConfiguration());
                 config.screenWidthDp = portrait ? 320 : 640;
@@ -296,6 +296,15 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
                     }
                     TextView record = (TextView) find(panel, "התחלת הקלטה");
                     assertEquals(0, record.getLayout().getEllipsisCount(0));
+                    if (portrait) {
+                        int initialHeight = panel.getHeight();
+                        TextView message = (TextView) find(panel, "אפשר לערוך את הטיוטה לפני ההכנסה לשדה.");
+                        message.setText("בוטל");
+                        panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                        assertTrue("A short notice must not move the controls by a line",
+                                Math.abs(initialHeight - panel.getMeasuredHeight()) <= 3 * density);
+                    }
                 } finally {
                     panel.dispose();
                 }
@@ -303,11 +312,11 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
         });
     }
 
-    public void testExpandedKeyboardHintFollowsTheSelectedAction() {
+    public void testExpandedKeyboardHintFollowsTheSelectedAction() throws Throwable {
         var options = context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
         options.edit().putInt("mode", 0).apply();
         LanguageCatalog.setTargetLanguage(options, "zh");
-        getInstrumentation().runOnMainSync(() -> {
+        runTestOnUiThread(() -> {
             var panel = new VoicePanel(context, true, () -> {}, ignored -> false);
             try {
                 assertNotNull(find(panel, "נתמלל את הדברים כפי שנאמרו."));
