@@ -53,6 +53,7 @@ final class AudioSegments {
             List<File> files = new ArrayList<>();
             ByteBuffer buffer = ByteBuffer.allocate(256 * 1024);
             for (long start = 0; start < duration; start += partMicros - OVERLAP_MICROS) {
+                DictationTask.checkpoint();
                 long end = Math.min(duration, start + partMicros);
                 File file = new File(directory, "part-" + files.size() + ".m4a");
                 // A retry can reuse a completed part. Only the .ready file is considered complete.
@@ -65,6 +66,7 @@ final class AudioSegments {
                         long firstSample = extractor.getSampleTime();
                         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
                         while (extractor.getSampleTime() >= 0 && extractor.getSampleTime() < end) {
+                            DictationTask.checkpoint();
                             buffer.clear(); int size = extractor.readSampleData(buffer, 0);
                             if (size < 0) break;
                             info.set(0, size, extractor.getSampleTime() - firstSample, MediaCodec.BUFFER_FLAG_KEY_FRAME);

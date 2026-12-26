@@ -19,6 +19,8 @@ Android Settings includes links to the privacy policy and a TypeBridge account d
 
 ## Live dictation and keyboard tools
 
+On Android, Cancel stops the current recording or pending transcription. For a new take, the app discards its local audio and retry files even if you opted to keep completed recordings. Cancelling a retry leaves the previously saved recording available. Cancelled results are not inserted, saved to history or forwarded to a computer. Cancellation cannot recall audio or text that has already reached a service.
+
 When ElevenLabs is the only selected speech engine, live dictation streams microphone audio to ElevenLabs while you speak. The Android device obtains a single-use ticket from its selected authenticated service. The desktop can use a local key or a ticket from an authorized hosted connection. A local recording remains available for the full-file path. Disabling live dictation skips streaming. Stopping a recording does not retract audio already sent.
 
 TypeBridge checks the final text for mixed languages and obvious transcription problems. If a Gemini credential is configured, Gemini Decision 2 receives the transcript for a clarity and language check, without audio. A rejected or incomplete stream, failed check or timeout can cause the same recording to be processed again through the regular speech pipeline. When no decision model is configured, local checks apply.

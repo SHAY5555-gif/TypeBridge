@@ -136,6 +136,12 @@ final class PcmCapture {
         }
     }
 
+    boolean silenced() {
+        if (android.os.Build.VERSION.SDK_INT < 29) return false;
+        var config = mic.getActiveRecordingConfiguration();
+        return config != null && config.isClientSilenced();
+    }
+
     int amplitude() { return peak.getAndSet(0); }
     String preview() { return live.preview(); }
     long stop() throws IOException {

@@ -638,6 +638,7 @@ final class LanguageCatalog {
                     matchesRegion = true;
                 }
                 if ("common".equals(regionFilter) && ("he".equals(entry.code) || "en".equals(entry.code)
+                        || "zh".equals(entry.code)
                         || "ar".equals(entry.code) || "es".equals(entry.code) || "fr".equals(entry.code)
                         || "de".equals(entry.code) || "ru".equals(entry.code) || "hi".equals(entry.code)
                         || "si".equals(entry.code) || "fil".equals(entry.code) || "ta".equals(entry.code)
@@ -648,6 +649,14 @@ final class LanguageCatalog {
             }
             if (!entry.matchesQuery(q)) continue;
             results.add(entry);
+        }
+        if (regionFilter == null || regionFilter.isEmpty() || "common".equals(regionFilter) || "all".equals(regionFilter)) {
+            results.sort(java.util.Comparator.comparingInt(entry -> switch (entry.code) {
+                case "he" -> includeAuto ? 0 : 1;
+                case "en" -> includeAuto ? 1 : 0;
+                case "zh" -> 2;
+                default -> 3;
+            }));
         }
         return results;
     }
@@ -663,7 +672,7 @@ final class LanguageCatalog {
         return String.format(Locale.US, "%02d:%02d", mins, secs);
     }
 
-    static void showPickerDialog(
+    static AlertDialog pickerDialog(
             Context context,
             BridgeUi ui,
             String titleText,
@@ -822,6 +831,6 @@ final class LanguageCatalog {
         });
 
         renderList.run();
-        dialog.show();
+        return dialog;
     }
 }

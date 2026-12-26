@@ -42,6 +42,9 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
     private volatile String nextTranscriptText = "Full continuous dictation across screen off.";
     private final AtomicInteger transcriptions = new AtomicInteger();
     private final AtomicInteger desktopSends = new AtomicInteger();
+    private volatile boolean holdFirstResponse;
+    private final java.util.concurrent.CountDownLatch requestReceived = new java.util.concurrent.CountDownLatch(1);
+    private final java.util.concurrent.CountDownLatch allowResponse = new java.util.concurrent.CountDownLatch(1);
     private final Map<String, Map<String, ?>> savedPrefs = new LinkedHashMap<>();
 
     private static final class PreviewImeHost extends InputMethodService {
@@ -265,6 +268,50 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
         });
     }
 
+    public void testCancelWhileServerIsWorkingAndRecordAgain() throws Exception {
+        var draft = context.getSharedPreferences("draft", Context.MODE_PRIVATE);
+        context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE).edit()
+                .putBoolean("instant-after-review-v1", false)
+                .putBoolean("live-first", false).commit();
+        draft.edit().putString("text", "Existing draft").commit();
+        launchMainActivity();
+        awaitDraftText("Existing draft");
+        awaitButtonVisible("הוספת הקלטה");
+        click("הוספת הקלטה");
+        awaitButtonVisible("סיום הקלטה");
+        click("ביטול ההקלטה");
+        assertEquals("Existing draft", draftText());
+        assertEquals(0, transcriptions.get());
+        assertFalse(draft.contains("pendingRecording"));
+
+        nextTranscriptText = "Cancelled";
+        holdFirstResponse = true;
+        click("הוספת הקלטה");
+        Thread.sleep(600);
+        click("סיום הקלטה");
+        try {
+            assertTrue("Request never reached the test server",
+                    requestReceived.await(8, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(draft.contains("pendingRecording"));
+            click("ביטול התמלול");
+            assertFalse(draft.contains("pendingRecording"));
+            assertEquals("Existing draft", draftText());
+            nextTranscriptText = "Second recording";
+            click("הוספת הקלטה");
+            awaitButtonVisible("סיום הקלטה");
+        } finally {
+            allowResponse.countDown();
+        }
+        Thread.sleep(600);
+        assertEquals("Existing draft", draftText());
+        assertFalse(draft.contains("pendingRecording"));
+        click("סיום הקלטה");
+        awaitDraftText("Existing draft\n\nSecond recording");
+        assertEquals(2, transcriptions.get());
+        assertEquals(0, desktopSends.get());
+        assertFalse(draft.contains("pendingRecording"));
+    }
+
     public void testFiveMinuteScreenOffCapPreservesTranscriptAndAllowsContinuation() throws Exception {
         launchMainActivity();
         Thread.sleep(350);
@@ -486,9 +533,18 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
             } else {
                 reply = new JSONObject();
             }
+            boolean held = holdFirstResponse && route.equals("/api/transcribe") && transcriptions.get() == 1;
+            if (held) {
+                requestReceived.countDown();
+                allowResponse.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            }
             byte[] data = reply.toString().getBytes(StandardCharsets.UTF_8);
-            socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + data.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-            socket.getOutputStream().write(data);
+            try {
+                socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + data.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                socket.getOutputStream().write(data);
+            } catch (java.net.SocketException closed) {
+                if (!held) throw closed;
+            }
         }
     }
 }

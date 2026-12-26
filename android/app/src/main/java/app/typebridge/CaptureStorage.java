@@ -19,6 +19,7 @@ final class CaptureStorage {
     static final String KEEP_AUDIO = "keep-new-recordings";
 
     private static final String FINISHED = "completed-audio/";
+    private static final String DISCARDED = "discarded-audio/";
     private static final String SESSION = "(keep|temp)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
     static File begin(Context context) throws IOException {
@@ -34,12 +35,40 @@ final class CaptureStorage {
         return new File(context.getFilesDir(), "saved-audio");
     }
 
+    private static boolean owns(Context context, File audio) {
+        File session = audio.getParentFile();
+        File root = new File(context.getFilesDir(), "recordings");
+        return session != null && root.equals(session.getParentFile())
+                && "capture.m4a".equals(audio.getName()) && session.getName().matches(SESSION);
+    }
+
+    // Revoke only this take's retry. A different surface may already own the pending slot.
+    static void discard(Context context, SharedPreferences draft, File audio, String previous) {
+        if (!owns(context, audio)) return;
+        synchronized (draft) {
+            var changes = draft.edit().putBoolean(DISCARDED + audio.getParentFile().getName(), true);
+            String pending = draft.getString("pendingRecording", "");
+            try {
+                if (!pending.isEmpty() && audio.getAbsolutePath().equals(new JSONObject(pending).optString("audio"))) {
+                    changes.remove("pendingRecording");
+                    if (!previous.isEmpty()) {
+                        File prior = new File(new JSONObject(previous).getString("audio"));
+                        if (!audio.equals(prior) && prior.isFile()) changes.putString("pendingRecording", previous);
+                    }
+                }
+            } catch (JSONException ignored) { /* Don't replace an unrecognized recovery record. */ }
+            changes.apply();
+        }
+    }
+
+    static void finishDiscard(Context context, SharedPreferences draft, File audio) {
+        if (owns(context, audio)) finish(context, draft, audio.getParentFile().getName());
+    }
+
     // The draft and cleanup intent must survive the same commit before audio can be released.
     static boolean complete(Context context, SharedPreferences draft, SharedPreferences.Editor result, File audio) {
         File session = audio.getParentFile();
-        File root = new File(context.getFilesDir(), "recordings");
-        boolean owned = session != null && root.equals(session.getParentFile())
-            && "capture.m4a".equals(audio.getName()) && session.getName().matches(SESSION);
+        boolean owned = owns(context, audio);
         synchronized (draft) {
             String pending = draft.getString("pendingRecording", "");
             try {
@@ -58,14 +87,17 @@ final class CaptureStorage {
             SharedPreferences draft = context.getSharedPreferences(store, Context.MODE_PRIVATE);
             for (var entry : draft.getAll().entrySet()) {
                 String key = entry.getKey();
-                if (key.startsWith(FINISHED) && Boolean.TRUE.equals(entry.getValue()))
-                    finish(context, draft, key.substring(FINISHED.length()));
+                if (Boolean.TRUE.equals(entry.getValue())) {
+                    if (key.startsWith(FINISHED)) finish(context, draft, key.substring(FINISHED.length()));
+                    if (key.startsWith(DISCARDED)) finish(context, draft, key.substring(DISCARDED.length()));
+                }
             }
         }
     }
 
     private static synchronized void finish(Context context, SharedPreferences draft, String name) {
-        if (!name.matches(SESSION) || !draft.getBoolean(FINISHED + name, false)) return;
+        boolean discard = draft.getBoolean(DISCARDED + name, false);
+        if (!name.matches(SESSION) || (!discard && !draft.getBoolean(FINISHED + name, false))) return;
         try {
             File root = new File(context.getFilesDir(), "recordings");
             File session = new File(root, name);
@@ -73,10 +105,10 @@ final class CaptureStorage {
             if (Files.isSymbolicLink(root.toPath()) || Files.isSymbolicLink(audio.toPath())
                     || !new File(root.getCanonicalFile(), name).equals(session.getCanonicalFile())) return;
             if (!session.exists()) {
-                draft.edit().remove(FINISHED + name).apply();
+                draft.edit().remove(FINISHED + name).remove(DISCARDED + name).apply();
                 return;
             }
-            if (session.getName().startsWith("keep-") && audio.isFile()) {
+            if (!discard && session.getName().startsWith("keep-") && audio.isFile()) {
                 Path folder = archive(context).toPath();
                 if (Files.isSymbolicLink(folder)) return;
                 Files.createDirectories(folder);
@@ -94,7 +126,7 @@ final class CaptureStorage {
                     return FileVisitResult.CONTINUE;
                 }
             });
-            draft.edit().remove(FINISHED + name).apply();
+            draft.edit().remove(FINISHED + name).remove(DISCARDED + name).apply();
         } catch (IOException error) {
             android.util.Log.w("TypeBridge", "CAPTURE_FINALIZATION_FAILED");
         }
