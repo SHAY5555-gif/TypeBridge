@@ -1,5 +1,2 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#202020" android:pathData="M0,0h108v108h-108z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M24,26h40v10h-15v45h-10v-45h-15z" />
-    <path android:fillColor="#B8B8B8" android:pathData="M62,51h20v24h-8v-10l-16,16l-6,-6l16,-16h-6z" />
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/tb_mark" android:gravity="fill" />

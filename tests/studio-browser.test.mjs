@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { createServer as createHttpServer } from 'node:http';
 import os from 'node:os';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { createCloudBackend, createMemoryCloudStore } from '../server/cloud-backend.mjs';
 import { createCloudSync } from '../server/cloud.mjs';
 import { createServer } from '../server/index.mjs';
@@ -982,6 +983,42 @@ async function listenLoopback(t, server) {
   t.after(() => { server.closeAllConnections(); server.close(); });
   return `http://127.0.0.1:${server.address().port}`;
 }
+
+test('Studio restores contrast before paint and serves its fonts under the receiver policy', async t => {
+  const base = await listenLoopback(t, createServer({
+    token: 's'.repeat(48), providerEnv: {}, registry: { adapters: [], judge: null },
+    cloudUrl: '', cloud: createCloudSync({ env: {}, discoverParent: false }),
+  }));
+  const page = await fetch(base);
+  const policy = page.headers.get('content-security-policy');
+  assert.match(policy, /script-src 'self';/);
+  const html = await page.text();
+  assert.match(html, /<script src="\.\/theme.js"><\/script>[\s\S]*<link rel="stylesheet"/);
+  const bootstrap = await fetch(new URL('./theme.js', base));
+  assert.match(bootstrap.headers.get('content-type'), /javascript/);
+  const source = await bootstrap.text();
+  for (const saved of ['dark', 'light', null, 'blocked']) {
+    const dataset = { theme: 'light' };
+    runInNewContext(source, {
+      document: { documentElement: { dataset } },
+      localStorage: {
+        getItem(key) {
+          if (saved === 'blocked') throw new Error('Storage blocked');
+          return key === 'typebridge.theme' ? saved : null;
+        },
+      },
+    });
+    assert.equal(dataset.theme, saved === 'dark' ? 'dark' : 'light');
+  }
+  const css = await (await fetch(new URL('./style.css', base))).text();
+  const fonts = [...css.matchAll(/url\(["']?(\.\/[\w-]+\.woff2)["']?\)/g)];
+  assert.ok(fonts.length > 0);
+  for (const [, path] of fonts) {
+    const font = await fetch(new URL(path, base));
+    assert.equal(font.headers.get('content-type'), 'font/woff2');
+    assert.equal(Buffer.from(await font.arrayBuffer()).toString('ascii', 0, 4), 'wOF2');
+  }
+});
 
 async function studioAuthFixture(t, { linkedCloud = false } = {}) {
   const flow = { relayAvailable: true, deviceStatus: 200, deviceUrl: '' };

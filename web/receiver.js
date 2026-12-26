@@ -700,7 +700,7 @@
   var require_react_dom_production = __commonJS({
     "node_modules/react-dom/cjs/react-dom.production.js"(exports) {
       "use strict";
-      var React15 = require_react();
+      var React16 = require_react();
       function formatProdErrorMessage(code) {
         var url = "https://react.dev/errors/" + code;
         if (1 < arguments.length) {
@@ -739,7 +739,7 @@
           implementation
         };
       }
-      var ReactSharedInternals = React15.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+      var ReactSharedInternals = React16.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
       function getCrossOriginStringAs(as, input) {
         if (as === "font") return "";
         if (typeof input == "string")
@@ -870,7 +870,7 @@
   var require_react_dom_client_production = __commonJS({
     "node_modules/react-dom/cjs/react-dom-client.production.js"(exports) {
       "use strict";
-      var Scheduler = require_scheduler(), React15 = require_react(), ReactDOM = require_react_dom();
+      var Scheduler = require_scheduler(), React16 = require_react(), ReactDOM = require_react_dom();
       function formatProdErrorMessage(code) {
         var url = "https://react.dev/errors/" + code;
         if (1 < arguments.length) {
@@ -1115,7 +1115,7 @@
           }
         return null;
       }
-      var isArrayImpl = Array.isArray, ReactSharedInternals = React15.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, sharedNotPendingObject = {
+      var isArrayImpl = Array.isArray, ReactSharedInternals = React16.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, sharedNotPendingObject = {
         pending: !1,
         data: null,
         method: null,
@@ -12043,7 +12043,7 @@ Error generating stack: ` + x.message + `
           queuedExplicitHydrationTargets.splice(i, 0, target), i === 0 && attemptExplicitHydrationTarget(target);
         }
       };
-      var isomorphicReactPackageVersion$jscomp$inline_2043 = React15.version;
+      var isomorphicReactPackageVersion$jscomp$inline_2043 = React16.version;
       if (isomorphicReactPackageVersion$jscomp$inline_2043 !== "19.3.1")
         throw Error(
           formatProdErrorMessage(
@@ -15099,7 +15099,7 @@ Error generating stack: ` + x.message + `
   });
 
   // ui-src/main.jsx
-  var import_react6 = __toESM(require_react(), 1), import_client = __toESM(require_client(), 1);
+  var import_react4 = __toESM(require_react(), 1), import_client = __toESM(require_client(), 1);
 
   // ui-src/dictionary-csv.js
   async function readDictionaryCsv(file) {
@@ -15779,7 +15779,7 @@ Error generating stack: ` + x.message + `
   }
 
   // ui-src/App.jsx
-  var import_react5 = __toESM(require_react(), 1);
+  var import_react3 = __toESM(require_react(), 1);
 
   // node_modules/@ui-sdk/core/dist/foundation/focus/collection.js
   var orientationOf = (value, fallback) => value === "horizontal" || value === "vertical" ? value : fallback;
@@ -27202,813 +27202,160 @@ Error generating stack: ` + x.message + `
   }
   var createToaster2 = createToaster;
 
-  // node_modules/lucide-react/dist/esm/createLucideIcon.mjs
-  var import_react4 = __toESM(require_react(), 1);
-
-  // node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
-  var toKebabCase = (string) => string?.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-
-  // node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
-  function toLucideIconData(iconName, iconNode, aliases = []) {
-    if (iconNode == null)
-      throw new Error("[lucide]: iconNode is required when icon name is used");
-    return {
-      name: toKebabCase(iconName),
-      size: 24,
-      node: iconNode,
-      ...aliases.length > 0 ? { aliases } : {}
+  // ui-src/icons.jsx
+  var import_react2 = __toESM(require_react(), 1), import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
+  function icon(paths) {
+    return function({ size = 24, strokeWidth = 1.8, ...props }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+        "svg",
+        {
+          width: size,
+          height: size,
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth,
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+          "aria-hidden": "true",
+          ...props,
+          children: paths
+        }
+      );
     };
   }
+  var ArrowDownCircle = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "12", cy: "12", r: "9.7", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 6.8v10.3M7.8 13l4.2 4.2 4.2-4.2" })
+  ] })), BookOpen = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 6.3c-2.8-2.45-6.2-2.7-9.6-2.1v14.5c3.4-.7 6.8-.35 9.6 2.05 2.8-2.4 6.2-2.75 9.6-2.05V4.2c-3.4-.6-6.8-.35-9.6 2.1Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 6.3v14M5.7 8.4q1.7 0 3.3.7M5.7 12q1.7 0 3.3.7", strokeWidth: "1.55" })
+  ] })), ChevronDown = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M5 8.7l7 7 7-7" }) })), ClipboardPaste = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "8.5", y: "2.3", width: "7", height: "4.3", rx: "1.55", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M8 4.6H6a2.6 2.6 0 0 0-2.6 2.6v11.6A2.6 2.6 0 0 0 6 21.4h7.5M16 4.6h.7a2.6 2.6 0 0 1 2.6 2.6v1.1M21.4 14.9H9.2m4.25-4.15L9.2 14.9l4.25 4.15" })
+  ] })), Clock = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "12", cy: "12", r: "9.7" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 6.5v5.9l3.8 2.1" })
+  ] })), Cloud = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M7.5 19.2a5.3 5.3 0 0 1-1.2-10.46 6.8 6.8 0 0 1 13.05 1.94 4.55 4.55 0 0 1-2.1 8.52Z", fill: "currentColor", fillOpacity: ".12" }) })), Code2 = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M7.3 6.6 2 12l5.3 5.4M16.7 6.6 22 12l-5.3 5.4M14 3.9 10 20.1" }) })), Copy = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "8.5", y: "8.5", width: "13", height: "13", rx: "3", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M5.6 15.5H5.4a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v.2" })
+  ] })), Database = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M4 6c0-4.7 16-4.7 16 0s-16 4.7-16 0Zm0 0v12c0 4.7 16 4.7 16 0V6M4 12c0 4.7 16 4.7 16 0" }) })), Download = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3 15.7V18a2.8 2.8 0 0 0 2.8 2.8h12.4A2.8 2.8 0 0 0 21 18v-2.3M12 3v12M6.9 9.9 12 15l5.1-5.1" }) })), Eye = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M2.2 12c2.6-4.3 5.7-6.6 9.8-6.6s7.2 2.3 9.8 6.6c-2.6 4.3-5.7 6.6-9.8 6.6S4.8 16.3 2.2 12Z" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "12", cy: "12", r: "3.3", fill: "currentColor", fillOpacity: ".12" })
+  ] })), FileText = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M14 2.5H7.1a2.6 2.6 0 0 0-2.6 2.6v13.8a2.6 2.6 0 0 0 2.6 2.6h9.8a2.6 2.6 0 0 0 2.6-2.6V8Z" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M13.7 2.9v3.6a1.8 1.8 0 0 0 1.8 1.8h3.6M8.4 12.3h7.2M8.4 16.2h4.3" })
+  ] })), Flame = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M10 2.2c.5 5.2-5.9 7.3-5.9 12.1 0 4.3 3.4 7.3 7.9 7.3s7.9-3 7.9-7.5a8.4 8.4 0 0 0-3.1-6.3c.1 1.8-.7 3-2 3.8C15.6 7.2 13 3.8 10 2.2Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M9.4 20.6c-1.1-2.2.7-4.4 2.6-6.1 1.5 1.9 3.6 3.6 2.6 6.1", strokeWidth: "1.55" })
+  ] })), Gauge = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3.8 18.5a9.7 9.7 0 1 1 16.4 0H3.8Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M11 15.1l5.5-6M12 6.5v1.3M6.1 10.2l.95.95" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "11", cy: "15.1", r: "1.45", fill: "currentColor", stroke: "none" })
+  ] })), Globe = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "12", cy: "12", r: "9.6" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M2.5 12h19M12 2.4q-7.6 9.6 0 19.2 7.6-9.6 0-19.2Z", strokeWidth: "1.55" })
+  ] })), Keyboard = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "1.8", y: "5", width: "20.4", height: "14", rx: "3", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "5.4", cy: "9", r: "0.9", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "5.4", cy: "12.1", r: "0.9", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "9.8", cy: "9", r: "0.9", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "9.8", cy: "12.1", r: "0.9", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "14.2", cy: "9", r: "0.9", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "14.2", cy: "12.1", r: "0.9", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "18.6", cy: "9", r: "0.9", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "18.6", cy: "12.1", r: "0.9", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M7.7 15.45h8.6", strokeWidth: "1.55" })
+  ] })), Languages = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M2.4 6h11.4M8 3v3M11.6 6c-.65 4.5-4.05 8.8-9 11.2M4.5 9.6c1.25 2.7 3.2 4.7 6.1 6.3M12.2 21l4.8-11 4.8 11M14 17.1h6" }) })), Link2 = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M9.6 7 13 3.6a5.25 5.25 0 0 1 7.4 7.4L17 14.4m-2.6 2.6L11 20.4A5.25 5.25 0 0 1 3.6 13L7 9.6m1.4 6L15.6 8.4" }) })), LogOut = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M11.5 3H6.3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h5.2M10 12h11.3m-4.4-4.4 4.4 4.4-4.4 4.4" }) })), Mail = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "2.3", y: "4.5", width: "19.4", height: "15", rx: "3.4", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3.7 6.4 10.4 12a2.5 2.5 0 0 0 3.2 0l6.7-5.6" })
+  ] })), MessageSquare = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M9 19.6h7.2a5.2 5.2 0 0 0 5.2-5.2V9a5.2 5.2 0 0 0-5.2-5.2H7.8A5.2 5.2 0 0 0 2.6 9v5c0 1.7.56 2.7 1.55 3.85l-.68 3.38Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M7 9.5h10M7 13.4h6.4" })
+  ] })), Mic = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "8.3", y: "2.3", width: "7.4", height: "12.8", rx: "3.7", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M4.6 10.7v.6a7.4 7.4 0 0 0 14.8 0v-.6M12 18.7v2.8M9 21.5h6" })
+  ] })), Monitor = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "2.2", y: "3.9", width: "19.6", height: "13.2", rx: "3", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 17.5v3M8.3 20.5h7.4" })
+  ] })), Moon = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M20.8 14.4A9.4 9.4 0 0 1 9.6 3.2a9.4 9.4 0 1 0 11.2 11.2Z", fill: "currentColor", fillOpacity: ".12" }) })), Pause = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "5", y: "3.5", width: "5.1", height: "17", rx: "1.9", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "13.9", y: "3.5", width: "5.1", height: "17", rx: "1.9", fill: "currentColor", stroke: "none" })
+  ] })), Pin = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M8 3.2h8L15.4 10l3.3 4.3v1.5H5.3v-1.5L8.6 10Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 15.8v5.8M7 3.2h10" })
+  ] })), Play = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M6 5.1c0-1.65 1.52-2.53 2.95-1.67l11 6.94a1.86 1.86 0 0 1 0 3.26l-11 6.94C7.52 21.43 6 20.55 6 18.9Z", fill: "currentColor", stroke: "none" }) })), Plus = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 4v16M4 12h16" }) })), RefreshCw = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M4 11.1a8 8 0 0 1 13.9-4.5L20.5 9m0-5v5h-5M20 12.9a8 8 0 0 1-13.9 4.5L3.5 15m0 5v-5h5" }) })), RotateCcw = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3 4.4v5.4h5.4M3.3 9.5A9.1 9.1 0 1 1 4 16.7" }) })), ScanSearch = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3 8V6a3 3 0 0 1 3-3h2m8 0h2a3 3 0 0 1 3 3v2m0 8v2a3 3 0 0 1-3 3h-2M8 21H6a3 3 0 0 1-3-3v-2M14.6 14.6l2.2 2.2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "11.4", cy: "11.4", r: "4.3", fill: "currentColor", fillOpacity: ".12" })
+  ] })), Search = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "10.6", cy: "10.5", r: "7.8" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M16.5 16.3l5.1 5.1" })
+  ] })), Send = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M21.3 3.85 16.15 20.2q-.55 1.65-1.75.3l-4.3-6.6-6.6-4.3q-1.35-1.2.3-1.75l16.35-5.15q1.7-.55 1.15 1.15Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M10.2 13.8 20.6 3.4" })
+  ] })), ShieldCheck = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 2.1c2.75 1.9 5.6 2.9 8.3 3.6v5.1c0 5.8-4.8 9.6-8.3 11.1-3.5-1.5-8.3-5.3-8.3-11.1V5.7c2.7-.7 5.55-1.7 8.3-3.6Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "m8.4 11.8 2.5 2.5 4.8-5.1" })
+  ] })), Sliders = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M2.5 6H6m5 0h10.5m-19 6H13m5 0h3.5m-19 6H6m5 0h10.5" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "8.5", cy: "6", r: "2.45", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "15.5", cy: "12", r: "2.45", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "8.5", cy: "18", r: "2.45", fill: "currentColor", fillOpacity: ".12" })
+  ] })), Smartphone = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "5.3", y: "2.1", width: "13.4", height: "19.8", rx: "3.2", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M10.4 18.5h3.2M10 2.4h4" })
+  ] })), Sparkles = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M10 4.6c.85 5.95 2.55 7.65 8.5 8.5-5.95.85-7.65 2.55-8.5 8.5-.85-5.95-2.55-7.65-8.5-8.5 5.95-.85 7.65-2.55 8.5-8.5Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M18.6 2.35v5.9m-2.95-2.95h5.9" })
+  ] })), Square = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "4.2", y: "4.2", width: "15.6", height: "15.6", rx: "3.8", fill: "currentColor", stroke: "none" }) })), Sun = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "12", cy: "12", r: "4.65", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M12 1.9v2m0 16.2v2M1.9 12h2m16.2 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4" })
+  ] })), Trash2 = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3.1 5.7h17.8M9 5.5V4.2a1.9 1.9 0 0 1 1.9-1.9h2.2A1.9 1.9 0 0 1 15 4.2v1.3M5.6 6.3l.7 12.4a2.8 2.8 0 0 0 2.8 2.7h5.8a2.8 2.8 0 0 0 2.8-2.7l.7-12.4M10 10.2v6.9M14 10.2v6.9" }) })), Undo2 = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M8.5 4.2 2.8 9.9l5.7 5.7M3 9.9h10.9c4.9 0 7.3 2.8 7.3 7.1v2.4" }) })), Upload = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3 15.7V18a2.8 2.8 0 0 0 2.8 2.8h12.4A2.8 2.8 0 0 0 21 18v-2.3M12 15V3M6.9 8.1 12 3l5.1 5.1" }) })), X = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M5.4 5.4l13.2 13.2m0-13.2L5.4 18.6" }) })), Waveform = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M2.5 10.5v3M6.3 6v12M10.1 2.5v19M13.9 8v8M17.7 5.5v13M21.5 10v4" }) })), Settings = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M10.8 2h2.4c.7 0 1.1.4 1.35 1.1l.52 1.56 1.85 1.07 1.73-.33q1.05-.3 1.62.67l1.18 2.05q.57 1-.19 1.82l-1.15 1.28v1.77l1.15 1.22q.76.8.19 1.8l-1.18 2.05q-.57 1-1.62.73l-1.73-.42-1.85 1.01-.52 1.54Q14.25 22 13.2 22h-2.4q-1.05 0-1.35-1.08l-.52-1.54-1.85-1.01-1.73.42q-1.05.27-1.62-.73l-1.18-2.05q-.57-1 .19-1.8l1.15-1.22v-1.77L2.74 9.94q-.76-.82-.19-1.82l1.18-2.05q.57-.97 1.62-.67l1.73.33 1.85-1.07.52-1.56Q9.8 2 10.8 2Z", fill: "currentColor", fillOpacity: ".12", strokeWidth: "1.55" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "12", cy: "12", r: "3.55" })
+  ] })), User = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "12", cy: "7.1", r: "4.45", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3.85 20.8c.2-4.3 3.2-6.5 8.15-6.5s7.95 2.2 8.15 6.5" })
+  ] })), Devices = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M11 17H5.1a2.9 2.9 0 0 1-2.9-2.9v-8A2.9 2.9 0 0 1 5.1 3.2h11.2a3 3 0 0 1 2.9 2.5M6.2 20.5h4.7M9 17v3.5" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "14", y: "8.5", width: "7.9", height: "12.8", rx: "2", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "18", cy: "18.55", r: "0.9", fill: "currentColor", stroke: "none" })
+  ] })), Microphone = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "7.75", y: "1.7", width: "8.5", height: "14", rx: "4.25", fill: "currentColor", stroke: "none" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M4.6 10.7v.6a7.4 7.4 0 0 0 14.8 0v-.6M12 18.7v2.8M9 21.5h6" })
+  ] })), Snippets = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M7.6 7.3a5 5 0 0 1 4.9-4.8h4a5 5 0 0 1 5 5v4a5 5 0 0 1-4.8 4.9" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "2.5", y: "7.6", width: "13.9", height: "13.9", rx: "4", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M9.5 10.8v7.5m-3-5.5v3.5m6-3.5v3.5", strokeWidth: "1.55" })
+  ] })), Meeting = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "9", cy: "8", r: "3.8" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M2.4 20q.3-5.7 6.6-5.7t6.6 5.7M15.7 4.6a3.7 3.7 0 0 1 0 7.1M17.4 14.8q4.1.85 4.2 5.2" })
+  ] })), Note = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M20.8 14.5V7A3.8 3.8 0 0 0 17 3.2H7A3.8 3.8 0 0 0 3.2 7v10A3.8 3.8 0 0 0 7 20.8h7.5Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M14.1 20.6v-3.7a2.8 2.8 0 0 1 2.8-2.8h3.7M7.3 8.2h9.4M7.3 12.1h4.3" })
+  ] })), Live = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "2.2", y: "4.1", width: "19.6", height: "15.8", rx: "4", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M5.6 10.4v3.2M8.8 8v8M12 10.4v3.2M15 10h3.4M15 14h2.1", strokeWidth: "1.55" })
+  ] })), History = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M2.8 4.6v5.1h5.1M3.1 9.4a9.4 9.4 0 1 1 .7 7.2M12 6.9v5.4l3.5 2.2" }) })), Key = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M10.2 11.1a6 6 0 1 1 3 3l-2.6 2.6H8.1v2.5L6 21.3H2.7v-3.2Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "16.75", cy: "7.3", r: "1.2", fill: "currentColor", stroke: "none" })
+  ] })), ArrowLeft = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M15.5 4.5 8 12l7.5 7.5" }) })), Check = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsx)(import_jsx_runtime13.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3.8 12.3l5.5 5.5L20.2 6.9" }) })), Filter = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M2.5 6H6m5 0h10.5m-19 6H13m5 0h3.5m-19 6H6m5 0h10.5" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "8.5", cy: "6", r: "2.45", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "15.5", cy: "12", r: "2.45", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "8.5", cy: "18", r: "2.45", fill: "currentColor", fillOpacity: ".12" })
+  ] })), Volume = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3 9h3.5l5-4.3v14.6l-5-4.3H3Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M15.3 8.7a4.8 4.8 0 0 1 0 6.6M18.4 5.6a9.1 9.1 0 0 1 0 12.8" })
+  ] })), Edit = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M3.1 20.9l1.25-5.45L16.1 3.7a2.65 2.65 0 0 1 3.75 0l.45.45a2.65 2.65 0 0 1 0 3.75L8.55 19.65Z", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M14.2 5.6l4.2 4.2M4.8 15.3l3.9 3.9" })
+  ] })), Floating = icon(/* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("rect", { x: "1.9", y: "7", width: "20.2", height: "10", rx: "5", fill: "currentColor", fillOpacity: ".12" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M7 11v2m3.3-3.9v5.8m3.4-4.6v3.4M17 11v2", strokeWidth: "1.55" })
+  ] }));
 
-  // node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
-  var toCamelCase = (string) => {
-    let out = "", upperNext = !1;
-    for (let ch of string) {
-      if (ch === "-" || ch === "_" || ch <= " ") {
-        upperNext = out.length > 0;
-        continue;
-      }
-      out.length === 0 ? out += ch.toLowerCase() : out += upperNext ? ch.toUpperCase() : ch, upperNext = !1;
-    }
-    return out;
-  };
-
-  // node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
-  var toPascalCase = (string) => {
-    let camelCase2 = toCamelCase(string);
-    return camelCase2.charAt(0).toUpperCase() + camelCase2.slice(1);
-  };
-
-  // node_modules/lucide-react/dist/esm/Icon.mjs
-  var import_react3 = __toESM(require_react(), 1);
-
-  // node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
-  var mergeClasses = (...classes) => classes.filter((className, index, array) => !!className && className.trim() !== "" && array.indexOf(className) === index).join(" ").trim();
-
-  // node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
-  var defaultAttributes = {
-    xmlns: "http://www.w3.org/2000/svg",
-    width: 24,
-    height: 24,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": 2,
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round"
-  };
-
-  // node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
-  function isDefined(value) {
-    return value != null;
-  }
-  function buildLucideIconNode(icon, params = {}) {
-    let attributeNames = params.attributeNames ?? {}, getAttributeName = (attributeName) => attributeNames[attributeName] ?? attributeName, viewBoxWidth = icon.size ?? icon.width ?? defaultAttributes.width, viewBoxHeight = icon.size ?? icon.height ?? defaultAttributes.height, aliasClassNames = icon.aliases?.filter((alias) => typeof alias == "string" && alias.trim() !== "").map((alias) => `lucide-${alias}`) ?? [], iconClassNames = [...icon.name ? [`lucide-${icon.name}`] : [], ...aliasClassNames], classNamesFromClassName = params.className?.split(" ").filter(Boolean) ?? [], className = params.includeDefaultClasses === !1 ? mergeClasses(...classNamesFromClassName) : mergeClasses("lucide", ...iconClassNames, ...classNamesFromClassName), calculatedStrokeWidth = params.absoluteStrokeWidth ? Number(params.strokeWidth ?? defaultAttributes["stroke-width"]) * Number(icon.size ?? icon.width ?? defaultAttributes.width) / Number(params.size ?? params.width ?? defaultAttributes.width) : params.strokeWidth ?? defaultAttributes["stroke-width"];
-    return [
-      "svg",
-      {
-        ...Object.entries(defaultAttributes).reduce((attrs2, [attrName, value]) => (attrs2[getAttributeName(attrName)] = value, attrs2), {}),
-        ..."color" in params && params.color && {
-          [getAttributeName("stroke")]: params.color
-        },
-        ..."size" in params && isDefined(params.size) && {
-          [getAttributeName("width")]: params.size,
-          [getAttributeName("height")]: params.size
-        },
-        ..."width" in params && isDefined(params.width) && {
-          [getAttributeName("width")]: params.width
-        },
-        ..."height" in params && isDefined(params.height) && {
-          [getAttributeName("height")]: params.height
-        },
-        [getAttributeName("stroke-width")]: calculatedStrokeWidth,
-        ...className && {
-          [getAttributeName("class")]: className
-        },
-        [getAttributeName("viewBox")]: `0 0 ${viewBoxWidth} ${viewBoxHeight}`,
-        ...params.hasA11yProp === !1 ? {
-          [getAttributeName("aria-hidden")]: "true"
-        } : {},
-        ..."attributes" in params && params.attributes
-      },
-      icon.node.map((child) => {
-        let [name, attrs2, children] = child, nextAttrs = params.nonScalingStroke ? { [getAttributeName("vector-effect")]: "non-scaling-stroke", ...attrs2 } : attrs2;
-        return children ? [name, nextAttrs, children] : [name, nextAttrs];
-      })
-    ];
-  }
-
-  // node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
-  function buildLucideIconForReact(icon, params = {}) {
-    return buildLucideIconNode(icon, {
-      ...params,
-      attributeNames: {
-        ...params.attributeNames,
-        class: "className",
-        "stroke-width": "strokeWidth",
-        "stroke-linecap": "strokeLinecap",
-        "stroke-linejoin": "strokeLinejoin",
-        "vector-effect": "vectorEffect"
-      }
-    });
-  }
-
-  // node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
-  var hasA11yProp = (props) => {
-    for (let prop in props)
-      if (prop.startsWith("aria-") || prop === "role" || prop === "title")
-        return !0;
-    return !1;
-  };
-
-  // node_modules/lucide-react/dist/esm/context.mjs
-  var import_react2 = __toESM(require_react(), 1);
-  var LucideContext = (0, import_react2.createContext)({});
-  var useLucideContext = () => (0, import_react2.useContext)(LucideContext);
-
-  // node_modules/lucide-react/dist/esm/Icon.mjs
-  var Icon = (0, import_react3.forwardRef)(
-    ({
-      color,
-      size,
-      width,
-      height,
-      strokeWidth,
-      absoluteStrokeWidth,
-      nonScalingStroke,
-      className = "",
-      children,
-      iconNode = [],
-      icon = {
-        node: iconNode,
-        aliases: [],
-        size: 24
-      },
-      ...rest
-    }, ref2) => {
-      let {
-        size: contextSize = 24,
-        strokeWidth: contextStrokeWidth = 2,
-        absoluteStrokeWidth: contextAbsoluteStrokeWidth = !1,
-        nonScalingStroke: contextNonScalingStroke = !1,
-        color: contextColor = "currentColor",
-        className: contextClass = ""
-      } = useLucideContext() ?? {}, hasAccessibleProp = !!children || hasA11yProp(rest), [name, svgAttributes, builtIconNode = []] = buildLucideIconForReact(icon, {
-        color: color ?? contextColor,
-        width: width ?? size ?? contextSize,
-        height: height ?? size ?? contextSize,
-        strokeWidth: strokeWidth ?? contextStrokeWidth,
-        absoluteStrokeWidth: absoluteStrokeWidth ?? contextAbsoluteStrokeWidth,
-        nonScalingStroke: nonScalingStroke ?? contextNonScalingStroke,
-        className: mergeClasses(contextClass, className),
-        hasA11yProp: hasAccessibleProp,
-        attributes: rest
-      });
-      return (0, import_react3.createElement)(
-        name,
-        {
-          ref: ref2,
-          ...svgAttributes
-        },
-        [
-          ...builtIconNode.map(([tag, attrs2]) => (0, import_react3.createElement)(tag, attrs2)),
-          ...Array.isArray(children) ? children : [children]
-        ]
-      );
-    }
-  );
-
-  // node_modules/lucide-react/dist/esm/createLucideIcon.mjs
-  function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
-    let iconData = typeof iconDataOrName == "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName, Component = (0, import_react4.forwardRef)(
-      ({ className, ...props }, ref2) => (0, import_react4.createElement)(Icon, {
-        ref: ref2,
-        icon: iconData,
-        className,
-        ...props
-      })
-    );
-    return iconData.name && (Component.displayName = toPascalCase(iconData.name)), Component;
-  }
-
-  // node_modules/lucide-react/dist/esm/icons/book-open.mjs
-  var __iconData = {
-    name: "book-open",
-    size: 24,
-    node: [
-      ["path", { d: "M12 5v16", key: "1f6ucr" }],
-      [
-        "path",
-        {
-          d: "M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z",
-          key: "1fyvmf"
-        }
-      ]
-    ]
-  };
-  __iconData.node;
-  var BookOpen = createLucideIcon(__iconData);
-
-  // node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-  var __iconData2 = {
-    name: "chevron-down",
-    size: 24,
-    node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
-  };
-  __iconData2.node;
-  var ChevronDown = createLucideIcon(__iconData2);
-
-  // node_modules/lucide-react/dist/esm/icons/circle-arrow-down.mjs
-  var __iconData3 = {
-    name: "circle-arrow-down",
-    size: 24,
-    node: [
-      ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
-      ["path", { d: "M12 8v8", key: "napkw2" }],
-      ["path", { d: "m8 12 4 4 4-4", key: "k98ssh" }]
-    ],
-    aliases: ["arrow-down-circle"]
-  };
-  __iconData3.node;
-  var CircleArrowDown = createLucideIcon(__iconData3);
-
-  // node_modules/lucide-react/dist/esm/icons/clipboard-paste.mjs
-  var __iconData4 = {
-    name: "clipboard-paste",
-    size: 24,
-    node: [
-      ["path", { d: "M11 14h10", key: "1w8e9d" }],
-      ["path", { d: "M16 4h2a2 2 0 0 1 2 2v1.344", key: "1e62lh" }],
-      ["path", { d: "m17 18 4-4-4-4", key: "z2g111" }],
-      [
-        "path",
-        { d: "M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113", key: "bjbb7m" }
-      ],
-      ["rect", { x: "8", y: "2", width: "8", height: "4", rx: "1", key: "ublpy" }]
-    ]
-  };
-  __iconData4.node;
-  var ClipboardPaste = createLucideIcon(__iconData4);
-
-  // node_modules/lucide-react/dist/esm/icons/clock.mjs
-  var __iconData5 = {
-    name: "clock",
-    size: 24,
-    node: [
-      ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
-      ["path", { d: "M12 6v6l4 2", key: "mmk7yg" }]
-    ]
-  };
-  __iconData5.node;
-  var Clock = createLucideIcon(__iconData5);
-
-  // node_modules/lucide-react/dist/esm/icons/cloud.mjs
-  var __iconData6 = {
-    name: "cloud",
-    size: 24,
-    node: [["path", { d: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z", key: "p7xjir" }]]
-  };
-  __iconData6.node;
-  var Cloud = createLucideIcon(__iconData6);
-
-  // node_modules/lucide-react/dist/esm/icons/code-xml.mjs
-  var __iconData7 = {
-    name: "code-xml",
-    size: 24,
-    node: [
-      ["path", { d: "m18 16 4-4-4-4", key: "1inbqp" }],
-      ["path", { d: "m6 8-4 4 4 4", key: "15zrgr" }],
-      ["path", { d: "m14.5 4-5 16", key: "e7oirm" }]
-    ],
-    aliases: ["code-2"]
-  };
-  __iconData7.node;
-  var CodeXml = createLucideIcon(__iconData7);
-
-  // node_modules/lucide-react/dist/esm/icons/copy.mjs
-  var __iconData8 = {
-    name: "copy",
-    size: 24,
-    node: [
-      ["rect", { width: "14", height: "14", x: "8", y: "8", rx: "2", ry: "2", key: "17jyea" }],
-      ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
-    ]
-  };
-  __iconData8.node;
-  var Copy = createLucideIcon(__iconData8);
-
-  // node_modules/lucide-react/dist/esm/icons/database.mjs
-  var __iconData9 = {
-    name: "database",
-    size: 24,
-    node: [
-      ["ellipse", { cx: "12", cy: "5", rx: "9", ry: "3", key: "msslwz" }],
-      ["path", { d: "M3 5V19A9 3 0 0 0 21 19V5", key: "1wlel7" }],
-      ["path", { d: "M3 12A9 3 0 0 0 21 12", key: "mv7ke4" }]
-    ]
-  };
-  __iconData9.node;
-  var Database = createLucideIcon(__iconData9);
-
-  // node_modules/lucide-react/dist/esm/icons/download.mjs
-  var __iconData10 = {
-    name: "download",
-    size: 24,
-    node: [
-      ["path", { d: "M12 15V3", key: "m9g1x1" }],
-      ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }],
-      ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
-    ]
-  };
-  __iconData10.node;
-  var Download = createLucideIcon(__iconData10);
-
-  // node_modules/lucide-react/dist/esm/icons/eye.mjs
-  var __iconData11 = {
-    name: "eye",
-    size: 24,
-    node: [
-      [
-        "path",
-        {
-          d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
-          key: "1nclc0"
-        }
-      ],
-      ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
-    ]
-  };
-  __iconData11.node;
-  var Eye = createLucideIcon(__iconData11);
-
-  // node_modules/lucide-react/dist/esm/icons/file-text.mjs
-  var __iconData12 = {
-    name: "file-text",
-    size: 24,
-    node: [
-      [
-        "path",
-        {
-          d: "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
-          key: "1oefj6"
-        }
-      ],
-      ["path", { d: "M14 2v5a1 1 0 0 0 1 1h5", key: "wfsgrz" }],
-      ["path", { d: "M10 9H8", key: "b1mrlr" }],
-      ["path", { d: "M16 13H8", key: "t4e002" }],
-      ["path", { d: "M16 17H8", key: "z1uh3a" }]
-    ]
-  };
-  __iconData12.node;
-  var FileText = createLucideIcon(__iconData12);
-
-  // node_modules/lucide-react/dist/esm/icons/flame.mjs
-  var __iconData13 = {
-    name: "flame",
-    size: 24,
-    node: [
-      [
-        "path",
-        {
-          d: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
-          key: "1slcih"
-        }
-      ]
-    ]
-  };
-  __iconData13.node;
-  var Flame = createLucideIcon(__iconData13);
-
-  // node_modules/lucide-react/dist/esm/icons/gauge.mjs
-  var __iconData14 = {
-    name: "gauge",
-    size: 24,
-    node: [
-      ["path", { d: "m12 14 4-4", key: "9kzdfg" }],
-      ["path", { d: "M3.34 19a10 10 0 1 1 17.32 0", key: "19p75a" }]
-    ]
-  };
-  __iconData14.node;
-  var Gauge = createLucideIcon(__iconData14);
-
-  // node_modules/lucide-react/dist/esm/icons/globe.mjs
-  var __iconData15 = {
-    name: "globe",
-    size: 24,
-    node: [
-      ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
-      ["path", { d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", key: "13o1zl" }],
-      ["path", { d: "M2 12h20", key: "9i4pu4" }]
-    ]
-  };
-  __iconData15.node;
-  var Globe = createLucideIcon(__iconData15);
-
-  // node_modules/lucide-react/dist/esm/icons/keyboard.mjs
-  var __iconData16 = {
-    name: "keyboard",
-    size: 24,
-    node: [
-      ["path", { d: "M10 8h.01", key: "1r9ogq" }],
-      ["path", { d: "M12 12h.01", key: "1mp3jc" }],
-      ["path", { d: "M14 8h.01", key: "1primd" }],
-      ["path", { d: "M16 12h.01", key: "1l6xoz" }],
-      ["path", { d: "M18 8h.01", key: "emo2bl" }],
-      ["path", { d: "M6 8h.01", key: "x9i8wu" }],
-      ["path", { d: "M7 16h10", key: "wp8him" }],
-      ["path", { d: "M8 12h.01", key: "czm47f" }],
-      ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
-    ]
-  };
-  __iconData16.node;
-  var Keyboard = createLucideIcon(__iconData16);
-
-  // node_modules/lucide-react/dist/esm/icons/languages.mjs
-  var __iconData17 = {
-    name: "languages",
-    size: 24,
-    node: [
-      ["path", { d: "m5 8 6 6", key: "1wu5hv" }],
-      ["path", { d: "m4 14 6-6 2-3", key: "1k1g8d" }],
-      ["path", { d: "M2 5h12", key: "or177f" }],
-      ["path", { d: "M7 2h1", key: "1t2jsx" }],
-      ["path", { d: "m22 22-5-10-5 10", key: "don7ne" }],
-      ["path", { d: "M14 18h6", key: "1m8k6r" }]
-    ]
-  };
-  __iconData17.node;
-  var Languages = createLucideIcon(__iconData17);
-
-  // node_modules/lucide-react/dist/esm/icons/link-2.mjs
-  var __iconData18 = {
-    name: "link-2",
-    size: 24,
-    node: [
-      ["path", { d: "M9 17H7A5 5 0 0 1 7 7h2", key: "8i5ue5" }],
-      ["path", { d: "M15 7h2a5 5 0 1 1 0 10h-2", key: "1b9ql8" }],
-      ["line", { x1: "8", x2: "16", y1: "12", y2: "12", key: "1jonct" }]
-    ]
-  };
-  __iconData18.node;
-  var Link2 = createLucideIcon(__iconData18);
-
-  // node_modules/lucide-react/dist/esm/icons/log-out.mjs
-  var __iconData19 = {
-    name: "log-out",
-    size: 24,
-    node: [
-      ["path", { d: "m16 17 5-5-5-5", key: "1bji2h" }],
-      ["path", { d: "M21 12H9", key: "dn1m92" }],
-      ["path", { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", key: "1uf3rs" }]
-    ]
-  };
-  __iconData19.node;
-  var LogOut = createLucideIcon(__iconData19);
-
-  // node_modules/lucide-react/dist/esm/icons/mail.mjs
-  var __iconData20 = {
-    name: "mail",
-    size: 24,
-    node: [
-      ["path", { d: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7", key: "132q7q" }],
-      ["rect", { x: "2", y: "4", width: "20", height: "16", rx: "2", key: "izxlao" }]
-    ]
-  };
-  __iconData20.node;
-  var Mail = createLucideIcon(__iconData20);
-
-  // node_modules/lucide-react/dist/esm/icons/message-square.mjs
-  var __iconData21 = {
-    name: "message-square",
-    size: 24,
-    node: [
-      [
-        "path",
-        {
-          d: "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
-          key: "18887p"
-        }
-      ]
-    ]
-  };
-  __iconData21.node;
-  var MessageSquare = createLucideIcon(__iconData21);
-
-  // node_modules/lucide-react/dist/esm/icons/mic.mjs
-  var __iconData22 = {
-    name: "mic",
-    size: 24,
-    node: [
-      ["path", { d: "M12 19v3", key: "npa21l" }],
-      ["path", { d: "M19 10v2a7 7 0 0 1-14 0v-2", key: "1vc78b" }],
-      ["rect", { x: "9", y: "2", width: "6", height: "13", rx: "3", key: "s6n7sd" }]
-    ]
-  };
-  __iconData22.node;
-  var Mic = createLucideIcon(__iconData22);
-
-  // node_modules/lucide-react/dist/esm/icons/moon.mjs
-  var __iconData23 = {
-    name: "moon",
-    size: 24,
-    node: [
-      [
-        "path",
-        {
-          d: "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401",
-          key: "kfwtm"
-        }
-      ]
-    ]
-  };
-  __iconData23.node;
-  var Moon = createLucideIcon(__iconData23);
-
-  // node_modules/lucide-react/dist/esm/icons/monitor.mjs
-  var __iconData24 = {
-    name: "monitor",
-    size: 24,
-    node: [
-      ["rect", { width: "20", height: "14", x: "2", y: "3", rx: "2", key: "48i651" }],
-      ["line", { x1: "8", x2: "16", y1: "21", y2: "21", key: "1svkeh" }],
-      ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
-    ]
-  };
-  __iconData24.node;
-  var Monitor = createLucideIcon(__iconData24);
-
-  // node_modules/lucide-react/dist/esm/icons/pause.mjs
-  var __iconData25 = {
-    name: "pause",
-    size: 24,
-    node: [
-      ["rect", { x: "14", y: "3", width: "5", height: "18", rx: "1", key: "kaeet6" }],
-      ["rect", { x: "5", y: "3", width: "5", height: "18", rx: "1", key: "1wsw3u" }]
-    ]
-  };
-  __iconData25.node;
-  var Pause = createLucideIcon(__iconData25);
-
-  // node_modules/lucide-react/dist/esm/icons/pin.mjs
-  var __iconData26 = {
-    name: "pin",
-    size: 24,
-    node: [
-      ["path", { d: "M12 17v5", key: "bb1du9" }],
-      [
-        "path",
-        {
-          d: "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z",
-          key: "1nkz8b"
-        }
-      ]
-    ]
-  };
-  __iconData26.node;
-  var Pin = createLucideIcon(__iconData26);
-
-  // node_modules/lucide-react/dist/esm/icons/play.mjs
-  var __iconData27 = {
-    name: "play",
-    size: 24,
-    node: [
-      [
-        "path",
-        {
-          d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
-          key: "10ikf1"
-        }
-      ]
-    ]
-  };
-  __iconData27.node;
-  var Play = createLucideIcon(__iconData27);
-
-  // node_modules/lucide-react/dist/esm/icons/plus.mjs
-  var __iconData28 = {
-    name: "plus",
-    size: 24,
-    node: [
-      ["path", { d: "M5 12h14", key: "1ays0h" }],
-      ["path", { d: "M12 5v14", key: "s699le" }]
-    ]
-  };
-  __iconData28.node;
-  var Plus = createLucideIcon(__iconData28);
-
-  // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-  var __iconData29 = {
-    name: "refresh-cw",
-    size: 24,
-    node: [
-      ["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", key: "v9h5vc" }],
-      ["path", { d: "M21 3v5h-5", key: "1q7to0" }],
-      ["path", { d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", key: "3uifl3" }],
-      ["path", { d: "M8 16H3v5", key: "1cv678" }]
-    ]
-  };
-  __iconData29.node;
-  var RefreshCw = createLucideIcon(__iconData29);
-
-  // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-  var __iconData30 = {
-    name: "rotate-ccw",
-    size: 24,
-    node: [
-      ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }],
-      ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
-    ]
-  };
-  __iconData30.node;
-  var RotateCcw = createLucideIcon(__iconData30);
-
-  // node_modules/lucide-react/dist/esm/icons/scan-search.mjs
-  var __iconData31 = {
-    name: "scan-search",
-    size: 24,
-    node: [
-      ["path", { d: "M3 7V5a2 2 0 0 1 2-2h2", key: "aa7l1z" }],
-      ["path", { d: "M17 3h2a2 2 0 0 1 2 2v2", key: "4qcy5o" }],
-      ["path", { d: "M21 17v2a2 2 0 0 1-2 2h-2", key: "6vwrx8" }],
-      ["path", { d: "M7 21H5a2 2 0 0 1-2-2v-2", key: "ioqczr" }],
-      ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }],
-      ["path", { d: "m16 16-1.9-1.9", key: "1dq9hf" }]
-    ]
-  };
-  __iconData31.node;
-  var ScanSearch = createLucideIcon(__iconData31);
-
-  // node_modules/lucide-react/dist/esm/icons/send.mjs
-  var __iconData32 = {
-    name: "send",
-    size: 24,
-    node: [
-      [
-        "path",
-        {
-          d: "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z",
-          key: "1ffxy3"
-        }
-      ],
-      ["path", { d: "m21.854 2.147-10.94 10.939", key: "12cjpa" }]
-    ]
-  };
-  __iconData32.node;
-  var Send = createLucideIcon(__iconData32);
-
-  // node_modules/lucide-react/dist/esm/icons/shield-check.mjs
-  var __iconData33 = {
-    name: "shield-check",
-    size: 24,
-    node: [
-      [
-        "path",
-        {
-          d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-          key: "oel41y"
-        }
-      ],
-      ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
-    ]
-  };
-  __iconData33.node;
-  var ShieldCheck = createLucideIcon(__iconData33);
-
-  // node_modules/lucide-react/dist/esm/icons/sliders-vertical.mjs
-  var __iconData34 = {
-    name: "sliders-vertical",
-    size: 24,
-    node: [
-      ["path", { d: "M10 8h4", key: "1sr2af" }],
-      ["path", { d: "M12 21v-9", key: "17s77i" }],
-      ["path", { d: "M12 8V3", key: "13r4qs" }],
-      ["path", { d: "M17 16h4", key: "h1uq16" }],
-      ["path", { d: "M19 12V3", key: "o1uvq1" }],
-      ["path", { d: "M19 21v-5", key: "qua636" }],
-      ["path", { d: "M3 14h4", key: "bcjad9" }],
-      ["path", { d: "M5 10V3", key: "cb8scm" }],
-      ["path", { d: "M5 21v-7", key: "1w1uti" }]
-    ],
-    aliases: ["sliders"]
-  };
-  __iconData34.node;
-  var SlidersVertical = createLucideIcon(__iconData34);
-
-  // node_modules/lucide-react/dist/esm/icons/smartphone.mjs
-  var __iconData35 = {
-    name: "smartphone",
-    size: 24,
-    node: [
-      ["rect", { width: "14", height: "20", x: "5", y: "2", rx: "2", ry: "2", key: "1yt0o3" }],
-      ["path", { d: "M12 18h.01", key: "mhygvu" }]
-    ]
-  };
-  __iconData35.node;
-  var Smartphone = createLucideIcon(__iconData35);
-
-  // node_modules/lucide-react/dist/esm/icons/sparkles.mjs
-  var __iconData36 = {
-    name: "sparkles",
-    size: 24,
-    node: [
-      [
-        "path",
-        {
-          d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
-          key: "1s2grr"
-        }
-      ],
-      ["path", { d: "M20 2v4", key: "1rf3ol" }],
-      ["path", { d: "M22 4h-4", key: "gwowj6" }],
-      ["circle", { cx: "4", cy: "20", r: "2", key: "6kqj1y" }]
-    ],
-    aliases: ["stars"]
-  };
-  __iconData36.node;
-  var Sparkles = createLucideIcon(__iconData36);
-
-  // node_modules/lucide-react/dist/esm/icons/square.mjs
-  var __iconData37 = {
-    name: "square",
-    size: 24,
-    node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
-  };
-  __iconData37.node;
-  var Square = createLucideIcon(__iconData37);
-
-  // node_modules/lucide-react/dist/esm/icons/sun.mjs
-  var __iconData38 = {
-    name: "sun",
-    size: 24,
-    node: [
-      ["circle", { cx: "12", cy: "12", r: "4", key: "4exip2" }],
-      ["path", { d: "M12 2v2", key: "tus03m" }],
-      ["path", { d: "M12 20v2", key: "1lh1kg" }],
-      ["path", { d: "m4.93 4.93 1.41 1.41", key: "149t6j" }],
-      ["path", { d: "m17.66 17.66 1.41 1.41", key: "ptbguv" }],
-      ["path", { d: "M2 12h2", key: "1t8f8n" }],
-      ["path", { d: "M20 12h2", key: "1q8mjw" }],
-      ["path", { d: "m6.34 17.66-1.41 1.41", key: "1m8zz5" }],
-      ["path", { d: "m19.07 4.93-1.41 1.41", key: "1shlcs" }]
-    ]
-  };
-  __iconData38.node;
-  var Sun = createLucideIcon(__iconData38);
-
-  // node_modules/lucide-react/dist/esm/icons/trash.mjs
-  var __iconData39 = {
-    name: "trash",
-    size: 24,
-    node: [
-      ["path", { d: "M10 11v6", key: "nco0om" }],
-      ["path", { d: "M14 11v6", key: "outv1u" }],
-      ["path", { d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", key: "miytrc" }],
-      ["path", { d: "M3 6h18", key: "d0wm0j" }],
-      ["path", { d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2", key: "e791ji" }]
-    ],
-    aliases: ["trash-2"]
-  };
-  __iconData39.node;
-  var Trash = createLucideIcon(__iconData39);
-
-  // node_modules/lucide-react/dist/esm/icons/undo-2.mjs
-  var __iconData40 = {
-    name: "undo-2",
-    size: 24,
-    node: [
-      ["path", { d: "M9 14 4 9l5-5", key: "102s5s" }],
-      ["path", { d: "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11", key: "f3b9sd" }]
-    ]
-  };
-  __iconData40.node;
-  var Undo2 = createLucideIcon(__iconData40);
-
-  // node_modules/lucide-react/dist/esm/icons/upload.mjs
-  var __iconData41 = {
-    name: "upload",
-    size: 24,
-    node: [
-      ["path", { d: "M12 3v12", key: "1x0j5s" }],
-      ["path", { d: "m17 8-5-5-5 5", key: "7q97r8" }],
-      ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
-    ]
-  };
-  __iconData41.node;
-  var Upload = createLucideIcon(__iconData41);
-
-  // node_modules/lucide-react/dist/esm/icons/x.mjs
-  var __iconData42 = {
-    name: "x",
-    size: 24,
-    node: [
-      ["path", { d: "M18 6 6 18", key: "1bl5f8" }],
-      ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
-    ]
-  };
-  __iconData42.node;
-  var X = createLucideIcon(__iconData42);
-
-  // ui-src/primitives.jsx
+  // ui-src/studio-controls.js
   var dictationOrbPrimitive = definePrimitive({
     name: "dictation-orb",
     options: {
@@ -28033,7 +27380,7 @@ Error generating stack: ` + x.message + `
     api: ({ store, options }) => ({
       toggle() {
         let s = store.get();
-        s.disabled || options.onToggle?.(!s.recording);
+        s.disabled || options().onToggle?.(!s.recording);
       }
     }),
     slots: (slot) => ({
@@ -28048,15 +27395,11 @@ Error generating stack: ` + x.message + `
           "data-transcribing": s.transcribing ? "" : void 0,
           "data-voice-active": s.voiceActive ? "" : void 0
         }),
-        handlers: ({ api }) => ({
-          onClick() {
-            api.toggle();
-          }
-        })
+        press: ({ api }) => api.toggle()
       })
     }),
     agent: { actions: ["toggle"] }
-  }), orbParts = createParts(dictationOrbPrimitive, { root: "button" }), DictationOrbButton = orbParts.Root, shortcutCapturePrimitive = definePrimitive({
+  }), shortcutCapturePrimitive = definePrimitive({
     name: "shortcut-capture",
     options: {
       capturing: "boolean",
@@ -28078,10 +27421,10 @@ Error generating stack: ` + x.message + `
     api: ({ store, options }) => ({
       toggleCapture() {
         let s = store.get();
-        s.disabled || options.onToggleCapture?.(!s.capturing);
+        s.disabled || options().onToggleCapture?.(!s.capturing);
       },
       cancelCapture() {
-        store.get().capturing && options.onCancelCapture?.();
+        store.get().capturing && options().onCancelCapture?.();
       }
     }),
     slots: (slot) => ({
@@ -28094,18 +27437,19 @@ Error generating stack: ` + x.message + `
           "data-capturing": s.capturing ? "" : void 0,
           "data-has-gesture": s.gesture ? "" : void 0
         }),
-        handlers: ({ api, store }) => ({
-          onClick() {
-            api.toggleCapture();
-          },
-          onKeyDown(event) {
+        press: ({ api }) => api.toggleCapture(),
+        on: {
+          keydown(event, { api, store }) {
             store.get().capturing && event.key === "Escape" && (event.preventDefault(), event.stopPropagation(), api.cancelCapture());
           }
-        })
+        }
       })
     }),
     agent: { actions: ["toggleCapture", "cancelCapture"] }
-  }), shortcutParts = createParts(shortcutCapturePrimitive, { root: "button" }), ShortcutCapturePill = shortcutParts.Root;
+  });
+
+  // ui-src/primitives.jsx
+  var orbParts = createParts(dictationOrbPrimitive, { root: "button" }), DictationOrbButton = orbParts.Root, shortcutParts = createParts(shortcutCapturePrimitive, { root: "button" }), ShortcutCapturePill = shortcutParts.Root;
 
   // server/languages.mjs
   var WORLD_LANGUAGES = [
@@ -28378,7 +27722,7 @@ Error generating stack: ` + x.message + `
   }
 
   // ui-src/App.jsx
-  var import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1), hubToaster = createToaster2();
+  var import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1), hubToaster = createToaster2();
   function buildLanguageItems(includeAuto, currentValue) {
     let base = WORLD_LANGUAGES.filter((entry) => includeAuto || entry.code !== "auto").map((entry) => ({
       value: entry.code,
@@ -28419,8 +27763,8 @@ Error generating stack: ` + x.message + `
     return groups;
   }
   function BrowserHistoryPlayer({ bridge: bridge2, id, setAudioRow }) {
-    let player = (0, import_react5.useRef)(null), [hint, setHint] = (0, import_react5.useState)("ההקלטה נטענת...");
-    return (0, import_react5.useEffect)(() => attachHistoryAudio(
+    let player = (0, import_react3.useRef)(null), [hint, setHint] = (0, import_react3.useState)("ההקלטה נטענת...");
+    return (0, import_react3.useEffect)(() => attachHistoryAudio(
       player.current,
       (signal) => bridge2.invoke("playHistoryAudio", { id, signal }),
       (error) => {
@@ -28429,18 +27773,18 @@ Error generating stack: ` + x.message + `
         });
       },
       () => setHint("לחצו על הפעלה בנגן כדי לשמוע את ההקלטה.")
-    ), [bridge2, id, setAudioRow]), /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("audio", { controls: !0, ref: player, onPlaying: () => setHint(""), "aria-label": "נגן ההקלטה שנבחרה", style: { maxWidth: "100%" } }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { role: "status", children: hint })
+    ), [bridge2, id, setAudioRow]), /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("audio", { controls: !0, ref: player, onPlaying: () => setHint(""), "aria-label": "נגן ההקלטה שנבחרה", style: { maxWidth: "100%" } }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { role: "status", children: hint })
     ] });
   }
   function HostedProcessingSetting({ bridge: bridge2 }) {
-    let [status, setStatus] = (0, import_react5.useState)(null), [saving, setSaving] = (0, import_react5.useState)(!1), [failed, setFailed] = (0, import_react5.useState)(!1), [attempt, setAttempt] = (0, import_react5.useState)(0);
+    let [status, setStatus] = (0, import_react3.useState)(null), [saving, setSaving] = (0, import_react3.useState)(!1), [failed, setFailed] = (0, import_react3.useState)(!1), [attempt, setAttempt] = (0, import_react3.useState)(0);
     function checkedStatus(result) {
       if (typeof result?.available != "boolean" || typeof result.enabled != "boolean") throw new Error("INVALID_PROCESSING_STATUS");
       return result;
     }
-    return (0, import_react5.useEffect)(() => {
+    return (0, import_react3.useEffect)(() => {
       let active2 = !0;
       return bridge2.invoke("getHostedProcessing").then(checkedStatus).then((result) => {
         active2 && setStatus(result);
@@ -28449,17 +27793,17 @@ Error generating stack: ` + x.message + `
       }), () => {
         active2 = !1;
       };
-    }, [bridge2, attempt]), failed ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { role: "status", className: "tb-setting-row", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "לא ניתן לאמת את ההרשאה לעיבוד בענן." }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "tb-btn tb-btn-sm", onClick: () => {
+    }, [bridge2, attempt]), failed ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { role: "status", className: "tb-setting-row", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "לא ניתן לאמת את ההרשאה לעיבוד בענן." }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "tb-btn tb-btn-sm", onClick: () => {
         setStatus(null), setFailed(!1), setAttempt((n) => n + 1);
       }, children: "בדיקה חוזרת" })
-    ] }) : status?.available ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", id: "hosted-processing-label", children: "עיבוד בענן כשאין מנוע מקומי זמין" }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", id: "hosted-processing-help", children: "הפעלת האפשרות מאפשרת לשלוח הקלטות וטקסט לשירות TypeBridge המחובר ולספקי התמלול והעריכה שלו." })
+    ] }) : status?.available ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", id: "hosted-processing-label", children: "עיבוד בענן כשאין מנוע מקומי זמין" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", id: "hosted-processing-help", children: "הפעלת האפשרות מאפשרת לשלוח הקלטות וטקסט לשירות TypeBridge המחובר ולספקי התמלול והעריכה שלו." })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
         Switch,
         {
           className: "tb-switch",
@@ -28477,25 +27821,53 @@ Error generating stack: ` + x.message + `
               setSaving(!1);
             }
           },
-          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
         }
       )
     ] }) : null;
   }
   function App({ bridge: bridge2 }) {
-    let [session, setSession] = (0, import_react5.useState)(() => bridge2.getSnapshot().browserSession || 0);
-    return (0, import_react5.useEffect)(() => {
+    let [session, setSession] = (0, import_react3.useState)(() => bridge2.getSnapshot().browserSession || 0);
+    return (0, import_react3.useEffect)(() => {
       if (!bridge2.isWebView) return bridge2.subscribe((next2) => setSession(next2.browserSession || 0));
-    }, [bridge2]), /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Studio, { bridge: bridge2 }, session);
+    }, [bridge2]), /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Studio, { bridge: bridge2 }, session);
+  }
+  var settingsPages = [
+    { id: "audio", label: "הקלטה וסרגל צף", icon: Mic, terms: "מיקרופון מכשיר שמע הקלטת נגישות עריכה השהיה אתחול כניסה הפעלה אוטומטית ניקוי חי לייב תמלול live scribe elevenlabs" },
+    { id: "shortcuts", label: "קיצורי מקלדת", icon: Keyboard, terms: "מקשים צירוף הקשה החזקה דיבור הדבקה פקודות" },
+    { id: "wake", label: "הפעלה קולית", icon: Waveform, terms: "מילת סיום עצירה ללא מגע זיהוי דיבור wake bridgy" },
+    { id: "connections", label: "מפתחות וחיבורים", icon: Key, terms: "ספקים מפתח api openai gemini qwen elevenlabs mcp מודל תרגום ענן עיבוד שרת" }
+  ], devicePages = [
+    { id: "devices", label: "המכשירים שלי", icon: Devices },
+    { id: "guest", label: "חיבור אורח", icon: Link2 },
+    { id: "database", label: "מסד נתונים", icon: Database }
+  ];
+  function SectionLinks({ pages, value, select: select3, label }) {
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-section-links", role: "group", "aria-label": label, children: pages.map(({ id, label: text2, icon: Icon }) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", "aria-pressed": value === id, onClick: () => select3(id), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Icon, { size: 17 }),
+      text2
+    ] }, id)) });
   }
   function Studio({ bridge: bridge2 }) {
-    let [snap, setSnap] = (0, import_react5.useState)(() => bridge2.getSnapshot()), [hydrated, setHydrated] = (0, import_react5.useState)(() => bridge2.hasLiveSnapshot()), [authed, setAuthed] = (0, import_react5.useState)(() => bridge2.isBrowserAuthenticated()), [wave, setWave] = (0, import_react5.useState)(() => bridge2.getWaveform()), [livePreview, setLivePreview] = (0, import_react5.useState)(() => bridge2.getLivePreview ? bridge2.getLivePreview() : ""), [activeTab, setActiveTab] = (0, import_react5.useState)("home"), [compactNav, setCompactNav] = (0, import_react5.useState)(!1), [theme, setTheme] = (0, import_react5.useState)(() => {
+    let [snap, setSnap] = (0, import_react3.useState)(() => bridge2.getSnapshot()), [hydrated, setHydrated] = (0, import_react3.useState)(() => bridge2.hasLiveSnapshot()), [authed, setAuthed] = (0, import_react3.useState)(() => bridge2.isBrowserAuthenticated()), [wave, setWave] = (0, import_react3.useState)(() => bridge2.getWaveform()), [livePreview, setLivePreview] = (0, import_react3.useState)(() => bridge2.getLivePreview ? bridge2.getLivePreview() : ""), [activeTab, setActiveTab] = (0, import_react3.useState)("home"), [compactNav, setCompactNav] = (0, import_react3.useState)(!1), [settingsPage, setSettingsPage] = (0, import_react3.useState)("audio"), [settingsQuery, setSettingsQuery] = (0, import_react3.useState)(""), [devicePage, setDevicePage] = (0, import_react3.useState)("devices"), settingsFilter = settingsQuery.trim().toLowerCase(), visiblePages = settingsFilter ? settingsPages.filter(({ label, terms }) => (label + " " + terms).toLowerCase().includes(settingsFilter)) : settingsPages, showSetting = (id) => settingsFilter ? visiblePages.some((page) => page.id === id) : settingsPage === id;
+    function openDevices(page) {
+      setActiveTab("cloud"), setDevicePage(page), bridge2.invoke("refreshDevices").catch(() => {
+      });
+    }
+    function chooseSettingsPage(page) {
+      setSettingsPage(page), setSettingsQuery("");
+    }
+    let workspace = (0, import_react3.useRef)(null);
+    (0, import_react3.useEffect)(() => {
+      workspace.current?.scrollTo(0, 0);
+    }, [activeTab, settingsPage, devicePage]);
+    let [theme, setTheme] = (0, import_react3.useState)(() => {
       try {
-        return localStorage.getItem("typebridge.theme") || "light";
+        return localStorage.getItem("typebridge.theme") === "dark" ? "dark" : "light";
       } catch {
         return "light";
       }
-    }), [draftLocal, setDraftLocal] = (0, import_react5.useState)(() => bridge2.getSnapshot().preferences.draftText || ""), [practiceText, setPracticeText] = (0, import_react5.useState)(""), [historyQuery, setHistoryQuery] = (0, import_react5.useState)(""), [audioRow, setAudioRow] = (0, import_react5.useState)(""), [dictSection, setDictSection] = (0, import_react5.useState)("dictionary"), [dictFilter, setDictFilter] = (0, import_react5.useState)("all"), [dictSearch, setDictSearch] = (0, import_react5.useState)(""), [dictTerm, setDictTerm] = (0, import_react5.useState)(""), [dictReplacement, setDictReplacement] = (0, import_react5.useState)(""), dictionaryFileInput = import_react5.default.useRef(null), [snipTrigger, setSnipTrigger] = (0, import_react5.useState)(""), [snipExpansion, setSnipExpansion] = (0, import_react5.useState)(""), [presetName, setPresetName] = (0, import_react5.useState)(""), [presetPrompt, setPresetPrompt] = (0, import_react5.useState)(""), [presetShortcut, setPresetShortcut] = (0, import_react5.useState)(""), [notesSection, setNotesSection] = (0, import_react5.useState)("notes"), [noteSearch, setNoteSearch] = (0, import_react5.useState)(""), [editor, setEditor] = (0, import_react5.useState)(noteEditor), { id: activeNoteId, title: noteTitle, content: noteContent, pinned: notePinned } = editor, editNote = (patch) => setEditor((current) => ({ ...current, ...patch })), [meetingTitle, setMeetingTitle] = (0, import_react5.useState)(""), [meetingTranscript, setMeetingTranscript] = (0, import_react5.useState)(""), [guestTtl, setGuestTtl] = (0, import_react5.useState)("3h"), [pairCodeInput, setPairCodeInput] = (0, import_react5.useState)(""), [claimTtl, setClaimTtl] = (0, import_react5.useState)("3h"), [dbEdits, setDbEdits] = (0, import_react5.useState)({}), editDb = (field, value) => setDbEdits((current) => editDatabaseField(snap.cloudStatus, current, field, value)), setDbMode = (mode) => editDb("mode", mode), {
+    }), [draftLocal, setDraftLocal] = (0, import_react3.useState)(() => bridge2.getSnapshot().preferences.draftText || ""), [practiceText, setPracticeText] = (0, import_react3.useState)(""), practiceField = (0, import_react3.useRef)(null), [historyQuery, setHistoryQuery] = (0, import_react3.useState)(""), [audioRow, setAudioRow] = (0, import_react3.useState)(""), [dictSection, setDictSection] = (0, import_react3.useState)("dictionary"), [dictFilter, setDictFilter] = (0, import_react3.useState)("all"), [dictSearch, setDictSearch] = (0, import_react3.useState)(""), [dictTerm, setDictTerm] = (0, import_react3.useState)(""), [dictReplacement, setDictReplacement] = (0, import_react3.useState)(""), dictionaryFileInput = import_react3.default.useRef(null), [snipTrigger, setSnipTrigger] = (0, import_react3.useState)(""), [snipExpansion, setSnipExpansion] = (0, import_react3.useState)(""), [presetName, setPresetName] = (0, import_react3.useState)(""), [presetPrompt, setPresetPrompt] = (0, import_react3.useState)(""), [presetShortcut, setPresetShortcut] = (0, import_react3.useState)(""), [notesSection, setNotesSection] = (0, import_react3.useState)("notes"), [noteSearch, setNoteSearch] = (0, import_react3.useState)(""), [editor, setEditor] = (0, import_react3.useState)(noteEditor), { id: activeNoteId, title: noteTitle, content: noteContent, pinned: notePinned } = editor, editNote = (patch) => setEditor((current) => ({ ...current, ...patch })), [meetingTitle, setMeetingTitle] = (0, import_react3.useState)(""), [meetingTranscript, setMeetingTranscript] = (0, import_react3.useState)(""), [guestTtl, setGuestTtl] = (0, import_react3.useState)("3h"), [pairCodeInput, setPairCodeInput] = (0, import_react3.useState)(""), [claimTtl, setClaimTtl] = (0, import_react3.useState)("3h"), [dbEdits, setDbEdits] = (0, import_react3.useState)({}), editDb = (field, value) => setDbEdits((current) => editDatabaseField(snap.cloudStatus, current, field, value)), setDbMode = (mode) => editDb("mode", mode), {
       mode: dbMode,
       convexUrl,
       accessToken: convexToken,
@@ -28505,18 +27877,18 @@ Error generating stack: ` + x.message + `
       webhookUrl,
       webhookSecret,
       removeWebhookSecret
-    } = databaseForm(snap.cloudStatus, dbEdits), [wakeInput, setWakeInput] = (0, import_react5.useState)(() => bridge2.getSnapshot().preferences.voiceWakePhrase || "Bridgy"), [stopInput, setStopInput] = (0, import_react5.useState)(() => bridge2.getSnapshot().preferences.voiceStopPhrase || "that's it"), [openAiKey, setOpenAiKey] = (0, import_react5.useState)(""), [vercelGatewayKey, setVercelGatewayKey] = (0, import_react5.useState)(""), [elevenKey, setElevenKey] = (0, import_react5.useState)(""), [geminiKey, setGeminiKey] = (0, import_react5.useState)(""), [qwenKey, setQwenKey] = (0, import_react5.useState)(""), [lensOpen, setLensOpen] = (0, import_react5.useState)(!1), [lensQuestion, setLensQuestion] = (0, import_react5.useState)(""), [busyAction, setBusyAction] = (0, import_react5.useState)(""), [gateToken, setGateToken] = (0, import_react5.useState)(""), [gateError, setGateError] = (0, import_react5.useState)("");
-    (0, import_react5.useEffect)(() => {
+    } = databaseForm(snap.cloudStatus, dbEdits), [wakeInput, setWakeInput] = (0, import_react3.useState)(() => bridge2.getSnapshot().preferences.voiceWakePhrase || "Bridgy"), [stopInput, setStopInput] = (0, import_react3.useState)(() => bridge2.getSnapshot().preferences.voiceStopPhrase || "that's it"), [openAiKey, setOpenAiKey] = (0, import_react3.useState)(""), [vercelGatewayKey, setVercelGatewayKey] = (0, import_react3.useState)(""), [elevenKey, setElevenKey] = (0, import_react3.useState)(""), [geminiKey, setGeminiKey] = (0, import_react3.useState)(""), [qwenKey, setQwenKey] = (0, import_react3.useState)(""), [lensOpen, setLensOpen] = (0, import_react3.useState)(!1), [lensQuestion, setLensQuestion] = (0, import_react3.useState)(""), [busyAction, setBusyAction] = (0, import_react3.useState)(""), [gateToken, setGateToken] = (0, import_react3.useState)(""), [gateError, setGateError] = (0, import_react3.useState)("");
+    (0, import_react3.useEffect)(() => {
       document.documentElement.setAttribute("data-theme", theme);
       try {
         localStorage.setItem("typebridge.theme", theme);
       } catch {
       }
-    }, [theme]), (0, import_react5.useEffect)(() => {
+    }, [theme]), (0, import_react3.useEffect)(() => {
       if (bridge2.isWebView) return;
       let viewport = window.matchMedia("(max-width: 640px)"), update = () => setCompactNav(viewport.matches);
       return update(), viewport.addEventListener("change", update), () => viewport.removeEventListener("change", update);
-    }, [bridge2]), (0, import_react5.useEffect)(() => {
+    }, [bridge2]), (0, import_react3.useEffect)(() => {
       let previous = bridge2.getSnapshot(), unsubSnap = bridge2.subscribe((next2, isAuth) => {
         setSnap({ ...next2 }), setHydrated(!0), setAuthed(isAuth), setDraftLocal(next2.preferences.draftText || ""), setWakeInput(next2.preferences.voiceWakePhrase || "Bridgy"), setStopInput(next2.preferences.voiceStopPhrase || "that's it"), next2.presetShortcutDraft && setPresetShortcut(next2.presetShortcutDraft), (previous.account?.email !== next2.account?.email || previous.account?.signedIn !== next2.account?.signedIn) && setDbEdits({}), next2.notesDenied && !previous.notesDenied && setEditor(noteEditor()), previous = next2;
       }), unsubWave = bridge2.subscribeWaveform((nextWave) => {
@@ -28559,29 +27931,29 @@ Error generating stack: ` + x.message + `
         setBusyAction("");
       }
     }
-    let prefs = snap.preferences || {}, spokenLangItems = (0, import_react5.useMemo)(
+    let prefs = snap.preferences || {}, spokenLangItems = (0, import_react3.useMemo)(
       () => buildLanguageItems(!0, prefs.language || "he"),
       [prefs.language]
-    ), targetLangItems = (0, import_react5.useMemo)(
+    ), targetLangItems = (0, import_react3.useMemo)(
       () => buildLanguageItems(!1, prefs.targetLanguage || "en"),
       [prefs.targetLanguage]
-    ), presetSelectItems = (0, import_react5.useMemo)(() => [
+    ), presetSelectItems = (0, import_react3.useMemo)(() => [
       { value: "__none__", label: "ללא תבנית קבועה" },
       ...(snap.presets || []).map((p) => ({
         value: p.id,
         label: p.shortcut ? `${p.name} (${p.shortcut})` : p.name
       }))
-    ], [snap.presets]), micSelectItems = (0, import_react5.useMemo)(() => {
+    ], [snap.presets]), micSelectItems = (0, import_react3.useMemo)(() => {
       let list = snap.microphones || [];
       return list.length === 0 ? [{ value: "-1", label: "מיקרופון ברירת מחדל של המערכת" }] : list.map((m) => ({ value: String(m.deviceId), label: m.name }));
-    }, [snap.microphones]), dbModeItems = (0, import_react5.useMemo)(() => [
+    }, [snap.microphones]), dbModeItems = (0, import_react3.useMemo)(() => [
       { value: "convex", label: "Convex Cloud (מומלץ - זמן אמת)" },
       { value: "supabase", label: "Supabase (PostgreSQL REST)" },
       { value: "webhook", label: "Custom Webhook (POST JSON)" }
-    ], []), behaviorItems = (0, import_react5.useMemo)(() => [
+    ], []), behaviorItems = (0, import_react3.useMemo)(() => [
       { value: "toggle", label: "לחיצה להפעלה / סיום (Toggle)" },
       { value: "hold", label: "החזקה לדיבור (Push-to-Talk)" }
-    ], []), pasteTargetItems = (0, import_react5.useMemo)(() => {
+    ], []), pasteTargetItems = (0, import_react3.useMemo)(() => {
       let items = [{ value: "local", label: "יעד הדבקה: המחשב הזה (מקומי)" }], gt = snap.cloudLink?.guestTarget;
       if (gt?.active) {
         let onlineTag = gt.hostOnline === !1 ? " (לא מקוון)" : " (מחובר בקוד)";
@@ -28602,7 +27974,7 @@ Error generating stack: ` + x.message + `
         value: `device:${prefs.pasteTargetDeviceId}`,
         label: `מחשב יעד: ${prefs.pasteTargetLabel || "מחשב מרוחק"}`
       }), items;
-    }, [snap.cloudLink?.devices, snap.cloudLink?.guestTarget, prefs.pasteTargetMode, prefs.pasteTargetDeviceId, prefs.pasteTargetLabel]), activePasteTargetValue = (0, import_react5.useMemo)(() => prefs.pasteTargetMode === "guest" && snap.cloudLink?.guestTarget?.active ? "guest" : prefs.pasteTargetMode === "device" && prefs.pasteTargetDeviceId ? `device:${prefs.pasteTargetDeviceId}` : "local", [prefs.pasteTargetMode, prefs.pasteTargetDeviceId, snap.cloudLink?.guestTarget]), activeRemoteTargetLabel = (0, import_react5.useMemo)(() => {
+    }, [snap.cloudLink?.devices, snap.cloudLink?.guestTarget, prefs.pasteTargetMode, prefs.pasteTargetDeviceId, prefs.pasteTargetLabel]), activePasteTargetValue = (0, import_react3.useMemo)(() => prefs.pasteTargetMode === "guest" && snap.cloudLink?.guestTarget?.active ? "guest" : prefs.pasteTargetMode === "device" && prefs.pasteTargetDeviceId ? `device:${prefs.pasteTargetDeviceId}` : "local", [prefs.pasteTargetMode, prefs.pasteTargetDeviceId, snap.cloudLink?.guestTarget]), activeRemoteTargetLabel = (0, import_react3.useMemo)(() => {
       if (activePasteTargetValue === "guest")
         return snap.cloudLink?.guestTarget?.hostName || prefs.pasteTargetLabel || "מחשב יעד";
       if (activePasteTargetValue.startsWith("device:")) {
@@ -28611,6 +27983,9 @@ Error generating stack: ` + x.message + `
       }
       return "";
     }, [activePasteTargetValue, snap.cloudLink?.devices, snap.cloudLink?.guestTarget, prefs.pasteTargetLabel]);
+    function showPracticePaste() {
+      setPracticeText((prev) => prev ? `${prev} ${draftLocal}` : draftLocal), practiceField.current?.scrollIntoView({ block: "nearest" });
+    }
     function applyPasteTargetSelection(val) {
       if (!val || val === "local") {
         bridge2.invoke("updatePreferences", {
@@ -28637,7 +28012,7 @@ Error generating stack: ` + x.message + `
         });
       }
     }
-    (0, import_react5.useEffect)(() => {
+    (0, import_react3.useEffect)(() => {
       window.__typebridgeTest = {
         ready: !0,
         hydrated,
@@ -28683,29 +28058,29 @@ Error generating stack: ` + x.message + `
         setDbMode: (mode) => (setDbMode(mode), !0)
       }, hydrated && bridge2.isWebView && window.chrome.webview.postMessage({ type: "hubHydrated" });
     }, [hydrated, activeTab, theme, prefs, snap, dbMode, spokenLangItems.length, micSelectItems.length, bridge2]);
-    let filteredHistory = (0, import_react5.useMemo)(() => {
+    let filteredHistory = (0, import_react3.useMemo)(() => {
       let q = historyQuery.trim().toLowerCase(), list = snap.history || [];
       return q ? list.filter(
         (h) => (h.bodyText || "").toLowerCase().includes(q) || (h.titleLine || "").toLowerCase().includes(q)
       ) : list;
-    }, [snap.history, historyQuery]), groupedHistory = (0, import_react5.useMemo)(
+    }, [snap.history, historyQuery]), groupedHistory = (0, import_react3.useMemo)(
       () => groupHistoryByDate(filteredHistory),
       [filteredHistory]
     );
-    (0, import_react5.useEffect)(() => {
+    (0, import_react3.useEffect)(() => {
       audioRow && (activeTab !== "home" || !filteredHistory.some((item) => item.id === audioRow && item.hasAudio)) && setAudioRow("");
     }, [activeTab, filteredHistory, audioRow]);
-    let filteredDictionary = (0, import_react5.useMemo)(() => {
+    let filteredDictionary = (0, import_react3.useMemo)(() => {
       let q = dictSearch.trim().toLowerCase();
       return (snap.dictionary || []).filter((item) => dictFilter === "manual" && item.autoLearned || dictFilter === "auto" && !item.autoLearned ? !1 : q ? (item.term || "").toLowerCase().includes(q) || (item.replacement || "").toLowerCase().includes(q) : !0);
-    }, [snap.dictionary, dictFilter, dictSearch]), filteredNotes = (0, import_react5.useMemo)(() => {
+    }, [snap.dictionary, dictFilter, dictSearch]), filteredNotes = (0, import_react3.useMemo)(() => {
       let q = noteSearch.trim().toLowerCase(), list = snap.notes || [];
       return q ? list.filter(
         (n) => (n.title || "").toLowerCase().includes(q) || (n.content || "").toLowerCase().includes(q)
       ) : list;
     }, [snap.notes, noteSearch]);
     if (!authed && !bridge2.isWebView)
-      return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-browser-gate", dir: "rtl", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+      return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-browser-gate", dir: "rtl", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
         "form",
         {
           className: "tb-gate-card",
@@ -28718,16 +28093,17 @@ Error generating stack: ` + x.message + `
             }
           },
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-brand-left", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-brand-mark", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Mic, { size: 17, strokeWidth: 2 }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-brand-title", dir: "ltr", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-brand-left", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-brand-mark", "aria-hidden": "true" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-brand-title", dir: "ltr", children: [
                 "TypeBridge ",
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-version-pill", children: snap.preview ? "Preview" : snap.version })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-version-pill", children: snap.preview ? "Preview" : snap.version })
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "חיבור למרחב הכתיבה המקומי" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "הזינו את קוד החיבור של השרת המקומי כדי לפתוח את מרכז השליטה בדפדפן." }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-gate-wave", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Microphone, { size: 32 }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h1", { className: "tb-page-title", children: "חיבור למרחב הכתיבה המקומי" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-page-subtitle", children: "הזינו את קוד החיבור של השרת המקומי כדי לפתוח את מרכז השליטה בדפדפן." }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
               PasswordInput,
               {
                 className: "tb-password-root",
@@ -28735,19 +28111,20 @@ Error generating stack: ` + x.message + `
                 onValueChange: setGateToken,
                 autoComplete: "off",
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                     PasswordInputControl,
                     {
                       className: "tb-password-control",
+                      "aria-label": "קוד חיבור",
                       placeholder: "הדביקו קוד חיבור (Pairing Token)"
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת קוד", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Eye, { size: 15 }) })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת קוד", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Eye, { size: 15 }) })
                 ]
               }
             ),
-            (gateError || snap.browserGateMessage) && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-badge", "data-tone": "danger", role: "alert", children: gateError || snap.browserGateMessage }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "submit", className: "tb-btn tb-btn-primary", children: "חיבור למכשיר" })
+            (gateError || snap.browserGateMessage) && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-badge", "data-tone": "danger", role: "alert", children: gateError || snap.browserGateMessage }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "submit", className: "tb-btn tb-btn-primary", children: "חיבור למכשיר" })
           ]
         }
       ) });
@@ -28764,106 +28141,106 @@ Error generating stack: ` + x.message + `
     });
     function renderElevenLabsLiveAndCasualSection(testIdSuffix) {
       let currentCasual = prefs.casualStyle || "casual", currentLiveMode = prefs.liveMode || "always";
-      return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": `elevenlabs-live-card-${testIdSuffix}`, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "מהירות הכתבה, סגנון קז׳ואל ותמלול חי (ElevenLabs Scribe)" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: 'ניקוי מיידי של מילות מילוי ("אה", "אממ"), שלוש נקודות ופסיקים מיותרים באפס השהיה, ותמלול חי בזמן דיבור עם תצוגה מקדימה לפי שפה.' })
+      return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", "data-testid": `elevenlabs-live-card-${testIdSuffix}`, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "מהירות הכתבה, סגנון קז׳ואל ותמלול חי (ElevenLabs Scribe)" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: 'ניקוי מיידי של מילות מילוי ("אה", "אממ"), שלוש נקודות ופסיקים מיותרים באפס השהיה, ותמלול חי בזמן דיבור עם תצוגה מקדימה לפי שפה.' })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", "data-tone": prefs.isCurrentLanguageLive ? "positive" : "default", children: prefs.isCurrentLanguageLive ? "שפה פעילה: Scribe v3 Live" : "שפה פעילה: Scribe v3 איכותי" })
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", "data-tone": prefs.isCurrentLanguageLive ? "positive" : "default", children: prefs.isCurrentLanguageLive ? "שפה פעילה: Scribe v3 Live" : "שפה פעילה: Scribe v3 איכותי" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "סגנון ניקוי הכתבה מהיר (ללא השהיית AI נוספת)" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: 'מפעיל no_verbatim ב-ElevenLabs בתוספת ניקוי מיידי של "אה", שלוש נקודות ופסיקים כבדים' })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: "סגנון ניקוי הכתבה מהיר (ללא השהיית AI נוספת)" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: 'מפעיל no_verbatim ב-ElevenLabs בתוספת ניקוי מיידי של "אה", שלוש נקודות ופסיקים כבדים' })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
             SegmentedControl,
             {
               className: "tb-segmented",
               value: currentCasual,
               onValueChange: (val) => val && bridge2.invoke("updatePreferences", { casualStyle: val }),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "casual", children: 'קז׳ואל מהיר (ללא "אה" ופסיקים)' }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "clean", children: "נקי עם פיסוק" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "verbatim", children: "מילולי מלא" })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "casual", children: 'קז׳ואל מהיר (ללא "אה" ופסיקים)' }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "clean", children: "נקי עם פיסוק" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "verbatim", children: "מילולי מלא" })
               ]
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "מצב תמלול חי בזמן דיבור (Scribe v3 Live + תצוגה מקדימה)" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "כשהתמלול החי ברור ובשפה אחת, הטקסט מוכן בסיום הדיבור. כשיש ערבוב שפות, חוסר בהירות או ניתוק, נעבור לתמלול ההקלטה המלאה." })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: "מצב תמלול חי בזמן דיבור (Scribe v3 Live + תצוגה מקדימה)" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: "כשהתמלול החי ברור ובשפה אחת, הטקסט מוכן בסיום הדיבור. כשיש ערבוב שפות, חוסר בהירות או ניתוק, נעבור לתמלול ההקלטה המלאה." })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
             SegmentedControl,
             {
               className: "tb-segmented",
               value: currentLiveMode,
               onValueChange: (val) => val && bridge2.invoke("updatePreferences", { liveMode: val }),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "per_language", children: "לפי שפה" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "always", children: "חי עם גיבוי (מומלץ)" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "off", children: "תמלול מלא בלבד" })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "per_language", children: "לפי שפה" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "always", children: "חי עם גיבוי (מומלץ)" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "off", children: "תמלול מלא בלבד" })
               ]
             }
           )
         ] }),
-        currentLiveMode === "per_language" && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-list-rows", "data-testid": `live-languages-list-${testIdSuffix}`, children: [
+        currentLiveMode === "per_language" && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-list-rows", "data-testid": `live-languages-list-${testIdSuffix}`, children: [
           [
             { code: "en", title: "אנגלית (English)", subOn: "לייב מהיר + תצוגה מקדימה בזמן דיבור", subOff: "רגיל איכותי (Scribe v3)" },
             { code: "he", title: "עברית (Hebrew)", subOn: "לייב מהיר + תצוגה מקדימה בזמן דיבור", subOff: "רגיל איכותי (Scribe v3 - מומלץ לדיוק מרבי בעברית)" },
             { code: "auto", title: "זיהוי שפה אוטומטי (Auto)", subOn: "לייב מהיר + תצוגה מקדימה בזמן דיבור", subOff: "רגיל איכותי (Scribe v3)" }
           ].map((row) => {
             let isLive = liveLanguageSet.has(row.code);
-            return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-setting-title", children: row.title }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", "data-tone": isLive ? "positive" : "default", children: isLive ? "לייב פעיל" : "רגיל איכותי" })
+            return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-title", children: row.title }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", "data-tone": isLive ? "positive" : "default", children: isLive ? "לייב פעיל" : "רגיל איכותי" })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: isLive ? row.subOn : row.subOff })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: isLive ? row.subOn : row.subOff })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                 Switch,
                 {
                   className: "tb-switch",
                   checked: isLive,
                   onCheckedChange: (next2) => toggleLiveLanguage(row.code, next2),
                   "aria-label": row.title,
-                  children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                  children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                 }
               )
             ] }, row.code);
           }),
           extraLiveLanguages.map((code) => {
             let meta = WORLD_LANGUAGES.find((l) => l.code.toLowerCase() === String(code).toLowerCase()), label = meta ? `${meta.hebrewName} (${meta.name})` : code;
-            return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-setting-title", children: label }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", "data-tone": "positive", children: "לייב פעיל" })
+            return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-title", children: label }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", "data-tone": "positive", children: "לייב פעיל" })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "לייב מהיר + תצוגה מקדימה בזמן דיבור" })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: "לייב מהיר + תצוגה מקדימה בזמן דיבור" })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                 Switch,
                 {
                   className: "tb-switch",
                   checked: !0,
                   onCheckedChange: (next2) => toggleLiveLanguage(code, next2),
                   "aria-label": label,
-                  children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                  children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                 }
               )
             ] }, code);
           }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { maxWidth: "340px", marginTop: "4px" }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "הוספת שפה נוספת למצב לייב" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { maxWidth: "340px", marginTop: "4px" }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "הוספת שפה נוספת למצב לייב" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
               Combobox,
               {
                 items: targetLangItems,
@@ -28873,19 +28250,19 @@ Error generating stack: ` + x.message + `
                 },
                 filter: "contains",
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-combo-box-wrap", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-combo-box-wrap", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       ComboboxInput,
                       {
                         className: "tb-combo-input",
                         placeholder: "חפשו שפה להפעלה בלייב (למשל Spanish, Russian)..."
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ComboboxTrigger, { className: "tb-combo-trigger", "aria-label": "בחירת שפה ללייב", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ChevronDown, { size: 15 }) })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ComboboxTrigger, { className: "tb-combo-trigger", "aria-label": "בחירת שפה ללייב", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 15 }) })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(ComboboxContent, { className: "tb-combo-popup", sideOffset: 6, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ComboboxList, { className: "tb-combo-list" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ComboboxEmpty, { className: "tb-combo-empty", children: "לא נמצאה שפה ברשימה" })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(ComboboxContent, { className: "tb-combo-popup", sideOffset: 6, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ComboboxList, { className: "tb-combo-list" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ComboboxEmpty, { className: "tb-combo-empty", children: "לא נמצאה שפה ברשימה" })
                   ] })
                 ]
               }
@@ -28894,8 +28271,8 @@ Error generating stack: ` + x.message + `
         ] })
       ] });
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
         Tabs,
         {
           className: "tb-shell-tabs",
@@ -28906,16 +28283,16 @@ Error generating stack: ` + x.message + `
             }));
           },
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("aside", { className: "tb-sidebar", "data-testid": "sidebar", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-brand-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-brand-left", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-brand-mark", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Mic, { size: 17, strokeWidth: 2 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-brand-title", dir: "ltr", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("aside", { className: "tb-sidebar", "data-testid": "sidebar", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-brand-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-brand-left", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-brand-mark", "aria-hidden": "true" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-brand-title", dir: "ltr", children: [
                     "TypeBridge",
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-version-pill", children: snap.preview ? "Preview" : snap.version })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-version-pill", children: snap.preview ? "Preview" : snap.version })
                   ] })
                 ] }),
-                (snap.update?.available || snap.update?.installing) && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                (snap.update?.available || snap.update?.installing) && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                   "button",
                   {
                     type: "button",
@@ -28927,61 +28304,82 @@ Error generating stack: ` + x.message + `
                       bridge2.invoke("installUpdate").catch((err) => notify2("העדכון נכשל", err?.message || ""));
                     },
                     children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(CircleArrowDown, { size: 14, strokeWidth: 2.1 }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: snap.update?.installing ? `${Math.round((snap.update?.progress || 0) * 100)}%` : `Update ${snap.update?.latest || ""}` })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ArrowDownCircle, { size: 14, strokeWidth: 2.1 }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: snap.update?.installing ? `${Math.round((snap.update?.progress || 0) * 100)}%` : `Update ${snap.update?.latest || ""}` })
                     ]
                   }
                 ),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                   "button",
                   {
                     type: "button",
                     className: "tb-icon-btn",
                     "data-testid": "theme-toggle",
+                    "aria-label": theme === "dark" ? "מעבר למצב בהיר" : "מעבר למצב כהה",
+                    "aria-pressed": theme === "dark",
                     title: theme === "dark" ? "מעבר למצב בהיר" : "מעבר למצב כהה",
                     onClick: () => setTheme(theme === "dark" ? "light" : "dark"),
-                    children: theme === "dark" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Sun, { size: 15, strokeWidth: 1.85 }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Moon, { size: 15, strokeWidth: 1.85 })
+                    children: theme === "dark" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Sun, { size: 15, strokeWidth: 1.85 }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Moon, { size: 15, strokeWidth: 1.85 })
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsList, { className: "tb-nav-list", "aria-label": "ניווט ראשי", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsTab, { className: "tb-nav-tab", value: "home", "data-testid": "nav-home", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Sparkles, { size: 16, strokeWidth: 1.8 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "בית והיסטוריה" }),
-                  (snap.history || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-nav-badge", children: (snap.history || []).length })
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsList, { className: "tb-nav-list", "aria-label": "ניווט ראשי", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsTab, { className: "tb-nav-tab", value: "home", "data-testid": "nav-home", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Waveform, { size: 19 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "בית והיסטוריה" }),
+                  (snap.history || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-nav-badge", children: (snap.history || []).length })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsTab, { className: "tb-nav-tab", value: "dictionary", "data-testid": "nav-dictionary", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(BookOpen, { size: 16, strokeWidth: 1.8 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "מילון וקיצורים" }),
-                  (snap.dictionary || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-nav-badge", children: (snap.dictionary || []).length })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsTab, { className: "tb-nav-tab", value: "dictionary", "data-testid": "nav-dictionary", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(BookOpen, { size: 19, strokeWidth: 1.8 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "מילון וקיצורים" }),
+                  (snap.dictionary || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-nav-badge", children: (snap.dictionary || []).length })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsTab, { className: "tb-nav-tab", value: "styles", "data-testid": "nav-styles", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Languages, { size: 16, strokeWidth: 1.8 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "סגנונות ושפות" })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsTab, { className: "tb-nav-tab", value: "styles", "data-testid": "nav-styles", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Languages, { size: 19, strokeWidth: 1.8 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "סגנונות ושפות" })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsTab, { className: "tb-nav-tab", value: "notes", "data-testid": "nav-notes", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(FileText, { size: 16, strokeWidth: 1.8 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "פתקים ופגישות" }),
-                  (snap.notes || []).length + (snap.meetings || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-nav-badge", children: (snap.notes || []).length + (snap.meetings || []).length })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsTab, { className: "tb-nav-tab", value: "notes", "data-testid": "nav-notes", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Note, { size: 19 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "פתקים ופגישות" }),
+                  (snap.notes || []).length + (snap.meetings || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-nav-badge", children: (snap.notes || []).length + (snap.meetings || []).length })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsTab, { className: "tb-nav-tab", value: "cloud", "data-testid": "nav-cloud", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Cloud, { size: 16, strokeWidth: 1.8 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "מכשירים וענן" })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsTab, { className: "tb-nav-tab", value: "cloud", "data-testid": "nav-cloud", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Devices, { size: 19 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "מכשירים וענן" })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsTab, { className: "tb-nav-tab", value: "settings", "data-testid": "nav-settings", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SlidersVertical, { size: 16, strokeWidth: 1.8 }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הגדרות ומקשים" })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsTab, { className: "tb-nav-tab", value: "settings", "data-testid": "nav-settings", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-nav-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Sliders, { size: 19, strokeWidth: 1.8 }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "הגדרות ומקשים" })
                 ] })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-sidebar-spacer" }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-sidebar-card", "data-testid": "status-card", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-health-row", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-health-dot", "data-state": snap.healthState || "Ready" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: snap.status || "מוכן להדבקה" })
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-sidebar-spacer" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-destination", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-field-label", children: "יעד הדבקה" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                  Select,
+                  {
+                    items: pasteTargetItems,
+                    value: activePasteTargetValue,
+                    onValueChange: (val) => applyPasteTargetSelection(val),
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SelectTrigger, { className: "tb-select-trigger", "data-testid": "paste-target-select", "aria-label": "יעד הדבקה", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Monitor, { size: 18 }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { dir: "auto", title: activeRemoteTargetLabel || "המחשב הזה", children: activeRemoteTargetLabel || "המחשב הזה" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 13 })
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectList, { className: "tb-select-list" }) })
+                    ]
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-sidebar-card", "data-testid": "status-card", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-health-row", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-health-dot", "data-state": snap.healthState || "Ready" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: snap.status || "מוכן להדבקה" })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-sidebar-sub", children: snap.lastActivity || "מוכן להכתבה בכל חלון" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-sidebar-actions", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-sidebar-sub", children: snap.lastActivity || "מוכן להכתבה בכל חלון" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-sidebar-actions", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                     "button",
                     {
                       type: "button",
@@ -28991,12 +28389,12 @@ Error generating stack: ` + x.message + `
                       title: bridge2.isWebView ? void 0 : "השהיית ההכתבה זמינה באפליקציית המחשב",
                       onClick: () => bridge2.invoke("togglePause"),
                       children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Pause, { size: 13 }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: snap.paused ? "המשך" : "השהה" })
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Pause, { size: 13 }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: snap.paused ? "המשך" : "השהה" })
                       ]
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                     "button",
                     {
                       type: "button",
@@ -29005,21 +28403,26 @@ Error generating stack: ` + x.message + `
                       disabled: !bridge2.isWebView,
                       onClick: () => bridge2.invoke("cycleFloatingBar"),
                       title: bridge2.isWebView ? "החלפת מצב תצוגת הסרגל הצף" : "הסרגל הצף זמין באפליקציית המחשב",
-                      children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: prefs.floatingBarMode === "talking_only" ? "סרגל: בדיבור" : prefs.floatingBarMode === "hidden" ? "סרגל: מוסתר" : "סרגל: זעיר" })
+                      children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: prefs.floatingBarMode === "talking_only" ? "סרגל: בדיבור" : prefs.floatingBarMode === "hidden" ? "סרגל: מוסתר" : "סרגל: זעיר" })
                     }
                   )
                 ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "tb-account-link", onClick: () => openDevices("devices"), children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-account-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(User, { size: 21 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: snap.account?.signedIn ? "החשבון שלי" : "חיבור Google וענן" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { dir: "auto", children: snap.account?.signedIn ? snap.account.email : "מכשירים וחיבורים" })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 15 })
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("main", { className: "tb-main-scroll", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsPanel, { className: "tb-panel", value: "home", "data-testid": "panel-home", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("header", { className: "tb-page-header", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "מרכז ההכתבה החיה" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם." })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-header-pills", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("main", { className: "tb-main-scroll", ref: workspace, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsPanel, { className: "tb-panel", value: "home", "data-testid": "panel-home", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("header", { className: "tb-page-header", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h1", { className: "tb-page-title", children: "מרכז ההכתבה" }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-header-pills", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                       "button",
                       {
                         type: "button",
@@ -29028,145 +28431,33 @@ Error generating stack: ` + x.message + `
                           bridge2.isWebView && await bridge2.invoke("captureLens"), setLensOpen(!0);
                         },
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ScanSearch, { size: 15, strokeWidth: 1.8 }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "עדשת מסך חכמה" })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ScanSearch, { size: 15, strokeWidth: 1.8 }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "עדשת מסך" })
                         ]
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                       "button",
                       {
                         type: "button",
                         className: "tb-btn",
-                        onClick: () => setActiveTab("cloud"),
+                        onClick: () => openDevices("guest"),
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Globe, { size: 14, strokeWidth: 1.8 }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: snap.account?.signedIn ? snap.account.email : "חיבור Google וענן" })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Devices, { size: 17 }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "מחשב למחשב" })
                         ]
                       }
                     )
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-metrics-grid", "data-testid": "hero-metrics", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-card", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-top", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "רצף ימי עבודה" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Flame, { size: 15, strokeWidth: 1.8 })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-value", children: [
-                      snap.stats?.dayStreak || 0,
-                      " ימים"
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-metric-foot", children: "קצב עקבי ללא הקלדה ידנית" })
+                activePasteTargetValue !== "local" && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-shortcut-strip", "data-testid": "remote-target-banner", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-shortcut-chips", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Monitor, { size: 14 }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: "הדבקה אוטומטית למחשב מרוחק פעילה:" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", "data-tone": "positive", children: activeRemoteTargetLabel }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { style: { color: "var(--fg-secondary)" }, children: "כל הכתבה במחשב זה תוצפן ותודבק ישירות בשדה הפעיל במחשב היעד (מתאים לשיתוף מסך ועבודה מרחוק)." })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-card", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-top", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "מילים שהוכתבו" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(MessageSquare, { size: 15, strokeWidth: 1.8 })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-metric-value", "data-testid": "stat-total-words", children: Number(snap.stats?.totalWords || 0).toLocaleString("en-US") }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-foot", children: [
-                      "היום: ",
-                      Number(snap.stats?.wordsToday || 0).toLocaleString("en-US"),
-                      " מילים"
-                    ] })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-card", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-top", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "מהירות דיבור ממוצעת" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Gauge, { size: 15, strokeWidth: 1.8 })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-metric-value", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { dir: "ltr", children: [
-                      Math.round(snap.stats?.averageWpm || 0),
-                      " WPM"
-                    ] }) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-metric-foot", children: "מהיר פי 3.4 מהקלדה רגילה" })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-card", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-top", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "זמן שנחסך" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Clock, { size: 15, strokeWidth: 1.8 })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-value", children: [
-                      Math.round(snap.stats?.minutesSaved || 0),
-                      " דק׳"
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-metric-foot", children: [
-                      "מסונכרן לענן: ",
-                      syncedHistoryCount,
-                      " תמלולים"
-                    ] })
-                  ] })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-strip", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-chips", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "החזקה לדיבור:" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("kbd", { className: "tb-kbd", children: snap.shortcutHints?.holdGesture || "Ctrl+Win" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הפעלה חופשית:" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("kbd", { className: "tb-kbd", children: snap.shortcutHints?.toggleGesture || "Ctrl+Alt+Space" }),
-                    prefs.voiceActivationEnabled && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הפעלה קולית:" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("kbd", { className: "tb-kbd", children: [
-                        '"',
-                        snap.shortcutHints?.primaryWake || "Bridgy",
-                        '" / "',
-                        snap.shortcutHints?.primaryStop || "that's it",
-                        '"'
-                      ] })
-                    ] })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                      Select,
-                      {
-                        items: pasteTargetItems,
-                        value: activePasteTargetValue,
-                        onValueChange: (val) => applyPasteTargetSelection(val),
-                        children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SelectTrigger, { className: "tb-select-trigger", "data-testid": "paste-target-select", "aria-label": "יעד הדבקה", children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Monitor, { size: 13 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectValue, { placeholder: "יעד הדבקה: המחשב הזה" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ChevronDown, { size: 13 })
-                          ] }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectList, { className: "tb-select-list" }) })
-                        ]
-                      }
-                    ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                      "button",
-                      {
-                        type: "button",
-                        className: "tb-btn tb-btn-sm",
-                        onClick: () => setActiveTab("cloud"),
-                        title: "חיבור ממחשב למחשב ושיתוף מסך",
-                        children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Link2, { size: 13 }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "מחשב למחשב" })
-                        ]
-                      }
-                    ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                      "button",
-                      {
-                        type: "button",
-                        className: "tb-btn tb-btn-sm",
-                        onClick: () => setActiveTab("settings"),
-                        children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Keyboard, { size: 13 }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "עריכת קיצורים" })
-                        ]
-                      }
-                    )
-                  ] })
-                ] }),
-                activePasteTargetValue !== "local" && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-strip", "data-testid": "remote-target-banner", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-chips", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Monitor, { size: 14 }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: "הדבקה אוטומטית למחשב מרוחק פעילה:" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", "data-tone": "positive", children: activeRemoteTargetLabel }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { color: "var(--fg-secondary)" }, children: "כל הכתבה במחשב זה תוצפן ותודבק ישירות בשדה הפעיל במחשב היעד (מתאים לשיתוף מסך ועבודה מרחוק)." })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                     "button",
                     {
                       type: "button",
@@ -29176,10 +28467,10 @@ Error generating stack: ` + x.message + `
                     }
                   )
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "draft-studio", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-studio-bar", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-studio", "data-testid": "draft-studio", "aria-label": "הקלטה ועריכת טיוטה", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-studio-bar", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-voice-control", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         DictationOrbButton,
                         {
                           className: "tb-orb-btn",
@@ -29190,12 +28481,12 @@ Error generating stack: ` + x.message + `
                           voiceActive: wave.voiceActive,
                           onToggle: () => bridge2.invoke("toggleRecord"),
                           children: [
-                            snap.isDictating ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Square, { size: 15, fill: "currentColor" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Mic, { size: 16 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: bridge2.isWebView ? snap.isDictating ? "סיום ותמלול" : snap.isTranscribing ? "הקלטה נוספת" : "הקלטה במחשב" : "הקלטה זמינה באפליקציית המחשב" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-mic-disc", children: snap.isDictating ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Square, { size: 30, fill: "currentColor" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Microphone, { size: 36 }) }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: bridge2.isWebView ? snap.isDictating ? "סיום ותמלול" : snap.isTranscribing ? "הקלטה נוספת" : "התחלת הקלטה" : "הקלטה זמינה באפליקציית המחשב" })
                           ]
                         }
                       ),
-                      snap.isDictating && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      snap.isDictating && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -29205,8 +28496,8 @@ Error generating stack: ` + x.message + `
                         }
                       )
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-waveform-box", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-waveform-bars", "aria-hidden": "true", children: (wave.bars || []).map((h, idx) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-waveform-box", hidden: !snap.isDictating && !snap.isTranscribing, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-waveform-bars", "aria-hidden": "true", children: (wave.bars || []).map((h, idx) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "span",
                         {
                           className: "tb-wave-bar",
@@ -29216,24 +28507,42 @@ Error generating stack: ` + x.message + `
                         },
                         idx
                       )) }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-timer-mono", children: wave.elapsedText || "0:00" })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-timer-mono", children: wave.elapsedText || "0:00" })
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-studio-editor", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-studio-options", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         SegmentedControl,
                         {
                           className: "tb-segmented",
                           value: prefs.mode || "dictation",
                           onValueChange: (val) => val && bridge2.invoke("updatePreferences", { mode: val }),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "dictation", children: "הכתבה נקייה" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "polish", children: "ניסוח מלוטש" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "translate", children: "תרגום ישיר" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "dictation", children: "תמלול" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "polish", children: "ליטוש" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "translate", children: "תרגום" })
                           ]
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                        Select,
+                        {
+                          items: spokenLangItems,
+                          value: prefs.language || "he",
+                          onValueChange: (value) => value && bridge2.invoke("updatePreferences", { language: value }),
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SelectTrigger, { className: "tb-select-trigger tb-studio-language", "aria-label": "שפת הדיבור", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Globe, { size: 15 }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: WORLD_LANGUAGES.find((entry) => entry.code === (prefs.language || "he"))?.hebrewName || prefs.language }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 13 })
+                            ] }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectList, { className: "tb-select-list" }) })
+                          ]
+                        }
+                      ),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         Select,
                         {
                           items: presetSelectItems,
@@ -29242,191 +28551,233 @@ Error generating stack: ` + x.message + `
                             selectedPresetId: !val || val === "__none__" ? "" : val
                           }),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SelectTrigger, { className: "tb-select-trigger", "aria-label": "תבנית ניסוח", children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectValue, { placeholder: "ללא תבנית קבועה" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ChevronDown, { size: 14 })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SelectTrigger, { className: "tb-select-trigger tb-studio-preset", "aria-label": "תבנית ניסוח", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { dir: "auto", children: snap.presets?.find((p) => p.id === prefs.selectedPresetId)?.name || "ללא תבנית" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 14 })
                             ] }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectList, { className: "tb-select-list" }) })
-                          ]
-                        }
-                      )
-                    ] })
-                  ] }),
-                  snap.isDictating && (livePreview || prefs.isCurrentLanguageLive && (prefs.mode || "dictation") === "dictation") && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-live-preview-box", "data-testid": "live-preview-box", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", "data-tone": "positive", dir: "ltr", children: "LIVE" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
-                      "span",
-                      {
-                        className: livePreview ? "tb-live-preview-text" : "tb-live-preview-text tb-live-preview-muted",
-                        dir: "auto",
-                        children: livePreview || "מאזין ומציג תצוגה מקדימה חיה תוך כדי הדיבור..."
-                      }
-                    )
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
-                    "textarea",
-                    {
-                      className: "tb-textarea tb-draft-area",
-                      "data-testid": "draft-textarea",
-                      dir: "auto",
-                      value: draftLocal,
-                      onChange: (e) => {
-                        let next2 = e.target.value;
-                        setDraftLocal(next2), bridge2.invoke("updateDraft", { text: next2 });
-                      },
-                      placeholder: "דברו בכל חלון או לחצו על 'הקלטה במחשב'. הטקסט האחרון נשמר כאן לעריכה, ליטוש או הדבקה חכמה..."
-                    }
-                  ),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-toolbar-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                        "button",
-                        {
-                          type: "button",
-                          className: "tb-btn tb-btn-primary",
-                          disabled: !draftLocal.trim() || busyAction === "polish",
-                          onClick: () => runAction2("polish", async () => {
-                            let mode = prefs.mode === "translate" ? "translate" : "polish";
-                            await bridge2.invoke("polishDraft", { text: draftLocal, mode }), notify2(mode === "translate" ? "הטיוטה תורגמה" : "הניסוח לוטש בהצלחה");
-                          }),
-                          children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Sparkles, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: prefs.mode === "translate" ? "תרגם טיוטה" : "לטש ניסוח" })
-                          ]
-                        }
-                      ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                        "button",
-                        {
-                          type: "button",
-                          className: "tb-btn",
-                          disabled: !snap.canUndoPolish,
-                          onClick: () => bridge2.invoke("undoPolish"),
-                          children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Undo2, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "בטל ליטוש" })
-                          ]
-                        }
-                      ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                        "button",
-                        {
-                          type: "button",
-                          className: "tb-btn tb-btn-soft",
-                          disabled: !draftLocal.trim(),
-                          onClick: () => runAction2("paste", async () => {
-                            if (!bridge2.isWebView) {
-                              setPracticeText((prev) => prev ? `${prev} ${draftLocal}` : draftLocal), notify2("בוצעה הדבקה");
-                              return;
-                            }
-                            let res = await bridge2.invoke("pasteDraft", { text: draftLocal });
-                            res?.target === "practice" && setPracticeText((prev) => prev ? `${prev} ${draftLocal}` : draftLocal), notify2("בוצעה הדבקה", res?.message || "");
-                          }),
-                          children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ClipboardPaste, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הדבק בשדה התרגול" })
-                          ]
-                        }
-                      ),
-                      activePasteTargetValue !== "local" && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                        "button",
-                        {
-                          type: "button",
-                          className: "tb-btn tb-btn-soft",
-                          disabled: !draftLocal.trim() || busyAction === "sendRemoteDraft",
-                          onClick: () => runAction2("sendRemoteDraft", async () => {
-                            let res = await bridge2.invoke("sendDraftToActiveTarget", { text: draftLocal });
-                            notifyDelivery(res, res?.targetName || activeRemoteTargetLabel);
-                          }),
-                          children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Send, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
-                              "הדבק ב-",
-                              activeRemoteTargetLabel
-                            ] })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectList, { className: "tb-select-list" }) })
                           ]
                         }
                       )
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                        "button",
+                    snap.isDictating && (livePreview || prefs.isCurrentLanguageLive && (prefs.mode || "dictation") === "dictation") && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-live-preview-box", "data-testid": "live-preview-box", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", "data-tone": "positive", dir: "ltr", children: "LIVE" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                        "span",
                         {
-                          type: "button",
-                          className: "tb-btn",
-                          disabled: !draftLocal.trim(),
-                          onClick: () => {
-                            bridge2.invoke("copyText", { text: draftLocal }), notify2("הטיוטה הועתקה ללוח");
-                          },
-                          children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Copy, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "העתק" })
-                          ]
-                        }
-                      ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                        "button",
-                        {
-                          type: "button",
-                          className: "tb-btn",
-                          disabled: !draftLocal,
-                          onClick: () => {
-                            setDraftLocal(""), bridge2.invoke("clearDraft");
-                          },
-                          children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Trash, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "נקה" })
-                          ]
+                          className: livePreview ? "tb-live-preview-text" : "tb-live-preview-text tb-live-preview-muted",
+                          dir: "auto",
+                          children: livePreview || "מאזין ומציג תצוגה מקדימה חיה תוך כדי הדיבור..."
                         }
                       )
-                    ] })
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "שדה תרגול מהיר (לבדיקת הכתבה והדבקה במקום)" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
-                      "input",
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                      "textarea",
                       {
-                        type: "text",
-                        className: "tb-input",
+                        className: "tb-textarea tb-draft-area",
+                        "data-testid": "draft-textarea",
+                        "aria-label": "טיוטה לעריכה",
                         dir: "auto",
-                        id: "PracticeField",
-                        value: practiceText,
-                        onChange: (e) => setPracticeText(e.target.value),
-                        placeholder: "מקמו כאן את הסמן והחזיקו Ctrl+Win כדי לבדוק הכתבה מיידית..."
+                        value: draftLocal,
+                        onChange: (e) => {
+                          let next2 = e.target.value;
+                          setDraftLocal(next2), bridge2.invoke("updateDraft", { text: next2 });
+                        },
+                        placeholder: bridge2.isWebView ? "התחילו להקליט או כתבו כאן. הטיוטה תישאר זמינה לעריכה ולהדבקה." : "כתבו כאן או טענו תמלול מההיסטוריה לעריכה ולהדבקה."
                       }
-                    )
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-toolbar-row", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                          "button",
+                          {
+                            type: "button",
+                            className: "tb-btn tb-btn-primary",
+                            disabled: !draftLocal.trim() || busyAction === "polish",
+                            onClick: () => runAction2("polish", async () => {
+                              let mode = prefs.mode === "translate" ? "translate" : "polish";
+                              await bridge2.invoke("polishDraft", { text: draftLocal, mode }), notify2(mode === "translate" ? "הטיוטה תורגמה" : "הניסוח לוטש בהצלחה");
+                            }),
+                            children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Sparkles, { size: 14 }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: prefs.mode === "translate" ? "תרגום הטיוטה" : "ליטוש ניסוח" })
+                            ]
+                          }
+                        ),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                          "button",
+                          {
+                            type: "button",
+                            className: "tb-btn",
+                            hidden: !snap.canUndoPolish,
+                            disabled: !snap.canUndoPolish,
+                            onClick: () => bridge2.invoke("undoPolish"),
+                            children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Undo2, { size: 14 }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "בטל ליטוש" })
+                            ]
+                          }
+                        ),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                          "button",
+                          {
+                            type: "button",
+                            className: "tb-btn tb-btn-soft",
+                            disabled: !draftLocal.trim(),
+                            onClick: () => runAction2("paste", async () => {
+                              if (!bridge2.isWebView) {
+                                showPracticePaste(), notify2("בוצעה הדבקה");
+                                return;
+                              }
+                              let res = await bridge2.invoke("pasteDraft", { text: draftLocal });
+                              res?.target === "practice" && showPracticePaste(), notify2("בוצעה הדבקה", res?.message || "");
+                            }),
+                            children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ClipboardPaste, { size: 14 }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "הדבקה בתרגול" })
+                            ]
+                          }
+                        ),
+                        activePasteTargetValue !== "local" && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                          "button",
+                          {
+                            type: "button",
+                            className: "tb-btn tb-btn-soft",
+                            disabled: !draftLocal.trim() || busyAction === "sendRemoteDraft",
+                            onClick: () => runAction2("sendRemoteDraft", async () => {
+                              let res = await bridge2.invoke("sendDraftToActiveTarget", { text: draftLocal });
+                              notifyDelivery(res, res?.targetName || activeRemoteTargetLabel);
+                            }),
+                            children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Send, { size: 14 }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
+                                "הדבק ב-",
+                                activeRemoteTargetLabel
+                              ] })
+                            ]
+                          }
+                        )
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                          "button",
+                          {
+                            type: "button",
+                            className: "tb-btn",
+                            disabled: !draftLocal.trim(),
+                            onClick: () => {
+                              bridge2.invoke("copyText", { text: draftLocal }), notify2("הטיוטה הועתקה ללוח");
+                            },
+                            children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Copy, { size: 14 }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "העתקה" })
+                            ]
+                          }
+                        ),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                          "button",
+                          {
+                            type: "button",
+                            className: "tb-btn",
+                            disabled: !draftLocal,
+                            title: "ניקוי הטיוטה",
+                            onClick: () => {
+                              setDraftLocal(""), bridge2.invoke("clearDraft");
+                            },
+                            children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Trash2, { size: 14 }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-sr", children: "ניקוי הטיוטה" })
+                            ]
+                          }
+                        )
+                      ] })
+                    ] })
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "history-section", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "יומן הכתבות ושחזור הקלטות" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: "כל הקלטה נשמרת מקומית בקובץ שמע כך שלעולם לא תאבדו משפט גם ללא אינטרנט." })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-metrics-grid", "data-testid": "hero-metrics", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-card", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-top", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "רצף הכתבה" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Flame, { size: 15, strokeWidth: 1.8 })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { style: { position: "relative", width: "210px" }, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
-                        "input",
-                        {
-                          type: "search",
-                          className: "tb-input",
-                          value: historyQuery,
-                          onChange: (e) => setHistoryQuery(e.target.value),
-                          placeholder: "חיפוש בתמלולים..."
-                        }
-                      ) }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-value", children: [
+                      snap.stats?.dayStreak || 0,
+                      " ",
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { children: "ימים" })
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-card", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-top", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "מילים שהוכתבו" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(MessageSquare, { size: 15, strokeWidth: 1.8 })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-value", "data-testid": "stat-total-words", title: "היום הוכתבו " + Number(snap.stats?.wordsToday || 0).toLocaleString("he-IL") + " מילים", children: [
+                      Number(snap.stats?.totalWords || 0).toLocaleString("en-US"),
+                      " ",
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { children: "מילים" })
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-card", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-top", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "מהירות דיבור" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Gauge, { size: 15, strokeWidth: 1.8 })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-value", children: [
+                      Math.round(snap.stats?.averageWpm || 0),
+                      " ",
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { children: "מילים בדקה" })
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-card", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-top", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "זמן שנחסך" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Clock, { size: 15, strokeWidth: 1.8 })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-metric-value", children: [
+                      Math.round(snap.stats?.minutesSaved || 0),
+                      " ",
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("small", { children: "דקות" })
+                    ] })
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-history", "data-testid": "history-section", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "היסטוריית הכתבות" }),
+                      syncedHistoryCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-desc", children: [
+                        syncedHistoryCount,
+                        " תמלולים מסונכרנים לענן"
+                      ] })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-search", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Search, { size: 16 }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                          "input",
+                          {
+                            type: "search",
+                            className: "tb-input",
+                            value: historyQuery,
+                            onChange: (e) => setHistoryQuery(e.target.value),
+                            "aria-label": "חיפוש בתמלולים",
+                            placeholder: "חיפוש בתמלולים"
+                          }
+                        )
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
                           className: "tb-btn",
+                          title: "רענון",
                           onClick: () => bridge2.invoke("refreshHistory"),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RefreshCw, { size: 13 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "רענון" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RefreshCw, { size: 16 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-sr", children: "רענון" })
                           ]
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
@@ -29437,26 +28788,37 @@ Error generating stack: ` + x.message + `
                             notify2("סנכרון הושלם", `סונכרנו ${r?.count ?? 0} תמלולים לענן`);
                           }),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Cloud, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "סנכרון ענן" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Cloud, { size: 14 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "סנכרון ענן" })
                           ]
                         }
                       )
                     ] })
                   ] }),
-                  groupedHistory.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-empty-state", children: [
-                    "עדיין אין הכתבות שמורות. התחילו להכתיב עם ",
-                    snap.shortcutHints?.holdGesture || "Ctrl+Win",
-                    " והן יופיעו כאן."
-                  ] }) : groupedHistory.map((grp) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-date-group-label", children: grp.label }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-history-list", children: grp.items.map((item) => {
-                      let isFailed = item.status === "failed", isCanceled = item.errorCode === "RECORDING_CANCELED_SAVED", isPlaying = (bridge2.isWebView ? snap.playingHistoryId : audioRow) === item.id;
-                      return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("article", { className: "tb-history-item", "data-testid": "history-row", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-history-meta-row", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-history-title", children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: item.titleLine }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  groupedHistory.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-empty-state", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Waveform, { size: 28 }),
+                    historyQuery.trim() ? "לא נמצאו תמלולים מתאימים" : "כאן יופיעו ההכתבות שיישמרו במחשב"
+                  ] }) : groupedHistory.map((grp) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-date-group-label", children: grp.label }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-history-list", children: grp.items.map((item) => {
+                      let isFailed = item.status === "failed", isCanceled = item.errorCode === "RECORDING_CANCELED_SAVED", playLabel = bridge2.isWebView ? "עצירת השמעה" : "סגירת הנגן", isPlaying = (bridge2.isWebView ? snap.playingHistoryId : audioRow) === item.id;
+                      return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("article", { className: "tb-history-item", "data-testid": "history-row", children: [
+                        item.hasAudio && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                          "button",
+                          {
+                            type: "button",
+                            className: "tb-btn tb-history-play",
+                            title: isPlaying ? playLabel : "השמעת הקלטה",
+                            "aria-label": isPlaying ? playLabel : "השמעת הקלטה",
+                            "aria-pressed": isPlaying,
+                            onClick: () => bridge2.isWebView ? runAction2("playHistory", () => bridge2.invoke("playHistoryAudio", { id: item.id })) : setAudioRow((current) => current === item.id ? "" : item.id),
+                            children: isPlaying ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Square, { size: 16 }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Play, { size: 16 })
+                          }
+                        ),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-history-meta-row", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-history-title", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: item.titleLine }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                               "span",
                               {
                                 className: "tb-badge",
@@ -29464,92 +28826,125 @@ Error generating stack: ` + x.message + `
                                 children: item.statusLabel
                               }
                             ),
-                            item.cloudSynced && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", "data-tone": "positive", children: "בענן" })
+                            item.cloudSynced && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", "data-tone": "positive", children: "בענן" })
                           ] }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-timer-mono", style: { fontSize: "11.5px", color: "var(--fg-muted)" }, children: item.metaLine })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-timer-mono", style: { fontSize: "11.5px", color: "var(--fg-muted)" }, children: item.metaLine })
                         ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-history-body tb-selectable", children: item.bodyText }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                          item.hasAudio && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                            "button",
-                            {
-                              type: "button",
-                              className: "tb-btn tb-btn-sm tb-btn-soft",
-                              "aria-pressed": isPlaying,
-                              onClick: () => bridge2.isWebView ? runAction2("playHistory", () => bridge2.invoke("playHistoryAudio", { id: item.id })) : setAudioRow((current) => current === item.id ? "" : item.id),
-                              children: [
-                                isPlaying ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Square, { size: 12 }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Play, { size: 12 }),
-                                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: isPlaying ? bridge2.isWebView ? "עצירת השמעה" : "סגירת הנגן" : "השמעת הקלטה" })
-                              ]
-                            }
-                          ),
-                          item.hasAudio && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { dir: "auto", className: "tb-history-body tb-selectable", children: item.bodyText }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                          item.hasAudio && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                             "button",
                             {
                               type: "button",
                               className: "tb-btn tb-btn-sm",
+                              title: "תמלול מחדש",
+                              "aria-label": snap.retryingHistoryId === item.id ? "מתבצע תמלול מחדש" : "תמלול מחדש",
+                              "aria-busy": snap.retryingHistoryId === item.id,
                               disabled: !!snap.retryingHistoryId,
                               onClick: () => retranscribeHistory(item.id),
                               children: [
-                                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RotateCcw, { size: 12 }),
-                                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: snap.retryingHistoryId === item.id ? "מתבצע תמלול מחדש..." : "תמלול מחדש" })
+                                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RotateCcw, { size: 17 }),
+                                snap.retryingHistoryId === item.id && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "מתמלל..." })
                               ]
                             }
                           ),
-                          !!item.outputText && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                          !!item.outputText && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                               "button",
                               {
                                 type: "button",
                                 className: "tb-btn tb-btn-sm",
+                                title: "טעינה לטיוטה",
+                                "aria-label": "טעינה לטיוטה",
                                 onClick: () => {
                                   setDraftLocal(item.outputText), bridge2.invoke("updateDraft", { text: item.outputText }), notify2("נטען לטיוטה");
                                 },
-                                children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "טעינה לטיוטה" })
+                                children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(FileText, { size: 17 })
                               }
                             ),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                               "button",
                               {
                                 type: "button",
                                 className: "tb-btn tb-btn-sm",
+                                title: "העתקה",
+                                "aria-label": "העתקה",
                                 onClick: () => {
                                   bridge2.invoke("copyText", { text: item.outputText }), notify2("הטקסט הועתק ללוח");
                                 },
-                                children: [
-                                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Copy, { size: 12 }),
-                                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "העתקה" })
-                                ]
+                                children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Copy, { size: 17 })
                               }
                             )
                           ] })
                         ] }),
-                        !bridge2.isWebView && isPlaying && item.hasAudio && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(BrowserHistoryPlayer, { bridge: bridge2, id: item.id, setAudioRow })
+                        !bridge2.isWebView && isPlaying && item.hasAudio && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(BrowserHistoryPlayer, { bridge: bridge2, id: item.id, setAudioRow })
                       ] }, item.id);
                     }) })
                   ] }, grp.label))
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-practice-tools", "aria-label": "קיצורים ותרגול", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-shortcut-strip", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-shortcut-chips", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "החזקה לדיבור:" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("kbd", { className: "tb-kbd", children: snap.shortcutHints?.holdGesture || "Ctrl+Win" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "הפעלה חופשית:" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("kbd", { className: "tb-kbd", children: snap.shortcutHints?.toggleGesture || "Ctrl+Alt+Space" }),
+                      prefs.voiceActivationEnabled && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "הפעלה קולית:" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("kbd", { className: "tb-kbd", children: [
+                          '"',
+                          snap.shortcutHints?.primaryWake || "Bridgy",
+                          '" / "',
+                          snap.shortcutHints?.primaryStop || "that's it",
+                          '"'
+                        ] })
+                      ] })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "tb-btn tb-btn-sm", onClick: () => {
+                      chooseSettingsPage("shortcuts"), setActiveTab("settings");
+                    }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Keyboard, { size: 15 }),
+                      "עריכת קיצורים"
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-practice", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", htmlFor: "PracticeField", children: "שדה תרגול" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                      "input",
+                      {
+                        type: "text",
+                        className: "tb-input",
+                        dir: "auto",
+                        id: "PracticeField",
+                        ref: practiceField,
+                        value: practiceText,
+                        onChange: (e) => setPracticeText(e.target.value),
+                        placeholder: "בדקו כאן הכתבה והדבקה"
+                      }
+                    )
+                  ] })
                 ] })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsPanel, { className: "tb-panel", value: "dictionary", "data-testid": "panel-dictionary", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("header", { className: "tb-page-header", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "מילון אישי וקיצורי קול" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "למדו את TypeBridge שמות פרטיים, מונחים מקצועיים וביטויים שמתרחבים אוטומטית בזמן דיבור." })
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsPanel, { className: "tb-panel", value: "dictionary", "data-testid": "panel-dictionary", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("header", { className: "tb-page-header", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h1", { className: "tb-page-title", children: "מילון וקיצורים" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-page-subtitle", children: "למדו את TypeBridge שמות פרטיים, מונחים מקצועיים וביטויים שמתרחבים אוטומטית בזמן דיבור." })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                     SegmentedControl,
                     {
                       className: "tb-segmented",
                       value: dictSection,
                       onValueChange: (v) => v && setDictSection(v),
                       children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SegmentedControlItem, { className: "tb-segmented-item", value: "dictionary", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SegmentedControlItem, { className: "tb-segmented-item", value: "dictionary", children: [
                           "מילון אישי (",
                           (snap.dictionary || []).length,
                           ")"
                         ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SegmentedControlItem, { className: "tb-segmented-item", value: "snippets", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SegmentedControlItem, { className: "tb-segmented-item", value: "snippets", children: [
                           "קיצורי קול (",
                           (snap.snippets || []).length,
                           ")"
@@ -29558,24 +28953,24 @@ Error generating stack: ` + x.message + `
                     }
                   )
                 ] }),
-                dictSection === "dictionary" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                dictSection === "dictionary" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         SegmentedControl,
                         {
                           className: "tb-segmented",
                           value: dictFilter,
                           onValueChange: (v) => v && setDictFilter(v),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "all", children: "הכל" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "manual", children: "ידני" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "auto", children: "נלמד אוטומטית" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "all", children: "הכל" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "manual", children: "ידני" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "auto", children: "נלמד אוטומטית" })
                           ]
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "search",
@@ -29587,8 +28982,8 @@ Error generating stack: ` + x.message + `
                         }
                       )
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      !bridge2.isWebView && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                      !bridge2.isWebView && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           ref: dictionaryFileInput,
@@ -29604,7 +28999,7 @@ Error generating stack: ` + x.message + `
                           }
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
@@ -29612,12 +29007,12 @@ Error generating stack: ` + x.message + `
                           disabled: busyAction === "importDictionaryCsv",
                           onClick: () => bridge2.isWebView ? runAction2("importDictionaryCsv", () => bridge2.invoke("importDictionaryCsv")) : dictionaryFileInput.current.click(),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Upload, { size: 13 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "ייבוא CSV" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Upload, { size: 13 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "ייבוא CSV" })
                           ]
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
@@ -29627,15 +29022,15 @@ Error generating stack: ` + x.message + `
                             (await bridge2.invoke("exportDictionaryCsv")).downloadRequested && notify2("נשלחה בקשה להורדת המילון כקובץ CSV");
                           }),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Download, { size: 13 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "ייצוא CSV" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Download, { size: 13 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "ייצוא CSV" })
                           ]
                         }
                       )
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "input",
                       {
                         type: "text",
@@ -29646,8 +29041,8 @@ Error generating stack: ` + x.message + `
                         placeholder: "איך שזה נשמע (למשל: קונקס / אנטיגרביטי)"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", gap: "8px" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", gap: "8px" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "text",
@@ -29658,7 +29053,7 @@ Error generating stack: ` + x.message + `
                           placeholder: "איות מדויק להחלפה (למשל: Convex / Antigravity)"
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
@@ -29671,24 +29066,24 @@ Error generating stack: ` + x.message + `
                             }), setDictTerm(""), setDictReplacement(""), notify2("נוסף למילון האישי");
                           },
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Plus, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הוסף" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Plus, { size: 14 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "הוסף" })
                           ]
                         }
                       )
                     ] })
                   ] }),
-                  filteredDictionary.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-empty-state", children: "אין מונחים תואמים במילון האישי." }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-list-rows", "data-testid": "dictionary-list", children: filteredDictionary.map((d) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "10px" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { dir: "auto", children: d.term }),
-                      d.replacement && d.replacement !== d.term && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { style: { color: "var(--fg-secondary)" }, dir: "auto", children: [
+                  filteredDictionary.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-empty-state", children: "אין מונחים תואמים במילון האישי." }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-list-rows", "data-testid": "dictionary-list", children: filteredDictionary.map((d) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "10px" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { dir: "auto", children: d.term }),
+                      d.replacement && d.replacement !== d.term && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { style: { color: "var(--fg-secondary)" }, dir: "auto", children: [
                         "->",
                         " ",
                         d.replacement
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", "data-tone": d.autoLearned ? "positive" : "default", children: d.autoLearned ? "נלמד אוטומטית" : "ידני" })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", "data-tone": d.autoLearned ? "positive" : "default", children: d.autoLearned ? "נלמד אוטומטית" : "ידני" })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "button",
                       {
                         type: "button",
@@ -29696,17 +29091,17 @@ Error generating stack: ` + x.message + `
                         "aria-label": `מחיקת מונח: ${d.term}`,
                         disabled: busyAction === "deleteDictionary",
                         onClick: () => runAction2("deleteDictionary", () => bridge2.invoke("deleteDictionary", { id: d.id })),
-                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Trash, { size: 13 })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Trash2, { size: 13 })
                       }
                     )
                   ] }, d.id)) })
-                ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "קיצורי קול (Voice Snippets)" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: "אמרו מילת הזנקה קצרה והיא תוחלף אוטומטית בטקסט מלא, קישור או חתימה קבועה." })
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "קיצורי קול" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: "אמרו מילת הזנקה קצרה והיא תוחלף אוטומטית בטקסט מלא, קישור או חתימה קבועה." })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "input",
                       {
                         type: "text",
@@ -29717,8 +29112,8 @@ Error generating stack: ` + x.message + `
                         placeholder: "מילת הזנקה בקול (למשל: חתימה שלי)"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", gap: "8px" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", gap: "8px" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "text",
@@ -29729,7 +29124,7 @@ Error generating stack: ` + x.message + `
                           placeholder: "הטקסט המלא שייכתב..."
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
@@ -29742,23 +29137,23 @@ Error generating stack: ` + x.message + `
                             }), setSnipTrigger(""), setSnipExpansion(""), notify2("קיצור הקול נשמר");
                           },
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Plus, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "שמור" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Plus, { size: 14 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "שמור" })
                           ]
                         }
                       )
                     ] })
                   ] }),
-                  (snap.snippets || []).length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-empty-state", children: "עדיין לא הוגדרו קיצורי קול." }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-list-rows", "data-testid": "snippets-list", children: (snap.snippets || []).map((s) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: "2px" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("strong", { dir: "auto", children: [
+                  (snap.snippets || []).length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-empty-state", children: "עדיין לא הוגדרו קיצורי קול." }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-list-rows", "data-testid": "snippets-list", children: (snap.snippets || []).map((s) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: "2px" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("strong", { dir: "auto", children: [
                         '"',
                         s.trigger,
                         '"'
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { color: "var(--fg-secondary)", fontSize: "12.5px" }, dir: "auto", children: s.expansion })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { style: { color: "var(--fg-secondary)", fontSize: "12.5px" }, dir: "auto", children: s.expansion })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "button",
                       {
                         type: "button",
@@ -29766,26 +29161,26 @@ Error generating stack: ` + x.message + `
                         "aria-label": `מחיקת קיצור קול: ${s.trigger}`,
                         disabled: busyAction === "deleteSnippet",
                         onClick: () => runAction2("deleteSnippet", () => bridge2.invoke("deleteSnippet", { id: s.id })),
-                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Trash, { size: 13 })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Trash2, { size: 13 })
                       }
                     )
                   ] }, s.id)) })
                 ] })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsPanel, { className: "tb-panel", value: "styles", "data-testid": "panel-styles", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("header", { className: "tb-page-header", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "שפות עולם, מנועי תמלול וסגנונות AI" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "תמיכה ב-115+ שפות וניבים (כולל הודו, סרי לנקה, פיליפינים וניבים מותאמים) ללא מגבלת אורך הקלטה." })
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsPanel, { className: "tb-panel", value: "styles", "data-testid": "panel-styles", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("header", { className: "tb-page-header", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h1", { className: "tb-page-title", children: "סגנונות ושפות" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-page-subtitle", children: "תמיכה ב-115+ שפות וניבים (כולל הודו, סרי לנקה, פיליפינים וניבים מותאמים) ללא מגבלת אורך הקלטה." })
                 ] }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "בחירת שפת דיבור ושפת יעד לתרגום" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: "חפשו לפי שם שפה, מדינה או קוד (למשל India, Sri Lanka, Philippines, Tamil, Tagalog) או הקלידו ניב חופשי כמו Hinglish." })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "בחירת שפת דיבור ושפת יעד לתרגום" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: "חפשו לפי שם שפה, מדינה או קוד (למשל India, Sri Lanka, Philippines, Tamil, Tagalog) או הקלידו ניב חופשי כמו Hinglish." })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "שפת הדיבור במקור" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "שפת הדיבור במקור" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         Combobox,
                         {
                           items: spokenLangItems,
@@ -29793,8 +29188,8 @@ Error generating stack: ` + x.message + `
                           onValueChange: (val) => val && bridge2.invoke("updatePreferences", { language: val }),
                           filter: "contains",
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-combo-box-wrap", children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-combo-box-wrap", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                                 ComboboxInput,
                                 {
                                   className: "tb-combo-input",
@@ -29802,11 +29197,11 @@ Error generating stack: ` + x.message + `
                                   placeholder: "חפשו שפה או הקלידו ניב..."
                                 }
                               ),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ComboboxTrigger, { className: "tb-combo-trigger", "aria-label": "פתיחת רשימת שפות", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ChevronDown, { size: 15 }) })
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ComboboxTrigger, { className: "tb-combo-trigger", "aria-label": "פתיחת רשימת שפות", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 15 }) })
                             ] }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(ComboboxContent, { className: "tb-combo-popup", sideOffset: 6, children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ComboboxList, { className: "tb-combo-list" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(ComboboxContent, { className: "tb-combo-popup", sideOffset: 6, children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ComboboxList, { className: "tb-combo-list" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                                 ComboboxCreate,
                                 {
                                   className: "tb-combo-create",
@@ -29818,15 +29213,15 @@ Error generating stack: ` + x.message + `
                                   children: (st) => `השתמש בשפה מותאמת: "${st.query}"`
                                 }
                               ),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ComboboxEmpty, { className: "tb-combo-empty", children: "לא נמצאה שפה ברשימה" })
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ComboboxEmpty, { className: "tb-combo-empty", children: "לא נמצאה שפה ברשימה" })
                             ] })
                           ]
                         }
                       )
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "שפת היעד (במצב תרגום ישיר)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "שפת היעד (במצב תרגום ישיר)" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         Combobox,
                         {
                           items: targetLangItems,
@@ -29834,8 +29229,8 @@ Error generating stack: ` + x.message + `
                           onValueChange: (val) => val && bridge2.invoke("updatePreferences", { targetLanguage: val }),
                           filter: "contains",
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-combo-box-wrap", children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-combo-box-wrap", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                                 ComboboxInput,
                                 {
                                   className: "tb-combo-input",
@@ -29843,11 +29238,11 @@ Error generating stack: ` + x.message + `
                                   placeholder: "בחרו שפת יעד לתרגום..."
                                 }
                               ),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ComboboxTrigger, { className: "tb-combo-trigger", "aria-label": "פתיחת שפות תרגום", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ChevronDown, { size: 15 }) })
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ComboboxTrigger, { className: "tb-combo-trigger", "aria-label": "פתיחת שפות תרגום", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 15 }) })
                             ] }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(ComboboxContent, { className: "tb-combo-popup", sideOffset: 6, children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ComboboxList, { className: "tb-combo-list" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(ComboboxContent, { className: "tb-combo-popup", sideOffset: 6, children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ComboboxList, { className: "tb-combo-list" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                                 ComboboxCreate,
                                 {
                                   className: "tb-combo-create",
@@ -29859,7 +29254,7 @@ Error generating stack: ` + x.message + `
                                   children: (st) => `תרגם אל ניב מותאם: "${st.query}"`
                                 }
                               ),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ComboboxEmpty, { className: "tb-combo-empty", children: "לא נמצאה שפה ברשימה" })
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ComboboxEmpty, { className: "tb-combo-empty", children: "לא נמצאה שפה ברשימה" })
                             ] })
                           ]
                         }
@@ -29867,104 +29262,104 @@ Error generating stack: ` + x.message + `
                     ] })
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "engines-section", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("h2", { className: "tb-card-title tb-engine-title", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", "data-testid": "engines-section", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("h2", { className: "tb-card-title tb-engine-title", children: [
                       "מנועי תמלול פעילים ",
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("bdi", { dir: "ltr", lang: "en", className: "tb-engine-qualifier", children: "(Multi-Engine Consensus)" })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("bdi", { dir: "ltr", lang: "en", className: "tb-engine-qualifier", children: "(Multi-Engine Consensus)" })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: "ניתן להפעיל מנוע יחיד למהירות שיא או לשלב מספר מנועים להשוואה והכרעה אוטומטית." })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: "ניתן להפעיל מנוע יחיד למהירות שיא או לשלב מספר מנועים להשוואה והכרעה אוטומטית." })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-list-rows", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-list-rows", children: [
                     { id: "elevenlabs", title: "ElevenLabs Scribe v3", desc: "דיוק עילאי בעברית, אנגלית ו-99 שפות נוספות כולל הקלטות ארוכות" },
                     { id: "gemini", title: "Gemini Transcribe", desc: "הבנת הקשר טכני עמוק, תרגום רב-לשוני וזיהוי מונחי קוד" },
                     { id: "qwen", title: "Qwen ASR", desc: "מנוע גיבוי מהיר רב-לשוני להשוואה והצלבת תוצאות" }
                   ].map((eng) => {
                     let info = providerMap.get(eng.id), configured = info ? info.configured : !0, checked = selectedProviders.includes(eng.id);
-                    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", "data-testid": `engine-${eng.id}`, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-setting-title", dir: "ltr", children: eng.title }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", "data-tone": configured ? "positive" : "amber", children: configured ? "מוגדר ומוכן" : "חסר מפתח API" })
+                    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", "data-testid": `engine-${eng.id}`, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-title", dir: "ltr", children: eng.title }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", "data-tone": configured ? "positive" : "amber", children: configured ? "מוגדר ומוכן" : "חסר מפתח API" })
                         ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: eng.desc })
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: eng.desc })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         Switch,
                         {
                           className: "tb-switch",
                           checked,
                           onCheckedChange: (next2) => bridge2.setProviderEnabled(eng.id, next2).catch(() => notify2("לא ניתן לשמור את בחירת מנועי התמלול")),
                           "aria-label": eng.title,
-                          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                         }
                       )
                     ] }, eng.id);
                   }) })
                 ] }),
                 renderElevenLabsLiveAndCasualSection("styles"),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "התאמת טון אוטומטית לפי האפליקציה הפעילה" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: "TypeBridge מזהה את חלון היעד ומתאים את הפיסוק והמבנה באופן אוטומטי." })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "התאמת טון אוטומטית לפי האפליקציה הפעילה" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: "TypeBridge מזהה את חלון היעד ומתאים את הפיסוק והמבנה באופן אוטומטי." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { fontSize: "12.5px", color: "var(--fg-secondary)" }, children: "התאמה אוטומטית" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { style: { fontSize: "12.5px", color: "var(--fg-secondary)" }, children: "התאמה אוטומטית" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         Switch,
                         {
                           className: "tb-switch",
                           "aria-label": "התאמת טון אוטומטית",
                           checked: !!prefs.autoToneMatch,
                           onCheckedChange: (next2) => bridge2.invoke("updatePreferences", { autoToneMatch: next2 }),
-                          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                         }
                       )
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-tone-grid", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-tone-card", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-tone-app", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(CodeXml, { size: 14 }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-tone-grid", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-tone-card", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-tone-app", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Code2, { size: 14 }),
                         " ",
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "עורכי קוד וטרמינל" })
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "עורכי קוד וטרמינל" })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-tone-desc", children: "שמירת מזהי camelCase, שמות קבצים ופקודות טכניות מדויקות." })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-tone-desc", children: "שמירת מזהי camelCase, שמות קבצים ופקודות טכניות מדויקות." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-tone-card", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-tone-app", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Mail, { size: 14 }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-tone-card", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-tone-app", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Mail, { size: 14 }),
                         " ",
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "אימייל ופניות" })
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "אימייל ופניות" })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-tone-desc", children: "חלוקה לפסקאות בהירות, ניסוח מכבד ופתיחה וסיום מסודרים." })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-tone-desc", children: "חלוקה לפסקאות בהירות, ניסוח מכבד ופתיחה וסיום מסודרים." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-tone-card", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-tone-app", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(MessageSquare, { size: 14 }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-tone-card", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-tone-app", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(MessageSquare, { size: 14 }),
                         " ",
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "צ׳אט ו-WhatsApp" })
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "צ׳אט ו-WhatsApp" })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-tone-desc", children: "משפטים טבעיים, קלילים וזריזים ללא רשמיות מיותרת." })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-tone-desc", children: "משפטים טבעיים, קלילים וזריזים ללא רשמיות מיותרת." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-tone-card", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-tone-app", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(FileText, { size: 14 }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-tone-card", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-tone-app", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(FileText, { size: 14 }),
                         " ",
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "מסמכים וסיכומים" })
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "מסמכים וסיכומים" })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-tone-desc", children: 'ניקוי מילות מילוי ("אהמ", "כאילו") ופיסוק דקדוקי מלא.' })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-tone-desc", children: 'ניקוי מילות מילוי ("אהמ", "כאילו") ופיסוק דקדוקי מלא.' })
                     ] })
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "תבניות AI אישיות וקיצורי מקלדת ייעודיים" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: bridge2.isWebView ? "צרו פקודות עיצוב קבועות עם קיצור מקלדת גלובלי משלהן (למשל סיכום בנקודות או מייל באנגלית)." : "אפשר להקליד קיצור לתבנית. לכידת מקשים והפעלה באמצעות הקיצור זמינות באפליקציית המחשב." })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "תבניות AI אישיות וקיצורי מקלדת ייעודיים" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: bridge2.isWebView ? "צרו פקודות עיצוב קבועות עם קיצור מקלדת גלובלי משלהן (למשל סיכום בנקודות או מייל באנגלית)." : "אפשר להקליד קיצור לתבנית. לכידת מקשים והפעלה באמצעות הקיצור זמינות באפליקציית המחשב." })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "input",
                       {
                         type: "text",
@@ -29975,8 +29370,8 @@ Error generating stack: ` + x.message + `
                         placeholder: "שם התבנית (למשל: סיכום מנהלים)"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", gap: "8px", alignItems: "center" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", gap: "8px", alignItems: "center" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "text",
@@ -29987,7 +29382,7 @@ Error generating stack: ` + x.message + `
                           placeholder: "קיצור אופציונלי (Ctrl+Alt+2)"
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         ShortcutCapturePill,
                         {
                           className: "tb-capture-pill",
@@ -30001,12 +29396,12 @@ Error generating stack: ` + x.message + `
                       )
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-preset-prompt-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-preset-prompt-label", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", htmlFor: "studio-preset-prompt", children: "הנחיית AI לתבנית" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { id: "studio-preset-prompt-example", className: "tb-setting-sub", children: "למשל: הפכו את הטקסט לרשימת נקודות." })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-preset-prompt-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-preset-prompt-label", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", htmlFor: "studio-preset-prompt", children: "הנחיית AI לתבנית" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { id: "studio-preset-prompt-example", className: "tb-setting-sub", children: "למשל: הפכו את הטקסט לרשימת נקודות." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "input",
                       {
                         id: "studio-preset-prompt",
@@ -30018,7 +29413,7 @@ Error generating stack: ` + x.message + `
                         onChange: (e) => setPresetPrompt(e.target.value)
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                       "button",
                       {
                         type: "button",
@@ -30032,22 +29427,22 @@ Error generating stack: ` + x.message + `
                           }), setPresetName(""), setPresetPrompt(""), setPresetShortcut(""), notify2("התבנית נוספה");
                         },
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Plus, { size: 14 }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "שמור תבנית" })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Plus, { size: 14 }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "שמור תבנית" })
                         ]
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-list-rows", "data-testid": "presets-list", children: (snap.presets || []).map((p) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: p.name }),
-                        p.shortcut && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("kbd", { className: "tb-kbd", children: p.shortcut }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", children: p.builtin ? "מובנה" : "אישי" })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-list-rows", "data-testid": "presets-list", children: (snap.presets || []).map((p) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: p.name }),
+                        p.shortcut && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("kbd", { className: "tb-kbd", children: p.shortcut }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", children: p.builtin ? "מובנה" : "אישי" })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", dir: p.builtin ? "ltr" : "auto", lang: p.builtin ? "en" : void 0, children: p.prompt })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", dir: p.builtin ? "ltr" : "auto", lang: p.builtin ? "en" : void 0, children: p.prompt })
                     ] }),
-                    !p.builtin && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    !p.builtin && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "button",
                       {
                         type: "button",
@@ -30055,32 +29450,32 @@ Error generating stack: ` + x.message + `
                         "aria-label": `מחיקת תבנית: ${p.name}`,
                         disabled: busyAction === "deletePreset",
                         onClick: () => runAction2("deletePreset", () => bridge2.invoke("deletePreset", { id: p.id })),
-                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Trash, { size: 13 })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Trash2, { size: 13 })
                       }
                     )
                   ] }, p.id)) })
                 ] })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsPanel, { className: "tb-panel", value: "notes", "data-testid": "panel-notes", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("header", { className: "tb-page-header", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "פתקים קוליים וסיכום פגישות" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "מרחב מחשבה מהיר לרעיונות קוליים ולהקלטת פגישות ארוכות ללא הגבלת זמן או גודל קובץ." })
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsPanel, { className: "tb-panel", value: "notes", "data-testid": "panel-notes", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("header", { className: "tb-page-header", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h1", { className: "tb-page-title", children: "פתקים ופגישות" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-page-subtitle", children: "מרחב מחשבה מהיר לרעיונות קוליים ולהקלטת פגישות ארוכות ללא הגבלת זמן או גודל קובץ." })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                     SegmentedControl,
                     {
                       className: "tb-segmented",
                       value: notesSection,
                       onValueChange: (v) => v && setNotesSection(v),
                       children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SegmentedControlItem, { className: "tb-segmented-item", value: "notes", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SegmentedControlItem, { className: "tb-segmented-item", value: "notes", children: [
                           "פתקים קוליים (",
                           (snap.notes || []).length,
                           ")"
                         ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SegmentedControlItem, { className: "tb-segmented-item", value: "meetings", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SegmentedControlItem, { className: "tb-segmented-item", value: "meetings", children: [
                           "פגישות וסיכומים (",
                           (snap.meetings || []).length,
                           ")"
@@ -30089,10 +29484,10 @@ Error generating stack: ` + x.message + `
                     }
                   )
                 ] }),
-                notesSection === "notes" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-notes-layout", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", style: { padding: "14px" }, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", gap: "6px" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                notesSection === "notes" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-notes-layout", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", style: { padding: "14px" }, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", gap: "6px" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "search",
@@ -30102,24 +29497,24 @@ Error generating stack: ` + x.message + `
                           placeholder: "חיפוש בפתקים..."
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
                           className: "tb-btn tb-btn-primary tb-btn-sm",
                           "aria-label": "פתק חדש",
                           onClick: () => setEditor(noteEditor()),
-                          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Plus, { size: 14 })
+                          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Plus, { size: 14 })
                         }
                       )
                     ] }),
-                    filteredNotes.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-empty-state", children: (snap.notes || []).length ? "לא נמצאו פתקים תואמים." : "אין פתקים שמורים עדיין." }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-list-rows", "data-testid": "notes-list", children: filteredNotes.map((n) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    filteredNotes.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-empty-state", children: (snap.notes || []).length ? "לא נמצאו פתקים תואמים." : "אין פתקים שמורים עדיין." }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-list-rows", "data-testid": "notes-list", children: filteredNotes.map((n) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                       "div",
                       {
                         className: "tb-row-item",
                         style: { borderColor: activeNoteId === n.id ? "var(--accent)" : void 0 },
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                             "button",
                             {
                               type: "button",
@@ -30128,15 +29523,15 @@ Error generating stack: ` + x.message + `
                               "aria-pressed": activeNoteId === n.id,
                               onClick: () => setEditor(noteEditor(n)),
                               children: [
-                                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { style: { fontWeight: 600, display: "flex", alignItems: "center", gap: "5px" }, children: [
-                                  n.pinned && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Pin, { size: 12, color: "var(--accent)" }),
-                                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: n.title || "פתק ללא כותרת" })
+                                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { style: { fontWeight: 600, display: "flex", alignItems: "center", gap: "5px" }, children: [
+                                  n.pinned && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Pin, { size: 12, color: "var(--accent)" }),
+                                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: n.title || "פתק ללא כותרת" })
                                 ] }),
-                                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-setting-sub", style: { display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: n.content })
+                                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-sub", style: { display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: n.content })
                               ]
                             }
                           ),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                             "button",
                             {
                               type: "button",
@@ -30144,7 +29539,7 @@ Error generating stack: ` + x.message + `
                               "aria-label": `מחיקת פתק: ${n.title || "פתק ללא כותרת"}`,
                               disabled: busyAction === "deleteNote",
                               onClick: () => runAction2("deleteNote", () => deleteStudioNote(bridge2, n.id, setEditor)),
-                              children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Trash, { size: 12 })
+                              children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Trash2, { size: 12 })
                             }
                           )
                         ]
@@ -30152,9 +29547,9 @@ Error generating stack: ` + x.message + `
                       n.id
                     )) })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-toolbar-row", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-toolbar-row", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "text",
@@ -30166,12 +29561,12 @@ Error generating stack: ` + x.message + `
                           placeholder: "כותרת הפתק..."
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { fontSize: "12px", color: "var(--fg-secondary)" }, children: "נעיצה בראש" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Switch, { className: "tb-switch", "aria-label": "נעיצה בראש", checked: notePinned, onCheckedChange: (pinned) => editNote({ pinned }), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" }) })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { style: { fontSize: "12px", color: "var(--fg-secondary)" }, children: "נעיצה בראש" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Switch, { className: "tb-switch", "aria-label": "נעיצה בראש", checked: notePinned, onCheckedChange: (pinned) => editNote({ pinned }), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" }) })
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "textarea",
                       {
                         className: "tb-textarea",
@@ -30182,8 +29577,8 @@ Error generating stack: ` + x.message + `
                         placeholder: "כתבו או הכתיבו תוכן לפתק..."
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-toolbar-row", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-toolbar-row", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30192,7 +29587,7 @@ Error generating stack: ` + x.message + `
                           children: "ייבוא מהטיוטה הנוכחית"
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30211,9 +29606,9 @@ Error generating stack: ` + x.message + `
                       )
                     ] })
                   ] })
-                ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-studio-bar", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-studio-bar", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "input",
                       {
                         type: "text",
@@ -30225,7 +29620,7 @@ Error generating stack: ` + x.message + `
                         placeholder: "נושא הפגישה (למשל: סקירת מוצר שבועית)"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-btn-group", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-btn-group", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                       DictationOrbButton,
                       {
                         className: "tb-orb-btn",
@@ -30235,15 +29630,15 @@ Error generating stack: ` + x.message + `
                         voiceActive: wave.voiceActive,
                         onToggle: () => bridge2.invoke("toggleMeetingRecord", { title: meetingTitle }),
                         children: [
-                          snap.isDictating && snap.isMeetingRecording ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Square, { size: 14, fill: "currentColor" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Mic, { size: 15 }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: bridge2.isWebView ? snap.isDictating && snap.isMeetingRecording ? `עצור וסכם פגישה (${wave.elapsedText})` : "התחל הקלטת פגישה" : "הקלטת פגישה זמינה באפליקציית המחשב" })
+                          snap.isDictating && snap.isMeetingRecording ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Square, { size: 14, fill: "currentColor" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Mic, { size: 15 }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: bridge2.isWebView ? snap.isDictating && snap.isMeetingRecording ? `עצור וסכם פגישה (${wave.elapsedText})` : "התחל הקלטת פגישה" : "הקלטת פגישה זמינה באפליקציית המחשב" })
                         ]
                       }
                     ) })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "או הדביקו תמלול קיים לסיכום חכם של החלטות ומשימות" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "או הדביקו תמלול קיים לסיכום חכם של החלטות ומשימות" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "textarea",
                       {
                         className: "tb-textarea",
@@ -30253,7 +29648,7 @@ Error generating stack: ` + x.message + `
                         placeholder: "הדביקו כאן תמלול פגישה..."
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { style: { marginTop: "8px", display: "flex", justifyContent: "flex-end" }, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { style: { marginTop: "8px", display: "flex", justifyContent: "flex-end" }, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                       "button",
                       {
                         type: "button",
@@ -30266,18 +29661,18 @@ Error generating stack: ` + x.message + `
                           }), setMeetingTranscript(""), setMeetingTitle(""), notify2("סיכום הפגישה נוצר");
                         }),
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Sparkles, { size: 14 }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "חלץ סיכום, החלטות ומשימות" })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Sparkles, { size: 14 }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "חלץ סיכום, החלטות ומשימות" })
                         ]
                       }
                     ) })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-list-rows", "data-testid": "meetings-list", children: (snap.meetings || []).map((m) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-history-item", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-history-meta-row", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: m.title || "פגישה מוקלטת" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", children: m.metaLine || "" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-list-rows", "data-testid": "meetings-list", children: (snap.meetings || []).map((m) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-history-item", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-history-meta-row", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: m.title || "פגישה מוקלטת" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", children: m.metaLine || "" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                           "button",
                           {
                             type: "button",
@@ -30285,57 +29680,61 @@ Error generating stack: ` + x.message + `
                             "aria-label": `מחיקת פגישה: ${m.title || "פגישה מוקלטת"}`,
                             disabled: busyAction === "deleteMeeting",
                             onClick: () => runAction2("deleteMeeting", () => bridge2.invoke("deleteMeeting", { id: m.id })),
-                            children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Trash, { size: 12 })
+                            children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Trash2, { size: 12 })
                           }
                         )
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-history-body tb-selectable", children: m.summaryBody || m.summary })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-history-body tb-selectable", children: m.summaryBody || m.summary })
                   ] }, m.id)) })
                 ] })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TabsPanel, { className: "tb-panel", value: "cloud", "data-testid": "panel-cloud", children: snap.preview ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("header", { className: "tb-page-header", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "TypeBridge Preview" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "בגרסת הבדיקה ההיסטוריה נשמרת במחשב זה בלבד. סנכרון וחיבור למכשירים אחרים מושבתים." })
-              ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("header", { className: "tb-page-header", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "מכשירים, הדבקה ממחשב למחשב וענן אישי" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "הדבקה מוצפנת בין מחשבים (Windows ו-Mac, כולל בזמן שיתוף מסך ומחשב של אדם אחר), חיבור טלפון ומסד אישי." })
-                ] }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "pc-to-pc-section", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("h2", { className: "tb-card-title", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Monitor, { size: 17 }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "הדבקה ממחשב למחשב (Screen Sharing / שלט רחוק בין מחשבים)" })
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(TabsPanel, { className: "tb-panel", value: "cloud", "data-testid": "panel-cloud", children: snap.preview ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("header", { className: "tb-page-header", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h1", { className: "tb-page-title", children: "TypeBridge Preview" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-page-subtitle", children: "בגרסת הבדיקה ההיסטוריה נשמרת במחשב זה בלבד. סנכרון וחיבור למכשירים אחרים מושבתים." })
+              ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("header", { className: "tb-page-header", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h1", { className: "tb-page-title", children: "מכשירים וענן" }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("button", { type: "button", className: "tb-btn", onClick: () => runAction2("refreshDevices", () => bridge2.invoke("refreshDevices")), children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RefreshCw, { size: 16 }),
+                    "רענון"
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SectionLinks, { pages: devicePages, value: devicePage, select: setDevicePage, label: "אפשרויות חיבור" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", hidden: devicePage !== "guest", "data-testid": "pc-to-pc-section", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("h2", { className: "tb-card-title", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Monitor, { size: 17 }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "חיבור למחשב אחר" })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: "הכתיבו במיקרופון של המחשב הנוכחי והדביקו אוטומטית בשדה הפעיל במחשב אחר (Mac או Windows) - בחשבון שלכם או במחשב של מישהו אחר באמצעות קוד חיבור מוצפן מקצה לקצה." })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: "הכתיבו במיקרופון של המחשב הנוכחי והדביקו אוטומטית בשדה הפעיל במחשב אחר (Mac או Windows) - בחשבון שלכם או במחשב של מישהו אחר באמצעות קוד חיבור מוצפן מקצה לקצה." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                       Select,
                       {
                         items: pasteTargetItems,
                         value: activePasteTargetValue,
                         onValueChange: (val) => applyPasteTargetSelection(val),
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SelectTrigger, { className: "tb-select-trigger", "data-testid": "cloud-paste-target-select", "aria-label": "יעד הדבקה", style: { minWidth: "250px" }, children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Monitor, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectValue, { placeholder: "יעד הדבקה: המחשב הזה" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ChevronDown, { size: 14 })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SelectTrigger, { className: "tb-select-trigger", "data-testid": "cloud-paste-target-select", "aria-label": "יעד הדבקה", style: { minWidth: "250px" }, children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Monitor, { size: 14 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectValue, { placeholder: "יעד הדבקה: המחשב הזה" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 14 })
                           ] }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectList, { className: "tb-select-list" }) })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectList, { className: "tb-select-list" }) })
                         ]
                       }
                     )
                   ] }),
-                  snap.cloudLink?.guestTarget?.active && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", "data-testid": "active-guest-target-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("strong", { children: [
+                  snap.cloudLink?.guestTarget?.active && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", "data-testid": "active-guest-target-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("strong", { children: [
                           "מחובר למחשב יעד: ",
                           snap.cloudLink.guestTarget.hostName
                         ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                           "span",
                           {
                             className: "tb-badge",
@@ -30344,10 +29743,10 @@ Error generating stack: ` + x.message + `
                           }
                         )
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: snap.cloudLink.guestTarget.expirySummary || "מוצפן מקצה לקצה ללא שמירת היסטוריה בענן" })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: snap.cloudLink.guestTarget.expirySummary || "מוצפן מקצה לקצה ללא שמירת היסטוריה בענן" })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      activePasteTargetValue !== "guest" && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                      activePasteTargetValue !== "guest" && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30356,7 +29755,7 @@ Error generating stack: ` + x.message + `
                           children: "הגדר כיעד הדבקה פעיל"
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30369,10 +29768,10 @@ Error generating stack: ` + x.message + `
                       )
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: "8px" }, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "התחברות למחשב אחר באמצעות קוד חיבור (ללא צורך באותו חשבון Google או מצלמת QR)" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: "8px" }, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "התחברות למחשב אחר באמצעות קוד חיבור (ללא צורך באותו חשבון Google או מצלמת QR)" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "text",
@@ -30385,21 +29784,21 @@ Error generating stack: ` + x.message + `
                           placeholder: "typebridge://pair?data=... (הדביקו קוד חיבור ממחשב היעד)"
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         SegmentedControl,
                         {
                           className: "tb-segmented",
                           value: claimTtl,
                           onValueChange: (v) => v && setClaimTtl(v),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "3h", children: "3 שעות" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "24h", children: "24 שעות" }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "permanent", children: "קבוע" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "3h", children: "3 שעות" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "24h", children: "24 שעות" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "permanent", children: "קבוע" })
                           ]
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
@@ -30414,25 +29813,113 @@ Error generating stack: ` + x.message + `
                             setPairCodeInput(""), notify2("חובר למחשב היעד והוגדר להדבקה", res?.hostName || "");
                           }),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Link2, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "התחבר למחשב יעד" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Link2, { size: 14 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "התחבר למחשב יעד" })
                           ]
                         }
                       )
                     ] })
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("h2", { className: "tb-card-title", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ShieldCheck, { size: 17 }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "רשת המכשירים שלי בחשבון Google" })
-                      ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: snap.account?.signedIn ? `מחובר אל ${snap.account.email}${snap.account.isOwner ? " (בעלים)" : ""} · כל מכשיר עם אותו חשבון מתחבר אוטומטית בענן.` : "התחברו עם חשבון Google במחשב ובאפליקציית האנדרואיד כדי להזרים הכתבות בין כל המכשירים שלכם ללא QR." })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card tb-pairing", "data-theme": "dark", hidden: devicePage !== "devices", "data-testid": "guest-qr-section", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-pair-art", children: bridge2.isWebView && snap.qrInvite?.dataUrl ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-qr-frame", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("img", { src: snap.qrInvite.dataUrl, alt: "קוד QR לחיבור למחשב" }) }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-pair-symbol", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Devices, { size: 62, strokeWidth: 1.4 }) }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "חיבור טלפון או מחשב" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: "אפשרו למחשב אחר (בשיתוף מסך) או לטלפון עם חשבון אחר להדביק טקסט ישירות במחשב הזה למשך 3 שעות, 24 שעות או חיבור קבוע." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    (bridge2.isWebView || snap.cloudLink?.enabled) && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                      SegmentedControl,
+                      {
+                        className: "tb-segmented",
+                        "data-testid": "guest-ttl-control",
+                        value: guestTtl,
+                        onValueChange: (v) => v && setGuestTtl(v),
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "3h", children: "3 שעות (ברירת מחדל)" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "24h", children: "24 שעות" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "permanent", children: "חיבור קבוע" })
+                        ]
+                      }
+                    )
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-pair-actions", children: [
+                    bridge2.isWebView ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: snap.qrInvite?.hint }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", id: "studio-pairing-desktop-help", children: "ליצירת קוד QR, פתחו את ״מכשירים וענן״ באפליקציית TypeBridge במחשב שאליו תרצו להתחבר." }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" }, children: [
+                      snap.cloudLink?.enabled && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "tb-btn tb-btn-primary",
+                          disabled: !bridge2.isWebView || busyAction === "qr",
+                          "aria-describedby": bridge2.isWebView ? void 0 : "studio-pairing-desktop-help",
+                          onClick: () => runAction2("qr", async () => {
+                            await bridge2.invoke("createPairingQr", { ttl: guestTtl, mode: "cloud" });
+                          }),
+                          children: "יצירת קוד QR להדבקה במחשב זה"
+                        }
+                      ),
+                      snap.cloudLink?.enabled && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "tb-btn tb-btn-soft",
+                          "data-testid": "copy-pair-code-btn",
+                          disabled: busyAction === "copyPair",
+                          onClick: () => runAction2("copyPair", async () => {
+                            if ((await bridge2.invoke("copyPairingCode", { ttl: guestTtl }))?.ok === !1) throw new Error("לא ניתן להעתיק את קוד החיבור ללוח.");
+                            notify2("קוד החיבור הועתק ללוח", "הדביקו אותו במחשב השולח תחת ״מחשב למחשב״");
+                          }),
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Copy, { size: 13 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "העתק קוד חיבור למחשב אחר" })
+                          ]
+                        }
+                      ),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                        "button",
+                        {
+                          type: "button",
+                          className: snap.cloudLink?.enabled ? "tb-btn tb-btn-sm" : "tb-btn tb-btn-primary",
+                          disabled: !bridge2.isWebView || busyAction === "qr",
+                          "aria-describedby": bridge2.isWebView ? void 0 : "studio-pairing-desktop-help",
+                          onClick: () => runAction2("qr", async () => {
+                            await bridge2.invoke("createPairingQr", { ttl: guestTtl, mode: "private" });
+                          }),
+                          children: "חיבור ישיר לעיבוד מקומי במחשב"
+                        }
+                      )
+                    ] }),
+                    (snap.cloudLink?.hostedGuests || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-list-rows", children: (snap.cloudLink.hostedGuests || []).map((g) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: g.guestDeviceName }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: g.expirySummary })
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "tb-btn tb-btn-sm tb-btn-danger",
+                          disabled: busyAction === `disconnectGuest-${g.sessionId}`,
+                          onClick: () => runAction2(`disconnectGuest-${g.sessionId}`, () => bridge2.invoke("disconnectGuest", { sessionId: g.sessionId })),
+                          children: "ניתוק אורח"
+                        }
+                      )
+                    ] }, g.sessionId)) })
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", hidden: devicePage !== "devices", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("h2", { className: "tb-card-title", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ShieldCheck, { size: 17 }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "מכשירים בחשבון Google" })
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: snap.account?.signedIn ? `מחובר אל ${snap.account.email}${snap.account.isOwner ? " (בעלים)" : ""} · כל מכשיר עם אותו חשבון מתחבר אוטומטית בענן.` : "התחברו עם חשבון Google במחשב ובאפליקציית האנדרואיד כדי להזרים הכתבות בין כל המכשירים שלכם ללא QR." })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30442,33 +29929,33 @@ Error generating stack: ` + x.message + `
                           onClick: () => runAction2("googleIn", async () => {
                             await bridge2.invoke("googleSignIn"), notify2("נפתח דפדפן להתחברות Google");
                           }),
-                          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: snap.account?.signedIn ? "החלפת חשבון Google" : "חיבור עם Google" })
+                          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: snap.account?.signedIn ? "החלפת חשבון Google" : "חיבור עם Google" })
                         }
                       ),
-                      snap.account?.signedIn && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      snap.account?.signedIn && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
                           className: "tb-btn",
                           onClick: () => bridge2.invoke("googleSignOut"),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(LogOut, { size: 14 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "התנתקות" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(LogOut, { size: 14 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "התנתקות" })
                           ]
                         }
                       )
                     ] })
                   ] }),
-                  (snap.cloudLink?.devices || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-list-rows", "data-testid": "cloud-devices-list", children: (snap.cloudLink.devices || []).map((dev2) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "10px" }, children: [
-                      dev2.kind === "phone" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Smartphone, { size: 15 }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Monitor, { size: 15 }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: dev2.name || dev2.kind }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: dev2.detailLine })
+                  (snap.cloudLink?.devices || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-list-rows", "data-testid": "cloud-devices-list", children: (snap.cloudLink.devices || []).map((dev2) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "10px" }, children: [
+                      dev2.kind === "phone" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Smartphone, { size: 15 }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Monitor, { size: 15 }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: dev2.name || dev2.kind }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: dev2.detailLine })
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      dev2.canSend && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                      dev2.canSend && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
@@ -30477,12 +29964,12 @@ Error generating stack: ` + x.message + `
                             applyPasteTargetSelection(`device:${dev2.id}`), notify2("יעד ההדבקה הוגדר", dev2.name);
                           },
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Monitor, { size: 12 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "קבע כיעד הדבקה" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Monitor, { size: 12 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "קבע כיעד הדבקה" })
                           ]
                         }
                       ),
-                      dev2.canSend && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      dev2.canSend && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         "button",
                         {
                           type: "button",
@@ -30495,12 +29982,12 @@ Error generating stack: ` + x.message + `
                             notifyDelivery(receipt, dev2.name);
                           }),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Send, { size: 12 }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "שלח טיוטה" })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Send, { size: 12 }),
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "שלח טיוטה" })
                           ]
                         }
                       ),
-                      dev2.canRevoke && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      dev2.canRevoke && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30513,110 +30000,20 @@ Error generating stack: ` + x.message + `
                     ] })
                   ] }, dev2.id)) })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "guest-qr-section", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "קוד QR וקוד חיבור להדבקה במחשב זה (ממחשב אחר או מטלפון)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: "אפשרו למחשב אחר (בשיתוף מסך) או לטלפון עם חשבון אחר להדביק טקסט ישירות במחשב הזה למשך 3 שעות, 24 שעות או חיבור קבוע." })
-                    ] }),
-                    (bridge2.isWebView || snap.cloudLink?.enabled) && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                      SegmentedControl,
-                      {
-                        className: "tb-segmented",
-                        "data-testid": "guest-ttl-control",
-                        value: guestTtl,
-                        onValueChange: (v) => v && setGuestTtl(v),
-                        children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "3h", children: "3 שעות (ברירת מחדל)" }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "24h", children: "24 שעות" }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "permanent", children: "חיבור קבוע" })
-                        ]
-                      }
-                    )
-                  ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", gap: "20px", alignItems: "center", flexWrap: "wrap" }, children: [
-                    bridge2.isWebView && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-qr-frame", children: snap.qrInvite?.dataUrl ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("img", { src: snap.qrInvite.dataUrl, alt: "QR Code" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { fontSize: "12px", color: "#6E7285", textAlign: "center" }, children: "לחצו על יצירת קוד להצגת QR" }) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { flex: 1, minWidth: "240px", display: "flex", flexDirection: "column", gap: "10px" }, children: [
-                      bridge2.isWebView ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: snap.qrInvite?.hint }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", id: "studio-pairing-desktop-help", children: "ליצירת קוד QR, פתחו את ״מכשירים וענן״ באפליקציית TypeBridge במחשב שאליו תרצו להתחבר." }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" }, children: [
-                        snap.cloudLink?.enabled && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
-                          "button",
-                          {
-                            type: "button",
-                            className: "tb-btn tb-btn-primary",
-                            disabled: !bridge2.isWebView || busyAction === "qr",
-                            "aria-describedby": bridge2.isWebView ? void 0 : "studio-pairing-desktop-help",
-                            onClick: () => runAction2("qr", async () => {
-                              await bridge2.invoke("createPairingQr", { ttl: guestTtl, mode: "cloud" });
-                            }),
-                            children: "יצירת קוד QR להדבקה במחשב זה"
-                          }
-                        ),
-                        snap.cloudLink?.enabled && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
-                          "button",
-                          {
-                            type: "button",
-                            className: "tb-btn tb-btn-soft",
-                            "data-testid": "copy-pair-code-btn",
-                            disabled: busyAction === "copyPair",
-                            onClick: () => runAction2("copyPair", async () => {
-                              if ((await bridge2.invoke("copyPairingCode", { ttl: guestTtl }))?.ok === !1) throw new Error("לא ניתן להעתיק את קוד החיבור ללוח.");
-                              notify2("קוד החיבור הועתק ללוח", "הדביקו אותו במחשב השולח תחת ״מחשב למחשב״");
-                            }),
-                            children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Copy, { size: 13 }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "העתק קוד חיבור למחשב אחר" })
-                            ]
-                          }
-                        ),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
-                          "button",
-                          {
-                            type: "button",
-                            className: snap.cloudLink?.enabled ? "tb-btn tb-btn-sm" : "tb-btn tb-btn-primary",
-                            disabled: !bridge2.isWebView || busyAction === "qr",
-                            "aria-describedby": bridge2.isWebView ? void 0 : "studio-pairing-desktop-help",
-                            onClick: () => runAction2("qr", async () => {
-                              await bridge2.invoke("createPairingQr", { ttl: guestTtl, mode: "private" });
-                            }),
-                            children: "חיבור ישיר לעיבוד מקומי במחשב"
-                          }
-                        )
-                      ] }),
-                      (snap.cloudLink?.hostedGuests || []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-list-rows", children: (snap.cloudLink.hostedGuests || []).map((g) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("strong", { children: g.guestDeviceName }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: g.expirySummary })
-                        ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
-                          "button",
-                          {
-                            type: "button",
-                            className: "tb-btn tb-btn-sm tb-btn-danger",
-                            disabled: busyAction === `disconnectGuest-${g.sessionId}`,
-                            onClick: () => runAction2(`disconnectGuest-${g.sessionId}`, () => bridge2.invoke("disconnectGuest", { sessionId: g.sessionId })),
-                            children: "ניתוק אורח"
-                          }
-                        )
-                      ] }, g.sessionId)) })
-                    ] })
-                  ] })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "byodb-section", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("h2", { className: "tb-card-title", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Database, { size: 17 }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", hidden: devicePage !== "database", "data-testid": "byodb-section", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("h2", { className: "tb-card-title", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Database, { size: 17 }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
                           "מסד נתונים אישי בענן ",
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("bdi", { dir: "ltr", children: "(Convex / Supabase / Webhook)" })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("bdi", { dir: "ltr", children: "(Convex / Supabase / Webhook)" })
                         ] })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: snap.cloudStatus?.configured ? `מחובר (${snap.cloudStatus.mode || "convex"}) אל ${snap.cloudStatus.targetUrl || snap.cloudStatus.convexUrl} · סונכרנו ${snap.cloudStatus.syncedCount || 0}` : "חברו בלחיצה אחת פרויקט Convex אישי או הזינו פרטי מסד נתונים משלכם." })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: snap.cloudStatus?.configured ? `מחובר (${snap.cloudStatus.mode || "convex"}) אל ${snap.cloudStatus.targetUrl || snap.cloudStatus.convexUrl} · סונכרנו ${snap.cloudStatus.syncedCount || 0}` : "חברו בלחיצה אחת פרויקט Convex אישי או הזינו פרטי מסד נתונים משלכם." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30630,7 +30027,7 @@ Error generating stack: ` + x.message + `
                           children: "Tap to Connect Convex"
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30642,7 +30039,7 @@ Error generating stack: ` + x.message + `
                           children: "בדיקת חיבור"
                         }
                       ),
-                      snap.cloudStatus?.configured && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      snap.cloudStatus?.configured && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30653,37 +30050,37 @@ Error generating stack: ` + x.message + `
                       )
                     ] })
                   ] }),
-                  snap.cloudStatus?.userCode && (bridge2.isWebView || snap.cloudStatus.authState === "pending_browser") && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-shortcut-strip", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: bridge2.isWebView ? "קוד אימות Convex בדפדפן:" : "הזינו את הקוד הבא בחלון האימות של Convex:" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("kbd", { className: "tb-kbd", dir: "ltr", children: snap.cloudStatus.userCode })
+                  snap.cloudStatus?.userCode && (bridge2.isWebView || snap.cloudStatus.authState === "pending_browser") && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-shortcut-strip", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: bridge2.isWebView ? "קוד אימות Convex בדפדפן:" : "הזינו את הקוד הבא בחלון האימות של Convex:" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("kbd", { className: "tb-kbd", dir: "ltr", children: snap.cloudStatus.userCode })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-toolbar-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "סוג מסד נתונים (BYODB)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Select, { items: dbModeItems, value: dbMode, onValueChange: (v) => v && setDbMode(v), children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SelectTrigger, { className: "tb-select-trigger", "data-testid": "db-mode-trigger", "aria-label": "סוג מסד נתונים", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectValue, {}),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ChevronDown, { size: 14 })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-toolbar-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "סוג מסד נתונים (BYODB)" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Select, { items: dbModeItems, value: dbMode, onValueChange: (v) => v && setDbMode(v), children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SelectTrigger, { className: "tb-select-trigger", "data-testid": "db-mode-trigger", "aria-label": "סוג מסד נתונים", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectValue, {}),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 14 })
                         ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectList, { className: "tb-select-list" }) })
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectList, { className: "tb-select-list" }) })
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { style: { fontSize: "12.5px", color: "var(--fg-secondary)" }, children: "סנכרון אוטומטי לכל תמלול" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { style: { fontSize: "12.5px", color: "var(--fg-secondary)" }, children: "סנכרון אוטומטי לכל תמלול" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         Switch,
                         {
                           className: "tb-switch",
                           "aria-label": "סנכרון אוטומטי לכל תמלול",
                           checked: !!prefs.cloudSyncEnabled,
                           onCheckedChange: (next2) => bridge2.invoke("updatePreferences", { cloudSyncEnabled: next2 }),
-                          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                         }
                       )
                     ] })
                   ] }),
-                  dbMode === "convex" && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", "data-testid": "db-panel-convex", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  dbMode === "convex" && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", "data-testid": "db-panel-convex", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "input",
                       {
                         type: "url",
@@ -30694,14 +30091,14 @@ Error generating stack: ` + x.message + `
                         placeholder: "https://your-project.convex.cloud"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(PasswordInput, { className: "tb-password-root", value: convexToken, onValueChange: (v) => editDb("accessToken", v), autoComplete: "off", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "Convex Deploy Key (prod:...)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Eye, { size: 14 }) })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(PasswordInput, { className: "tb-password-root", value: convexToken, onValueChange: (v) => editDb("accessToken", v), autoComplete: "off", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "Convex Deploy Key (prod:...)" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Eye, { size: 14 }) })
                     ] })
                   ] }),
-                  dbMode === "supabase" && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: "10px" }, "data-testid": "db-panel-supabase", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  dbMode === "supabase" && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: "10px" }, "data-testid": "db-panel-supabase", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "url",
@@ -30712,13 +30109,13 @@ Error generating stack: ` + x.message + `
                           placeholder: "https://xyz.supabase.co"
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(PasswordInput, { className: "tb-password-root", value: supabaseKey, onValueChange: (v) => editDb("supabaseKey", v), autoComplete: "off", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "Supabase secret / service_role key" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Eye, { size: 14 }) })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(PasswordInput, { className: "tb-password-root", value: supabaseKey, onValueChange: (v) => editDb("supabaseKey", v), autoComplete: "off", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "Supabase secret / service_role key" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Eye, { size: 14 }) })
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", gap: "8px" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", gap: "8px" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "text",
@@ -30729,7 +30126,7 @@ Error generating stack: ` + x.message + `
                           placeholder: "transcripts"
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
@@ -30743,8 +30140,8 @@ Error generating stack: ` + x.message + `
                       )
                     ] })
                   ] }),
-                  dbMode === "webhook" && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", "data-testid": "db-panel-webhook", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  dbMode === "webhook" && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", "data-testid": "db-panel-webhook", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "input",
                       {
                         type: "password",
@@ -30756,16 +30153,16 @@ Error generating stack: ` + x.message + `
                         placeholder: "https://api.example.com/transcripts"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(PasswordInput, { className: "tb-password-root", disabled: !!removeWebhookSecret, value: webhookSecret, onValueChange: (v) => editDb("webhookSecret", v), autoComplete: "off", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "Bearer Secret (אופציונלי)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת סוד", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Eye, { size: 14 }) })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(PasswordInput, { className: "tb-password-root", disabled: !!removeWebhookSecret, value: webhookSecret, onValueChange: (v) => editDb("webhookSecret", v), autoComplete: "off", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "Bearer Secret (אופציונלי)" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת סוד", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Eye, { size: 14 }) })
                     ] }),
-                    snap.cloudStatus?.webhookUrl && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("label", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("input", { type: "checkbox", checked: !!removeWebhookSecret, onChange: (e) => editDb("removeWebhookSecret", e.target.checked) }),
+                    snap.cloudStatus?.webhookUrl && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("input", { type: "checkbox", checked: !!removeWebhookSecret, onChange: (e) => editDb("removeWebhookSecret", e.target.checked) }),
                       " הסרת הסוד השמור בשמירה"
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { style: { display: "flex", justifyContent: "flex-end" }, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { style: { display: "flex", justifyContent: "flex-end" }, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                     "button",
                     {
                       type: "button",
@@ -30783,19 +30180,44 @@ Error generating stack: ` + x.message + `
                   ) })
                 ] })
               ] }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(TabsPanel, { className: "tb-panel", value: "settings", "data-testid": "panel-settings", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("header", { className: "tb-page-header", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h1", { className: "tb-page-title", children: "הגדרות, הפעלה קולית וקיצורי מקשים" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-page-subtitle", children: "הפעלה קולית, הגדרות הקלטה ומפתחות ספקים." })
-                ] }) }),
-                renderElevenLabsLiveAndCasualSection("settings"),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "voice-activation-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "הפעלה וסיום קוליים ללא מגע (Hands-Free Wake Word)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", id: "voice-desktop-help", children: windowsHost ? "האזנה מקומית חסכונית עם סינון שקט (0% מאמץ בחדר שקט). ניתן להזין מספר ביטויים מופרדים בפסיק." : "הפעלה קולית זמינה באפליקציית המחשב ל-Windows." })
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(TabsPanel, { className: "tb-panel", value: "settings", "data-testid": "panel-settings", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("header", { className: "tb-page-header", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h1", { className: "tb-page-title", children: "הגדרות" }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-search", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Search, { size: 17 }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                      "input",
+                      {
+                        type: "search",
+                        className: "tb-input",
+                        "aria-label": "חיפוש בהגדרות",
+                        placeholder: "חיפוש בהגדרות",
+                        value: settingsQuery,
+                        onChange: (event) => setSettingsQuery(event.target.value)
+                      }
+                    )
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                  SectionLinks,
+                  {
+                    pages: visiblePages,
+                    value: settingsFilter ? null : settingsPage,
+                    select: chooseSettingsPage,
+                    label: "תחומי הגדרות"
+                  }
+                ),
+                !visiblePages.length && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-empty-state", role: "status", children: "לא נמצאו הגדרות מתאימות" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", hidden: !showSetting("wake"), "data-testid": "voice-activation-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("h2", { className: "tb-card-title", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Waveform, { size: 19 }),
+                        "הפעלה וסיום קוליים ללא מגע"
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", id: "voice-desktop-help", children: windowsHost ? "האזנה מקומית חסכונית עם סינון שקט (0% מאמץ בחדר שקט). ניתן להזין מספר ביטויים מופרדים בפסיק." : "הפעלה קולית זמינה באפליקציית המחשב ל-Windows." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       Switch,
                       {
                         className: "tb-switch",
@@ -30805,14 +30227,14 @@ Error generating stack: ` + x.message + `
                         "aria-label": "הפעלה וסיום קוליים ללא מגע",
                         checked: windowsHost && !!prefs.voiceActivationEnabled,
                         onCheckedChange: (next2) => bridge2.invoke("setVoiceActivation", { enabled: next2 }),
-                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "מילת התחלה (Wake Phrase)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "מילת התחלה (Wake Phrase)" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "text",
@@ -30827,9 +30249,9 @@ Error generating stack: ` + x.message + `
                         }
                       )
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "מילת סיום והדבקה (Stop Phrase)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "מילת סיום והדבקה (Stop Phrase)" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "input",
                         {
                           type: "text",
@@ -30845,8 +30267,8 @@ Error generating stack: ` + x.message + `
                       )
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "button",
                       {
                         type: "button",
@@ -30862,7 +30284,7 @@ Error generating stack: ` + x.message + `
                         children: "שמירת מילות הפעלה"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "button",
                       {
                         type: "button",
@@ -30877,14 +30299,17 @@ Error generating stack: ` + x.message + `
                     )
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "shortcuts-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "קיצורי מקלדת גלובליים במערכת" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: bridge2.isWebView ? "מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש." : "קיצורי מקלדת גלובליים זמינים באפליקציית המחשב." }),
-                      bridge2.isWebView && snap.platform === "macos" && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", "data-testid": "shortcuts-mac-hint", children: `אפשר להקליט גם את מקש Fn לבד (החזקה לדיבור), לחיצה כפולה על מקש אחד (למשל Fn פעמיים) או מקשי Ctrl ו-Option בלבד. כשההקלטה הופעלה בלחיצה כפולה, לחיצה אחת מסיימת אותה. אם Fn פותח אמוג'י או הכתבה של אפל, בחרו בהגדרות המערכת > מקלדת באפשרות "ללא פעולה" עבור מקש הגלובוס.` })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", hidden: !showSetting("shortcuts"), "data-testid": "shortcuts-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("h2", { className: "tb-card-title", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Keyboard, { size: 19 }),
+                        "קיצורי מקלדת"
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: bridge2.isWebView ? "מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש." : "קיצורי מקלדת גלובליים זמינים באפליקציית המחשב." }),
+                      bridge2.isWebView && snap.platform === "macos" && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", "data-testid": "shortcuts-mac-hint", children: `אפשר להקליט גם את מקש Fn לבד (החזקה לדיבור), לחיצה כפולה על מקש אחד (למשל Fn פעמיים) או מקשי Ctrl ו-Option בלבד. כשההקלטה הופעלה בלחיצה כפולה, לחיצה אחת מסיימת אותה. אם Fn פותח אמוג'י או הכתבה של אפל, בחרו בהגדרות המערכת > מקלדת באפשרות "ללא פעולה" עבור מקש הגלובוס.` })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "button",
                       {
                         type: "button",
@@ -30897,12 +30322,12 @@ Error generating stack: ` + x.message + `
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "לחיצה כפולה מהירה על מקש Ctrl" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "הפעלה וסיום של הכתבה חופשית בשתי הקשות על Ctrl" })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: "לחיצה כפולה מהירה על מקש Ctrl" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: "הפעלה וסיום של הכתבה חופשית בשתי הקשות על Ctrl" })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       Switch,
                       {
                         className: "tb-switch",
@@ -30910,19 +30335,19 @@ Error generating stack: ` + x.message + `
                         disabled: !bridge2.isWebView,
                         checked: !!prefs.doubleTapCtrlToggle,
                         onCheckedChange: (next2) => bridge2.invoke("updatePreferences", { doubleTapCtrlToggle: next2 }),
-                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-list-rows", "data-testid": "shortcuts-list", children: (prefs.shortcuts || []).map((sc) => {
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-list-rows", "data-testid": "shortcuts-list", children: (prefs.shortcuts || []).map((sc) => {
                     let isCapturing = snap.capturingShortcutId === sc.id, isInstant = sc.behavior === "instant";
-                    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-row-item", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { flex: 1 }, children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: sc.label }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: sc.description })
+                    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-row-item", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { flex: 1 }, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: sc.label }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: sc.description })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                        isInstant ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "tb-badge", children: "פעולה מיידית" }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                        isInstant ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-badge", children: "פעולה מיידית" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                           Select,
                           {
                             items: behaviorItems,
@@ -30930,15 +30355,15 @@ Error generating stack: ` + x.message + `
                             value: sc.behavior || "toggle",
                             onValueChange: (val) => val && bridge2.invoke("updateShortcutBehavior", { id: sc.id, behavior: val }),
                             children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SelectTrigger, { className: "tb-select-trigger", style: { minWidth: "185px" }, children: [
-                                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectValue, {}),
-                                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ChevronDown, { size: 13 })
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SelectTrigger, { className: "tb-select-trigger", style: { minWidth: "185px" }, children: [
+                                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectValue, {}),
+                                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 13 })
                               ] }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectList, { className: "tb-select-list" }) })
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectList, { className: "tb-select-list" }) })
                             ]
                           }
                         ),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                           ShortcutCapturePill,
                           {
                             className: "tb-capture-pill",
@@ -30950,61 +30375,63 @@ Error generating stack: ` + x.message + `
                             children: isCapturing ? "לחצו על מקשים..." : sc.gesture || "לא מוגדר"
                           }
                         ),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                           Switch,
                           {
                             className: "tb-switch",
                             checked: !!sc.enabled,
                             disabled: !bridge2.isWebView,
                             onCheckedChange: (next2) => bridge2.invoke("updateShortcutEnabled", { id: sc.id, enabled: next2 }),
-                            children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                            children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                           }
                         )
                       ] })
                     ] }, sc.id);
                   }) })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "מיקרופון, סרגל צף ונגישות חכמה" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "התקן מיקרופון להקלטה" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "בחירת מקור הקלט לקול ולהפעלה הקולית" })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card tb-audio", hidden: !showSetting("audio"), "data-testid": "audio-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "מיקרופון וסרגל צף" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-info", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Mic, { size: 18 }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: "מיקרופון להקלטה" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: "בחירת מקור הקלט לקול ולהפעלה הקולית" })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                         Select,
                         {
                           items: micSelectItems,
                           value: String(prefs.selectedMicrophoneId ?? -1),
                           onValueChange: (val) => val !== null && bridge2.invoke("selectMicrophone", { deviceId: Number(val) }),
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(SelectTrigger, { className: "tb-select-trigger", "data-testid": "mic-select-trigger", "aria-label": "התקן מיקרופון", style: { minWidth: "240px" }, children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectValue, {}),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ChevronDown, { size: 14 })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(SelectTrigger, { className: "tb-select-trigger", "data-testid": "mic-select-trigger", "aria-label": "התקן מיקרופון", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectValue, {}),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ChevronDown, { size: 14 })
                             ] }),
-                            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectList, { className: "tb-select-list" }) })
+                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectContent, { className: "tb-select-popup", sideOffset: 6, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SelectList, { className: "tb-select-list" }) })
                           ]
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                         "button",
                         {
                           type: "button",
                           className: "tb-btn tb-btn-sm",
                           "aria-label": "רענון רשימת מיקרופונים",
                           onClick: () => bridge2.invoke("refreshMicrophones"),
-                          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(RefreshCw, { size: 13 })
+                          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RefreshCw, { size: 13 })
                         }
                       )
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "מצב תצוגת הסרגל הצף בתחתית המסך" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", id: "float-desktop-help", children: bridge2.isWebView ? "קפסולה זעירה קבועה, הצגה בזמן דיבור בלבד או הסתרה מלאה" : "הסרגל הצף זמין באפליקציית המחשב" })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row tb-float-setting", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-info", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Floating, { size: 18 }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: "מתי להציג את הסרגל הצף?" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", id: "float-desktop-help", children: bridge2.isWebView ? "קפסולה זעירה קבועה, הצגה בזמן דיבור בלבד או הסתרה מלאה" : "הסרגל הצף זמין באפליקציית המחשב" })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                       SegmentedControl,
                       {
                         className: "tb-segmented",
@@ -31013,68 +30440,77 @@ Error generating stack: ` + x.message + `
                         "aria-describedby": "float-desktop-help",
                         onValueChange: (val) => val && bridge2.invoke("setFloatingBarMode", { mode: val }),
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "pill", children: "קפסולה זעירה" }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "talking_only", children: "בדיבור בלבד" }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "hidden", children: "מוסתר תמיד" })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlIndicator, { className: "tb-segmented-indicator" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "pill", children: "קפסולה זעירה" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "talking_only", children: "בדיבור בלבד" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SegmentedControlItem, { className: "tb-segmented-item", value: "hidden", children: "מוסתר תמיד" })
                         ]
                       }
-                    )
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-float-preview", "aria-hidden": "true", "data-mode": prefs.floatingBarMode || "pill", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Mic, { size: 17 }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("bdi", { dir: "ltr", children: "00:24" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Waveform, { size: 24 })
+                    ] }) })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "הנמכת מוזיקה ושמע מערכת בזמן דיבור (Auto-Duck)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "מנמיך זמנית סרטונים או מוזיקה ברקע כדי למנוע רעשים בתמלול" })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-info", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Volume, { size: 18 }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: "הנמכת שמע בזמן דיבור" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: "מנמיך זמנית סרטונים או מוזיקה ברקע כדי למנוע רעשים בתמלול" })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       Switch,
                       {
                         className: "tb-switch",
                         "aria-label": "הנמכת שמע מערכת בזמן דיבור",
                         checked: !!prefs.autoDuckAudio,
                         onCheckedChange: (next2) => bridge2.invoke("updatePreferences", { autoDuckAudio: next2 }),
-                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "עריכה קולית של טקסט מסומן" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "כשטקסט מסומן בחלון אחר, אמרו הוראת עריכה והוא ישוכתב במקום" })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-info", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Edit, { size: 18 }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: "עריכה קולית של טקסט מסומן" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: "כשטקסט מסומן בחלון אחר, אמרו הוראת עריכה והוא ישוכתב במקום" })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       Switch,
                       {
                         className: "tb-switch",
                         "aria-label": "עריכה קולית של טקסט מסומן",
                         checked: !!prefs.voiceCommandOnSelection,
                         onCheckedChange: (next2) => bridge2.invoke("updatePreferences", { voiceCommandOnSelection: next2 }),
-                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                       }
                     )
                   ] }),
-                  windowsHost && snap.account?.isOwner && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "למידת תיקוני איות בענן" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "לאחר תיקון ידני, הטקסט שהודבק והטקסט הערוך נשלחים דרך TypeBridge לשירות Vercel AI Gateway. תיקוני האיות שנבחרו נשמרים במילון האישי." })
+                  windowsHost && snap.account?.isOwner && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-info", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(BookOpen, { size: 18 }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: "למידת תיקוני איות בענן" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: "לאחר תיקון ידני, הטקסט שהודבק והטקסט הערוך נשלחים דרך TypeBridge לשירות Vercel AI Gateway. תיקוני האיות שנבחרו נשמרים במילון האישי." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       Switch,
                       {
                         className: "tb-switch",
                         "aria-label": "למידת תיקוני איות בענן",
                         checked: !!prefs.autoLearnEdits,
                         onCheckedChange: (next2) => bridge2.invoke("updatePreferences", { autoLearnEdits: next2 }),
-                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-setting-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: snap.platform === "macos" ? "הפעלה אוטומטית עם הכניסה ל-Mac" : "הפעלה אוטומטית עם עליית המחשב" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", id: "login-desktop-help", children: snap.preview ? "גרסת הבדיקה נפתחת ידנית בלבד." : windowsHost ? "הרצה שקטה באזור ההתראות מיד עם פתיחת המחשב" : "הפעלה עם עליית המחשב זמינה באפליקציית המחשב ל-Windows." })
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-setting-info", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "tb-setting-icon", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Monitor, { size: 18 }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: snap.platform === "macos" ? "הפעלה אוטומטית עם הכניסה ל-Mac" : "הפעלה אוטומטית עם עליית המחשב" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", id: "login-desktop-help", children: snap.preview ? "גרסת הבדיקה נפתחת ידנית בלבד." : windowsHost ? "הרצה שקטה באזור ההתראות מיד עם פתיחת המחשב" : "הפעלה עם עליית המחשב זמינה באפליקציית המחשב ל-Windows." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       Switch,
                       {
                         className: "tb-switch",
@@ -31083,62 +30519,63 @@ Error generating stack: ` + x.message + `
                         disabled: !windowsHost || snap.preview,
                         "aria-describedby": "login-desktop-help",
                         onCheckedChange: (next2) => bridge2.invoke("setStartAtLogin", { enabled: next2 }),
-                        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(SwitchThumb, { className: "tb-switch-thumb" })
                       }
                     )
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "provider-keys-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "מפתחות API למנועי התמלול, התרגום והליטוש" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: "המפתחות שמזינים כאן נשמרים מוצפנים במחשב ומשמשים לחיבור ישיר לספקים שבחרתם." })
+                showSetting("audio") && renderElevenLabsLiveAndCasualSection("settings"),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", hidden: !showSetting("connections"), "data-testid": "provider-keys-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "מפתחות API למנועי התמלול, התרגום והליטוש" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: "המפתחות שמזינים כאן נשמרים מוצפנים במחשב ומשמשים לחיבור ישיר לספקים שבחרתם." })
                   ] }),
-                  (snap.account?.signedIn || snap.cloudLink?.guestTarget?.active) && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(HostedProcessingSetting, { bridge: bridge2 }, JSON.stringify([snap.account?.email, snap.cloudLink?.guestTarget?.sessionId])),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "ElevenLabs API Key" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(PasswordInput, { className: "tb-password-root", value: elevenKey, onValueChange: setElevenKey, autoComplete: "off", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "xi-..." }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Eye, { size: 14 }) })
+                  (snap.account?.signedIn || snap.cloudLink?.guestTarget?.active) && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(HostedProcessingSetting, { bridge: bridge2 }, JSON.stringify([snap.account?.email, snap.cloudLink?.guestTarget?.sessionId])),
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "ElevenLabs API Key" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(PasswordInput, { className: "tb-password-root", value: elevenKey, onValueChange: setElevenKey, autoComplete: "off", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "xi-..." }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Eye, { size: 14 }) })
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "Gemini API Key" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(PasswordInput, { className: "tb-password-root", value: geminiKey, onValueChange: setGeminiKey, autoComplete: "off", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "AIza..." }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Eye, { size: 14 }) })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "Gemini API Key" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(PasswordInput, { className: "tb-password-root", value: geminiKey, onValueChange: setGeminiKey, autoComplete: "off", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "AIza..." }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Eye, { size: 14 }) })
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("label", { className: "tb-field-label", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "tb-field-label", children: [
                         "OpenAI API Key ",
                         snap.providerKeys?.providers?.openai?.configured ? "· מחובר" : ""
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(PasswordInput, { className: "tb-password-root", value: openAiKey, onValueChange: setOpenAiKey, autoComplete: "off", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "sk-..." }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Eye, { size: 14 }) })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(PasswordInput, { className: "tb-password-root", value: openAiKey, onValueChange: setOpenAiKey, autoComplete: "off", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "sk-..." }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Eye, { size: 14 }) })
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("label", { className: "tb-field-label", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "tb-field-label", children: [
                         "Vercel AI Gateway Key ",
                         snap.providerKeys?.providers?.vercelGateway?.configured ? "· מחובר" : ""
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(PasswordInput, { className: "tb-password-root", value: vercelGatewayKey, onValueChange: setVercelGatewayKey, autoComplete: "off", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "vck_..." }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Eye, { size: 14 }) })
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(PasswordInput, { className: "tb-password-root", value: vercelGatewayKey, onValueChange: setVercelGatewayKey, autoComplete: "off", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "vck_..." }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Eye, { size: 14 }) })
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "Qwen / DashScope API Key" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(PasswordInput, { className: "tb-password-root", value: qwenKey, onValueChange: setQwenKey, autoComplete: "off", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "sk-..." }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Eye, { size: 14 }) })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "Qwen / DashScope API Key" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(PasswordInput, { className: "tb-password-root", value: qwenKey, onValueChange: setQwenKey, autoComplete: "off", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputControl, { className: "tb-password-control", placeholder: "sk-..." }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PasswordInputToggle, { className: "tb-password-toggle", "aria-label": "הצגת מפתח", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Eye, { size: 14 }) })
                       ] })
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-btn-group", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-btn-group", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "button",
                       {
                         type: "button",
@@ -31155,7 +30592,7 @@ Error generating stack: ` + x.message + `
                         children: "שמירת מפתחות"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                       "button",
                       {
                         type: "button",
@@ -31167,22 +30604,22 @@ Error generating stack: ` + x.message + `
                       }
                     )
                   ] }),
-                  snap.providerKeys?.modelSettings?.connected && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { marginTop: "14px", paddingTop: "14px", borderTop: "1px solid var(--border-subtle)" }, "data-testid": "translation-model-settings", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px", gap: "8px", flexWrap: "wrap" }, children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-title", children: "מודל תרגום, מאמץ חשיבה ומהירות (OpenAI / Vercel Gateway)" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-setting-sub", children: "ברירת מחדל: GPT-6.2 Sol עם חשיבה קלה (Low) לתרגום ומהירות Ultra-Fast" })
+                  snap.providerKeys?.modelSettings?.connected && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { marginTop: "14px", paddingTop: "14px", borderTop: "1px solid var(--border-subtle)" }, "data-testid": "translation-model-settings", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px", gap: "8px", flexWrap: "wrap" }, children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-title", children: "מודל תרגום, מאמץ חשיבה ומהירות (OpenAI / Vercel Gateway)" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-setting-sub", children: "ברירת מחדל: GPT-6.2 Sol עם חשיבה קלה (Low) לתרגום ומהירות Ultra-Fast" })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "tb-badge", "data-tone": "positive", dir: "ltr", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: "tb-badge", "data-tone": "positive", dir: "ltr", children: [
                         snap.providerKeys?.modelSettings?.translationModel || "gpt-6.2-sol",
                         " · ",
                         snap.providerKeys?.modelSettings?.translationSpeed || "ultrafast"
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-two-col", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "מודל תרגום וליטוש" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-two-col", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "מודל תרגום וליטוש" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                           "select",
                           {
                             className: "tb-input",
@@ -31192,17 +30629,17 @@ Error generating stack: ` + x.message + `
                               await bridge2.invoke("saveModelSettings", { translationModel: e.target.value }), notify2("מודל התרגום עודכן", e.target.value);
                             }),
                             children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "gpt-6.2-sol", children: "GPT-6.2 Sol (Recommended)" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "gpt-6.2-astra", children: "GPT-6.2 Astra" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "gpt-6.1-sol", children: "GPT-6.1 Sol" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "gemini-3.8-flash", children: "Gemini 3.8 Flash" })
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "gpt-6.2-sol", children: "GPT-6.2 Sol (Recommended)" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "gpt-6.2-astra", children: "GPT-6.2 Astra" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "gpt-6.1-sol", children: "GPT-6.1 Sol" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "gemini-3.8-flash", children: "Gemini 3.8 Flash" })
                             ]
                           }
                         )
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "מאמץ חשיבה בתרגום (Thinking Effort)" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "מאמץ חשיבה בתרגום (Thinking Effort)" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                           "select",
                           {
                             className: "tb-input",
@@ -31212,17 +30649,17 @@ Error generating stack: ` + x.message + `
                               await bridge2.invoke("saveModelSettings", { translationEffort: e.target.value }), notify2("מאמץ החשיבה בתרגום עודכן", e.target.value);
                             }),
                             children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "low", children: "Low (Fastest Translation · Recommended)" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "medium", children: "Medium (Balanced)" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "high", children: "High (Deep Reasoning)" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "max", children: "Max" })
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "low", children: "Low (Fastest Translation · Recommended)" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "medium", children: "Medium (Balanced)" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "high", children: "High (Deep Reasoning)" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "max", children: "Max" })
                             ]
                           }
                         )
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", children: "מהירות עיבוד (Speed Tier)" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", children: "מהירות עיבוד (Speed Tier)" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                           "select",
                           {
                             className: "tb-input",
@@ -31232,9 +30669,9 @@ Error generating stack: ` + x.message + `
                               await bridge2.invoke("saveModelSettings", { translationSpeed: e.target.value }), notify2("מהירות העיבוד עודכנה", e.target.value);
                             }),
                             children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "ultrafast", children: "Ultra-Fast (Recommended)" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "fast", children: "Fast (Priority)" }),
-                              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "default", children: "Standard" })
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "ultrafast", children: "Ultra-Fast (Recommended)" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "fast", children: "Fast (Priority)" }),
+                              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("option", { value: "default", children: "Standard" })
                             ]
                           }
                         )
@@ -31242,13 +30679,13 @@ Error generating stack: ` + x.message + `
                     ] })
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("section", { className: "tb-card", "data-testid": "mcp-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-card-header", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("h2", { className: "tb-card-title", children: "חיבור MCP לסוכני AI (Cursor / Claude / Antigravity)" }),
-                      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-card-desc", children: "מאפשר לסוכני קוד לשלוף תמלולים, פתקים וסיכומי פגישות ישירות מתוך TypeBridge." })
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "tb-card", hidden: !showSetting("connections"), "data-testid": "mcp-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-card-header", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { className: "tb-card-title", children: "חיבור MCP לסוכני AI" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-card-desc", children: "מאפשר לסוכני קוד לשלוף תמלולים, פתקים וסיכומי פגישות ישירות מתוך TypeBridge." })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                       "button",
                       {
                         type: "button",
@@ -31264,30 +30701,30 @@ Error generating stack: ` + x.message + `
                             }
                         },
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Copy, { size: 13 }),
-                          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "העתק JSON" })
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Copy, { size: 13 }),
+                          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "העתק JSON" })
                         ]
                       }
                     )
                   ] }),
-                  snap.mcpConfigJson?.trim() ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("pre", { className: "tb-code-block tb-selectable", children: snap.mcpConfigJson }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("p", { className: "tb-setting-sub", id: "mcp-config-help", children: "את הגדרת ה-MCP ניתן להעתיק מתוך הגדרות אפליקציית המחשב." })
+                  snap.mcpConfigJson?.trim() ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("pre", { className: "tb-code-block tb-selectable", children: snap.mcpConfigJson }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "tb-setting-sub", id: "mcp-config-help", children: "את הגדרת ה-MCP ניתן להעתיק מתוך הגדרות אפליקציית המחשב." })
                 ] })
               ] })
             ] })
           ]
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Dialog, { open: lensOpen, onOpenChange: setLensOpen, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(DialogBackdrop, { className: "tb-dialog-backdrop" }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(DialogContent, { className: "tb-dialog-content", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(DialogTitle, { style: { margin: 0, fontSize: "17px" }, children: "עדשת מסך חכמה (Screen Lens)" }),
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(DialogClose, { className: "tb-icon-btn", "aria-label": "סגירה", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(X, { size: 15 }) })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Dialog, { open: lensOpen, onOpenChange: setLensOpen, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DialogBackdrop, { className: "tb-dialog-backdrop" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(DialogContent, { className: "tb-dialog-content", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DialogTitle, { style: { margin: 0, fontSize: "17px" }, children: "עדשת מסך חכמה (Screen Lens)" }),
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DialogClose, { className: "tb-icon-btn", "aria-label": "סגירה", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(X, { size: 15 }) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(DialogDescription, { style: { margin: "0 0 12px", color: "var(--fg-secondary)", fontSize: "12.5px" }, children: bridge2.isWebView ? snap.lens?.targetSummary || "לכדו את החלון הפעיל ושאלו שאלה על מה שמופיע על המסך." : "לכידת מסך ושאלות על החלון הפעיל זמינות באפליקציית המחשב." }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: "10px" }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-lens-actions", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DialogDescription, { style: { margin: "0 0 12px", color: "var(--fg-secondary)", fontSize: "12.5px" }, children: bridge2.isWebView ? snap.lens?.targetSummary || "לכדו את החלון הפעיל ושאלו שאלה על מה שמופיע על המסך." : "לכידת מסך ושאלות על החלון הפעיל זמינות באפליקציית המחשב." }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: "10px" }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-lens-actions", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                 "button",
                 {
                   type: "button",
@@ -31295,14 +30732,14 @@ Error generating stack: ` + x.message + `
                   disabled: !bridge2.isWebView,
                   onClick: () => bridge2.invoke("captureLens"),
                   children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ScanSearch, { size: 14 }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "לכד מסך מחדש" })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ScanSearch, { size: 14 }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "לכד מסך מחדש" })
                   ]
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-lens-question", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("label", { className: "tb-field-label", htmlFor: "studio-lens-question", children: "שאלה על החלון הפעיל" }),
-                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-lens-question", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("label", { className: "tb-field-label", htmlFor: "studio-lens-question", children: "שאלה על החלון הפעיל" }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                   "input",
                   {
                     id: "studio-lens-question",
@@ -31315,7 +30752,7 @@ Error generating stack: ` + x.message + `
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
                 "button",
                 {
                   type: "button",
@@ -31328,9 +30765,9 @@ Error generating stack: ` + x.message + `
                 }
               )
             ] }),
-            snap.lens?.answer && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "tb-history-item", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "tb-history-body tb-selectable", children: snap.lens.answer }),
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+            snap.lens?.answer && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "tb-history-item", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "tb-history-body tb-selectable", children: snap.lens.answer }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
                 "button",
                 {
                   type: "button",
@@ -31339,8 +30776,8 @@ Error generating stack: ` + x.message + `
                     bridge2.invoke("copyText", { text: snap.lens.answer }), notify2("התשובה הועתקה ללוח");
                   },
                   children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Copy, { size: 12 }),
-                    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "העתק תשובה" })
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Copy, { size: 12 }),
+                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "העתק תשובה" })
                   ]
                 }
               ) })
@@ -31348,19 +30785,19 @@ Error generating stack: ` + x.message + `
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ToastRegion, { toaster: hubToaster, className: "tb-toast-region", "aria-label": "הודעות מערכת", children: () => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Toast, { className: "tb-toast", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ToastTitle, { style: { fontWeight: 600, fontSize: "13px" } }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ToastDescription, { style: { fontSize: "12px", color: "var(--fg-secondary)" } })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ToastRegion, { toaster: hubToaster, className: "tb-toast-region", "aria-label": "הודעות מערכת", children: () => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Toast, { className: "tb-toast", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ToastTitle, { style: { fontWeight: 600, fontSize: "13px" } }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ToastDescription, { style: { fontSize: "12px", color: "var(--fg-secondary)" } })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ToastClose, { className: "tb-icon-btn", "aria-label": "סגירת הודעה", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(X, { size: 13 }) })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(ToastClose, { className: "tb-icon-btn", "aria-label": "סגירת הודעה", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(X, { size: 13 }) })
       ] }) })
     ] });
   }
 
   // ui-src/main.jsx
-  var import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
+  var import_jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
   window.chrome?.webview && (document.documentElement.dataset.desktop = "");
   var bridge = createHubBridge(), container = document.getElementById("root");
-  container && (0, import_client.createRoot)(container).render(/* @__PURE__ */ (0, import_jsx_runtime14.jsx)(App, { bridge }));
+  container && (0, import_client.createRoot)(container).render(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(App, { bridge }));
 })();

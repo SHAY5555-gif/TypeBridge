@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		12EA4277CBF357C4786FEE5A /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B99D7DD96B3FD8715797A253 /* Storage.swift */; };
+		9E84198F6A11B94AE1C9252E /* StudioComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F9876A7AA0FAE323D80DE3 /* StudioComponents.swift */; };
 		1EF8C4242921BB377CFAADB7 /* TypeBridgeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1BC949A2FD1759F756B70EA /* TypeBridgeApp.swift */; };
 		29735F377531A43D982C05DE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F7F8FCE9F8A1EA1D686E1142 /* PrivacyInfo.xcprivacy */; };
 		3186579E8F6BD51395D31286 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF3F56609CD94664D15833EB /* Studio.swift */; };
@@ -35,6 +36,7 @@
 		50453378B4FA57AB63F14886 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B99D7DD96B3FD8715797A253 /* Storage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Storage.swift; sourceTree = "<group>"; };
 		C30DFE358A694A63991341D5 /* TypeBridge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TypeBridge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7F9876A7AA0FAE323D80DE3 /* StudioComponents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StudioComponents.swift; sourceTree = "<group>"; };
 		E1BC949A2FD1759F756B70EA /* TypeBridgeApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TypeBridgeApp.swift; sourceTree = "<group>"; };
 		F4D2A35B7E1518A3D02652E1 /* Bridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Bridge.swift; sourceTree = "<group>"; };
 		F7F8FCE9F8A1EA1D686E1142 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -113,6 +115,7 @@
 				F4D2A35B7E1518A3D02652E1 /* Bridge.swift */,
 				50453378B4FA57AB63F14886 /* Info.plist */,
 				FF3F56609CD94664D15833EB /* Studio.swift */,
+				B7F9876A7AA0FAE323D80DE3 /* StudioComponents.swift */,
 				E1BC949A2FD1759F756B70EA /* TypeBridgeApp.swift */,
 			);
 			name = App;
@@ -237,6 +240,7 @@
 			files = (
 				8DDB883F7041F485E385208A /* Bridge.swift in Sources */,
 				3186579E8F6BD51395D31286 /* Studio.swift in Sources */,
+				9E84198F6A11B94AE1C9252E /* StudioComponents.swift in Sources */,
 				1EF8C4242921BB377CFAADB7 /* TypeBridgeApp.swift in Sources */,
 				12EA4277CBF357C4786FEE5A /* Storage.swift in Sources */,
 			);

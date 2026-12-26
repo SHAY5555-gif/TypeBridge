@@ -1,10 +1,32 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24"
-    android:tint="?attr/colorControlNormal">
-  <path
-      android:fillColor="@android:color/white"
-      android:pathData="M4,8h4L8,4L4,4v4zM10,20h4v-4h-4v4zM4,20h4v-4L4,16v4zM4,14h4v-4L4,10v4zM10,14h4v-4h-4v4zM16,4v4h4L20,4h-4zM10,8h4L14,4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z"/>
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha=".12"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M5.15 3H7.85a2.15 2.15 0 0 1 2.15 2.15V7.85a2.15 2.15 0 0 1 -2.15 2.15H5.15a2.15 2.15 0 0 1 -2.15 -2.15V5.15a2.15 2.15 0 0 1 2.15 -2.15Z" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M5.15 14H7.85a2.15 2.15 0 0 1 2.15 2.15V18.85a2.15 2.15 0 0 1 -2.15 2.15H5.15a2.15 2.15 0 0 1 -2.15 -2.15V16.15a2.15 2.15 0 0 1 2.15 -2.15Z" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.15 3H18.85a2.15 2.15 0 0 1 2.15 2.15V7.85a2.15 2.15 0 0 1 -2.15 2.15H16.15a2.15 2.15 0 0 1 -2.15 -2.15V5.15a2.15 2.15 0 0 1 2.15 -2.15Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha=".12"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.15 14H18.85a2.15 2.15 0 0 1 2.15 2.15V18.85a2.15 2.15 0 0 1 -2.15 2.15H16.15a2.15 2.15 0 0 1 -2.15 -2.15V16.15a2.15 2.15 0 0 1 2.15 -2.15Z" />
 </vector>

@@ -87,7 +87,16 @@ import {
   Undo2,
   Upload,
   X,
-} from 'lucide-react';
+  Devices,
+  Key,
+  Microphone,
+  Note,
+  User,
+  Waveform,
+  Volume,
+  Edit,
+  Floating,
+} from './icons.jsx';
 import { DictationOrbButton, ShortcutCapturePill } from './primitives.jsx';
 import { WORLD_LANGUAGES } from '../server/languages.mjs';
 import { databaseForm, editDatabaseField, remainingDatabaseEdits, saveDatabaseForm, noteEditor, deleteStudioNote } from './workspace-form.js';
@@ -225,6 +234,31 @@ export function App({ bridge }) {
   return <Studio key={session} bridge={bridge} />;
 }
 
+const settingsPages = [
+  { id: 'audio', label: 'הקלטה וסרגל צף', icon: Mic, terms: 'מיקרופון מכשיר שמע הקלטת נגישות עריכה השהיה אתחול כניסה הפעלה אוטומטית ניקוי חי לייב תמלול live scribe elevenlabs' },
+  { id: 'shortcuts', label: 'קיצורי מקלדת', icon: Keyboard, terms: 'מקשים צירוף הקשה החזקה דיבור הדבקה פקודות' },
+  { id: 'wake', label: 'הפעלה קולית', icon: Waveform, terms: 'מילת סיום עצירה ללא מגע זיהוי דיבור wake bridgy' },
+  { id: 'connections', label: 'מפתחות וחיבורים', icon: Key, terms: 'ספקים מפתח api openai gemini qwen elevenlabs mcp מודל תרגום ענן עיבוד שרת' },
+];
+
+const devicePages = [
+  { id: 'devices', label: 'המכשירים שלי', icon: Devices },
+  { id: 'guest', label: 'חיבור אורח', icon: Link2 },
+  { id: 'database', label: 'מסד נתונים', icon: Database },
+];
+
+function SectionLinks({ pages, value, select, label }) {
+  return (
+    <div className="tb-section-links" role="group" aria-label={label}>
+      {pages.map(({ id, label: text, icon: Icon }) => (
+        <button type="button" key={id} aria-pressed={value === id} onClick={() => select(id)}>
+          <Icon size={17} />{text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Studio({ bridge }) {
   const [snap, setSnap] = useState(() => bridge.getSnapshot());
   const [hydrated, setHydrated] = useState(() => bridge.hasLiveSnapshot());
@@ -233,9 +267,30 @@ function Studio({ bridge }) {
   const [livePreview, setLivePreview] = useState(() => (bridge.getLivePreview ? bridge.getLivePreview() : ''));
   const [activeTab, setActiveTab] = useState('home');
   const [compactNav, setCompactNav] = useState(false);
+  const [settingsPage, setSettingsPage] = useState('audio');
+  const [settingsQuery, setSettingsQuery] = useState('');
+  const [devicePage, setDevicePage] = useState('devices');
+  const settingsFilter = settingsQuery.trim().toLowerCase();
+  const visiblePages = settingsFilter
+    ? settingsPages.filter(({ label, terms }) => (label + ' ' + terms).toLowerCase().includes(settingsFilter))
+    : settingsPages;
+  const showSetting = (id) => settingsFilter ? visiblePages.some((page) => page.id === id) : settingsPage === id;
+  function openDevices(page) {
+    setActiveTab('cloud');
+    setDevicePage(page);
+    bridge.invoke('refreshDevices').catch(() => {});
+  }
+  function chooseSettingsPage(page) {
+    setSettingsPage(page);
+    setSettingsQuery('');
+  }
+  const workspace = useRef(null);
+  useEffect(() => {
+    workspace.current?.scrollTo(0, 0);
+  }, [activeTab, settingsPage, devicePage]);
   const [theme, setTheme] = useState(() => {
     try {
-      return localStorage.getItem('typebridge.theme') || 'light';
+      return localStorage.getItem('typebridge.theme') === 'dark' ? 'dark' : 'light';
     } catch {
       return 'light';
     }
@@ -244,6 +299,7 @@ function Studio({ bridge }) {
   // Local interactive states
   const [draftLocal, setDraftLocal] = useState(() => bridge.getSnapshot().preferences.draftText || '');
   const [practiceText, setPracticeText] = useState('');
+  const practiceField = useRef(null);
   const [historyQuery, setHistoryQuery] = useState('');
   const [audioRow, setAudioRow] = useState('');
   const [dictSection, setDictSection] = useState('dictionary');
@@ -478,6 +534,11 @@ function Studio({ bridge }) {
     return '';
   }, [activePasteTargetValue, snap.cloudLink?.devices, snap.cloudLink?.guestTarget, prefs.pasteTargetLabel]);
 
+  function showPracticePaste() {
+    setPracticeText((prev) => (prev ? `${prev} ${draftLocal}` : draftLocal));
+    practiceField.current?.scrollIntoView({ block: 'nearest' });
+  }
+
   function applyPasteTargetSelection(val) {
     if (!val || val === 'local') {
       bridge.invoke('updatePreferences', {
@@ -634,11 +695,12 @@ function Studio({ bridge }) {
           }}
         >
           <div className="tb-brand-left">
-            <div className="tb-brand-mark"><Mic size={17} strokeWidth={2} /></div>
+            <div className="tb-brand-mark" aria-hidden="true" />
             <div className="tb-brand-title" dir="ltr">
               TypeBridge <span className="tb-version-pill">{snap.preview ? 'Preview' : snap.version}</span>
             </div>
           </div>
+          <div className="tb-gate-wave" aria-hidden="true"><Microphone size={32} /></div>
           <h1 className="tb-page-title">חיבור למרחב הכתיבה המקומי</h1>
           <p className="tb-page-subtitle">
             הזינו את קוד החיבור של השרת המקומי כדי לפתוח את מרכז השליטה בדפדפן.
@@ -651,6 +713,7 @@ function Studio({ bridge }) {
           >
             <PasswordInputControl
               className="tb-password-control"
+              aria-label="קוד חיבור"
               placeholder="הדביקו קוד חיבור (Pairing Token)"
             />
             <PasswordInputToggle className="tb-password-toggle" aria-label="הצגת קוד">
@@ -855,9 +918,7 @@ function Studio({ bridge }) {
         <aside className="tb-sidebar" data-testid="sidebar">
           <div className="tb-brand-row">
             <div className="tb-brand-left">
-              <div className="tb-brand-mark">
-                <Mic size={17} strokeWidth={2} />
-              </div>
+              <div className="tb-brand-mark" aria-hidden="true" />
               <div className="tb-brand-title" dir="ltr">
                 TypeBridge
                 <span className="tb-version-pill">{snap.preview ? 'Preview' : snap.version}</span>
@@ -886,6 +947,8 @@ function Studio({ bridge }) {
               type="button"
               className="tb-icon-btn"
               data-testid="theme-toggle"
+              aria-label={theme === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
+              aria-pressed={theme === 'dark'}
               title={theme === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             >
@@ -895,25 +958,25 @@ function Studio({ bridge }) {
 
           <TabsList className="tb-nav-list" aria-label="ניווט ראשי">
             <TabsTab className="tb-nav-tab" value="home" data-testid="nav-home">
-              <span className="tb-nav-icon"><Sparkles size={16} strokeWidth={1.8} /></span>
+              <span className="tb-nav-icon"><Waveform size={19} /></span>
               <span>בית והיסטוריה</span>
               {(snap.history || []).length > 0 && (
                 <span className="tb-nav-badge">{(snap.history || []).length}</span>
               )}
             </TabsTab>
             <TabsTab className="tb-nav-tab" value="dictionary" data-testid="nav-dictionary">
-              <span className="tb-nav-icon"><BookOpen size={16} strokeWidth={1.8} /></span>
+              <span className="tb-nav-icon"><BookOpen size={19} strokeWidth={1.8} /></span>
               <span>מילון וקיצורים</span>
               {(snap.dictionary || []).length > 0 && (
                 <span className="tb-nav-badge">{(snap.dictionary || []).length}</span>
               )}
             </TabsTab>
             <TabsTab className="tb-nav-tab" value="styles" data-testid="nav-styles">
-              <span className="tb-nav-icon"><Languages size={16} strokeWidth={1.8} /></span>
+              <span className="tb-nav-icon"><Languages size={19} strokeWidth={1.8} /></span>
               <span>סגנונות ושפות</span>
             </TabsTab>
             <TabsTab className="tb-nav-tab" value="notes" data-testid="nav-notes">
-              <span className="tb-nav-icon"><FileText size={16} strokeWidth={1.8} /></span>
+              <span className="tb-nav-icon"><Note size={19} /></span>
               <span>פתקים ופגישות</span>
               {((snap.notes || []).length + (snap.meetings || []).length) > 0 && (
                 <span className="tb-nav-badge">
@@ -922,16 +985,36 @@ function Studio({ bridge }) {
               )}
             </TabsTab>
             <TabsTab className="tb-nav-tab" value="cloud" data-testid="nav-cloud">
-              <span className="tb-nav-icon"><Cloud size={16} strokeWidth={1.8} /></span>
+              <span className="tb-nav-icon"><Devices size={19} /></span>
               <span>מכשירים וענן</span>
             </TabsTab>
             <TabsTab className="tb-nav-tab" value="settings" data-testid="nav-settings">
-              <span className="tb-nav-icon"><Sliders size={16} strokeWidth={1.8} /></span>
+              <span className="tb-nav-icon"><Sliders size={19} strokeWidth={1.8} /></span>
               <span>הגדרות ומקשים</span>
             </TabsTab>
           </TabsList>
 
           <div className="tb-sidebar-spacer" />
+
+          <div className="tb-destination">
+            <div className="tb-field-label">יעד הדבקה</div>
+            <Select
+              items={pasteTargetItems}
+              value={activePasteTargetValue}
+              onValueChange={(val) => applyPasteTargetSelection(val)}
+            >
+              <SelectTrigger className="tb-select-trigger" data-testid="paste-target-select" aria-label="יעד הדבקה">
+                <Monitor size={18} />
+                <span dir="auto" title={activeRemoteTargetLabel || 'המחשב הזה'}>
+                  {activeRemoteTargetLabel || 'המחשב הזה'}
+                </span>
+                <ChevronDown size={13} />
+              </SelectTrigger>
+              <SelectContent className="tb-select-popup" sideOffset={6}>
+                <SelectList className="tb-select-list" />
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* Live System Health & Quick Controls Footer */}
           <div className="tb-sidebar-card" data-testid="status-card">
@@ -970,18 +1053,23 @@ function Studio({ bridge }) {
               </button>
             </div>
           </div>
+          <button type="button" className="tb-account-link" onClick={() => openDevices('devices')}>
+            <span className="tb-account-icon"><User size={21} /></span>
+            <span>
+              <strong>{snap.account?.signedIn ? 'החשבון שלי' : 'חיבור Google וענן'}</strong>
+              <small dir="auto">{snap.account?.signedIn ? snap.account.email : 'מכשירים וחיבורים'}</small>
+            </span>
+            <ChevronDown size={15} />
+          </button>
         </aside>
 
         {/* Scrollable Studio Workspace */}
-        <main className="tb-main-scroll">
+        <main className="tb-main-scroll" ref={workspace}>
           {/* 1. HOME & HISTORY */}
           <TabsPanel className="tb-panel" value="home" data-testid="panel-home">
             <header className="tb-page-header">
               <div>
-                <h1 className="tb-page-title">מרכז ההכתבה החיה</h1>
-                <p className="tb-page-subtitle">
-                  הכתבה מהירה ללא השהיה לכל שדה טקסט במחשב, עם שמירת שמע אוטומטית וליטוש חכם.
-                </p>
+                <h1 className="tb-page-title">מרכז ההכתבה</h1>
               </div>
               <div className="tb-header-pills">
                 <button
@@ -993,113 +1081,18 @@ function Studio({ bridge }) {
                   }}
                 >
                   <ScanSearch size={15} strokeWidth={1.8} />
-                  <span>עדשת מסך חכמה</span>
+                  <span>עדשת מסך</span>
                 </button>
                 <button
                   type="button"
                   className="tb-btn"
-                  onClick={() => setActiveTab('cloud')}
+                  onClick={() => openDevices('guest')}
                 >
-                  <Globe size={14} strokeWidth={1.8} />
-                  <span>
-                    {snap.account?.signedIn ? snap.account.email : 'חיבור Google וענן'}
-                  </span>
+                  <Devices size={17} />
+                  <span>מחשב למחשב</span>
                 </button>
               </div>
             </header>
-
-            {/* Wispr-Style Hero Metrics */}
-            <section className="tb-metrics-grid" data-testid="hero-metrics">
-              <div className="tb-metric-card">
-                <div className="tb-metric-top">
-                  <span>רצף ימי עבודה</span>
-                  <Flame size={15} strokeWidth={1.8} />
-                </div>
-                <div className="tb-metric-value">{snap.stats?.dayStreak || 0} ימים</div>
-                <div className="tb-metric-foot">קצב עקבי ללא הקלדה ידנית</div>
-              </div>
-              <div className="tb-metric-card">
-                <div className="tb-metric-top">
-                  <span>מילים שהוכתבו</span>
-                  <MessageSquare size={15} strokeWidth={1.8} />
-                </div>
-                <div className="tb-metric-value" data-testid="stat-total-words">
-                  {Number(snap.stats?.totalWords || 0).toLocaleString('en-US')}
-                </div>
-                <div className="tb-metric-foot">
-                  היום: {Number(snap.stats?.wordsToday || 0).toLocaleString('en-US')} מילים
-                </div>
-              </div>
-              <div className="tb-metric-card">
-                <div className="tb-metric-top">
-                  <span>מהירות דיבור ממוצעת</span>
-                  <Gauge size={15} strokeWidth={1.8} />
-                </div>
-                <div className="tb-metric-value"><span dir="ltr">{Math.round(snap.stats?.averageWpm || 0)} WPM</span></div>
-                <div className="tb-metric-foot">מהיר פי 3.4 מהקלדה רגילה</div>
-              </div>
-              <div className="tb-metric-card">
-                <div className="tb-metric-top">
-                  <span>זמן שנחסך</span>
-                  <Clock size={15} strokeWidth={1.8} />
-                </div>
-                <div className="tb-metric-value">{Math.round(snap.stats?.minutesSaved || 0)} דק׳</div>
-                <div className="tb-metric-foot">
-                  מסונכרן לענן: {syncedHistoryCount} תמלולים
-                </div>
-              </div>
-            </section>
-
-            {/* Active Shortcut & Wake Strip */}
-            <div className="tb-shortcut-strip">
-              <div className="tb-shortcut-chips">
-                <span>החזקה לדיבור:</span>
-                <kbd className="tb-kbd">{snap.shortcutHints?.holdGesture || 'Ctrl+Win'}</kbd>
-                <span>הפעלה חופשית:</span>
-                <kbd className="tb-kbd">{snap.shortcutHints?.toggleGesture || 'Ctrl+Alt+Space'}</kbd>
-                {prefs.voiceActivationEnabled && (
-                  <>
-                    <span>הפעלה קולית:</span>
-                    <kbd className="tb-kbd">
-                      "{snap.shortcutHints?.primaryWake || 'Bridgy'}" / "{snap.shortcutHints?.primaryStop || "that's it"}"
-                    </kbd>
-                  </>
-                )}
-              </div>
-              <div className="tb-btn-group">
-                <Select
-                  items={pasteTargetItems}
-                  value={activePasteTargetValue}
-                  onValueChange={(val) => applyPasteTargetSelection(val)}
-                >
-                  <SelectTrigger className="tb-select-trigger" data-testid="paste-target-select" aria-label="יעד הדבקה">
-                    <Monitor size={13} />
-                    <SelectValue placeholder="יעד הדבקה: המחשב הזה" />
-                    <ChevronDown size={13} />
-                  </SelectTrigger>
-                  <SelectContent className="tb-select-popup" sideOffset={6}>
-                    <SelectList className="tb-select-list" />
-                  </SelectContent>
-                </Select>
-                <button
-                  type="button"
-                  className="tb-btn tb-btn-sm"
-                  onClick={() => setActiveTab('cloud')}
-                  title="חיבור ממחשב למחשב ושיתוף מסך"
-                >
-                  <Link2 size={13} />
-                  <span>מחשב למחשב</span>
-                </button>
-                <button
-                  type="button"
-                  className="tb-btn tb-btn-sm"
-                  onClick={() => setActiveTab('settings')}
-                >
-                  <Keyboard size={13} />
-                  <span>עריכת קיצורים</span>
-                </button>
-              </div>
-            </div>
 
             {activePasteTargetValue !== 'local' && (
               <div className="tb-shortcut-strip" data-testid="remote-target-banner">
@@ -1122,9 +1115,9 @@ function Studio({ bridge }) {
             )}
 
             {/* Live Dictation & Draft Studio */}
-            <section className="tb-card" data-testid="draft-studio">
+            <section className="tb-studio" data-testid="draft-studio" aria-label="הקלטה ועריכת טיוטה">
               <div className="tb-studio-bar">
-                <div className="tb-btn-group">
+                <div className="tb-voice-control">
                   <DictationOrbButton
                     className="tb-orb-btn"
                     data-testid="record-orb"
@@ -1134,9 +1127,11 @@ function Studio({ bridge }) {
                     voiceActive={wave.voiceActive}
                     onToggle={() => bridge.invoke('toggleRecord')}
                   >
-                    {snap.isDictating ? <Square size={15} fill="currentColor" /> : <Mic size={16} />}
+                    <span className="tb-mic-disc">
+                      {snap.isDictating ? <Square size={30} fill="currentColor" /> : <Microphone size={36} />}
+                    </span>
                     <span>
-                      {!bridge.isWebView ? 'הקלטה זמינה באפליקציית המחשב' : snap.isDictating ? 'סיום ותמלול' : snap.isTranscribing ? 'הקלטה נוספת' : 'הקלטה במחשב'}
+                      {!bridge.isWebView ? 'הקלטה זמינה באפליקציית המחשב' : snap.isDictating ? 'סיום ותמלול' : snap.isTranscribing ? 'הקלטה נוספת' : 'התחלת הקלטה'}
                     </span>
                   </DictationOrbButton>
                   {snap.isDictating && (
@@ -1150,7 +1145,7 @@ function Studio({ bridge }) {
                   )}
                 </div>
 
-                <div className="tb-waveform-box">
+                <div className="tb-waveform-box" hidden={!snap.isDictating && !snap.isTranscribing}>
                   <div className="tb-waveform-bars" aria-hidden="true">
                     {(wave.bars || []).map((h, idx) => (
                       <span
@@ -1165,7 +1160,10 @@ function Studio({ bridge }) {
                   <span className="tb-timer-mono">{wave.elapsedText || '0:00'}</span>
                 </div>
 
-                <div className="tb-btn-group">
+              </div>
+
+              <div className="tb-studio-editor">
+                <div className="tb-studio-options">
                   <SegmentedControl
                     className="tb-segmented"
                     value={prefs.mode || 'dictation'}
@@ -1173,15 +1171,30 @@ function Studio({ bridge }) {
                   >
                     <SegmentedControlIndicator className="tb-segmented-indicator" />
                     <SegmentedControlItem className="tb-segmented-item" value="dictation">
-                      הכתבה נקייה
+                      תמלול
                     </SegmentedControlItem>
                     <SegmentedControlItem className="tb-segmented-item" value="polish">
-                      ניסוח מלוטש
+                      ליטוש
                     </SegmentedControlItem>
                     <SegmentedControlItem className="tb-segmented-item" value="translate">
-                      תרגום ישיר
+                      תרגום
                     </SegmentedControlItem>
                   </SegmentedControl>
+
+                  <Select
+                    items={spokenLangItems}
+                    value={prefs.language || 'he'}
+                    onValueChange={(value) => value && bridge.invoke('updatePreferences', { language: value })}
+                  >
+                    <SelectTrigger className="tb-select-trigger tb-studio-language" aria-label="שפת הדיבור">
+                      <Globe size={15} />
+                      <span>{WORLD_LANGUAGES.find((entry) => entry.code === (prefs.language || 'he'))?.hebrewName || prefs.language}</span>
+                      <ChevronDown size={13} />
+                    </SelectTrigger>
+                    <SelectContent className="tb-select-popup" sideOffset={6}>
+                      <SelectList className="tb-select-list" />
+                    </SelectContent>
+                  </Select>
 
                   <Select
                     items={presetSelectItems}
@@ -1192,8 +1205,8 @@ function Studio({ bridge }) {
                       })
                     }
                   >
-                    <SelectTrigger className="tb-select-trigger" aria-label="תבנית ניסוח">
-                      <SelectValue placeholder="ללא תבנית קבועה" />
+                    <SelectTrigger className="tb-select-trigger tb-studio-preset" aria-label="תבנית ניסוח">
+                      <span dir="auto">{snap.presets?.find((p) => p.id === prefs.selectedPresetId)?.name || 'ללא תבנית'}</span>
                       <ChevronDown size={14} />
                     </SelectTrigger>
                     <SelectContent className="tb-select-popup" sideOffset={6}>
@@ -1201,7 +1214,6 @@ function Studio({ bridge }) {
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
 
               {snap.isDictating && (livePreview || (prefs.isCurrentLanguageLive && (prefs.mode || 'dictation') === 'dictation')) && (
                 <div className="tb-live-preview-box" data-testid="live-preview-box">
@@ -1218,6 +1230,7 @@ function Studio({ bridge }) {
               <textarea
                 className="tb-textarea tb-draft-area"
                 data-testid="draft-textarea"
+                aria-label="טיוטה לעריכה"
                 dir="auto"
                 value={draftLocal}
                 onChange={(e) => {
@@ -1225,7 +1238,7 @@ function Studio({ bridge }) {
                   setDraftLocal(next);
                   bridge.invoke('updateDraft', { text: next });
                 }}
-                placeholder="דברו בכל חלון או לחצו על 'הקלטה במחשב'. הטקסט האחרון נשמר כאן לעריכה, ליטוש או הדבקה חכמה..."
+                placeholder={bridge.isWebView ? 'התחילו להקליט או כתבו כאן. הטיוטה תישאר זמינה לעריכה ולהדבקה.' : 'כתבו כאן או טענו תמלול מההיסטוריה לעריכה ולהדבקה.'}
               />
 
               <div className="tb-toolbar-row">
@@ -1243,11 +1256,12 @@ function Studio({ bridge }) {
                     }
                   >
                     <Sparkles size={14} />
-                    <span>{prefs.mode === 'translate' ? 'תרגם טיוטה' : 'לטש ניסוח'}</span>
+                    <span>{prefs.mode === 'translate' ? 'תרגום הטיוטה' : 'ליטוש ניסוח'}</span>
                   </button>
                   <button
                     type="button"
                     className="tb-btn"
+                    hidden={!snap.canUndoPolish}
                     disabled={!snap.canUndoPolish}
                     onClick={() => bridge.invoke('undoPolish')}
                   >
@@ -1261,20 +1275,20 @@ function Studio({ bridge }) {
                     onClick={() =>
                       runAction('paste', async () => {
                         if (!bridge.isWebView) {
-                          setPracticeText((prev) => (prev ? `${prev} ${draftLocal}` : draftLocal));
+                          showPracticePaste();
                           notify('בוצעה הדבקה');
                           return;
                         }
                         const res = await bridge.invoke('pasteDraft', { text: draftLocal });
                         if (res?.target === 'practice') {
-                          setPracticeText((prev) => (prev ? `${prev} ${draftLocal}` : draftLocal));
+                          showPracticePaste();
                         }
                         notify('בוצעה הדבקה', res?.message || '');
                       })
                     }
                   >
                     <ClipboardPaste size={14} />
-                    <span>הדבק בשדה התרגול</span>
+                    <span>הדבקה בתרגול</span>
                   </button>
                   {activePasteTargetValue !== 'local' && (
                     <button
@@ -1305,63 +1319,87 @@ function Studio({ bridge }) {
                     }}
                   >
                     <Copy size={14} />
-                    <span>העתק</span>
+                    <span>העתקה</span>
                   </button>
                   <button
                     type="button"
                     className="tb-btn"
                     disabled={!draftLocal}
+                    title="ניקוי הטיוטה"
                     onClick={() => {
                       setDraftLocal('');
                       bridge.invoke('clearDraft');
                     }}
                   >
                     <Trash2 size={14} />
-                    <span>נקה</span>
+                    <span className="tb-sr">ניקוי הטיוטה</span>
                   </button>
                 </div>
               </div>
 
-              <div>
-                <label className="tb-field-label">שדה תרגול מהיר (לבדיקת הכתבה והדבקה במקום)</label>
-                <input
-                  type="text"
-                  className="tb-input"
-                  dir="auto"
-                  id="PracticeField"
-                  value={practiceText}
-                  onChange={(e) => setPracticeText(e.target.value)}
-                  placeholder="מקמו כאן את הסמן והחזיקו Ctrl+Win כדי לבדוק הכתבה מיידית..."
-                />
+              </div>
+            </section>
+
+            {/* Dictation metrics */}
+            <section className="tb-metrics-grid" data-testid="hero-metrics">
+              <div className="tb-metric-card">
+                <div className="tb-metric-top">
+                  <span>רצף הכתבה</span>
+                  <Flame size={15} strokeWidth={1.8} />
+                </div>
+                <div className="tb-metric-value">{snap.stats?.dayStreak || 0} <small>ימים</small></div>
+              </div>
+              <div className="tb-metric-card">
+                <div className="tb-metric-top">
+                  <span>מילים שהוכתבו</span>
+                  <MessageSquare size={15} strokeWidth={1.8} />
+                </div>
+                <div className="tb-metric-value" data-testid="stat-total-words" title={'היום הוכתבו ' + Number(snap.stats?.wordsToday || 0).toLocaleString('he-IL') + ' מילים'}>
+                  {Number(snap.stats?.totalWords || 0).toLocaleString('en-US')} <small>מילים</small>
+                </div>
+              </div>
+              <div className="tb-metric-card">
+                <div className="tb-metric-top">
+                  <span>מהירות דיבור</span>
+                  <Gauge size={15} strokeWidth={1.8} />
+                </div>
+                <div className="tb-metric-value">{Math.round(snap.stats?.averageWpm || 0)} <small>מילים בדקה</small></div>
+              </div>
+              <div className="tb-metric-card">
+                <div className="tb-metric-top">
+                  <span>זמן שנחסך</span>
+                  <Clock size={15} strokeWidth={1.8} />
+                </div>
+                <div className="tb-metric-value">{Math.round(snap.stats?.minutesSaved || 0)} <small>דקות</small></div>
               </div>
             </section>
 
             {/* Date-Grouped Transcript History */}
-            <section className="tb-card" data-testid="history-section">
+            <section className="tb-history" data-testid="history-section">
               <div className="tb-card-header">
                 <div>
-                  <h2 className="tb-card-title">יומן הכתבות ושחזור הקלטות</h2>
-                  <p className="tb-card-desc">
-                    כל הקלטה נשמרת מקומית בקובץ שמע כך שלעולם לא תאבדו משפט גם ללא אינטרנט.
-                  </p>
+                  <h2 className="tb-card-title">היסטוריית הכתבות</h2>
+                  {syncedHistoryCount > 0 && <div className="tb-card-desc">{syncedHistoryCount} תמלולים מסונכרנים לענן</div>}
                 </div>
                 <div className="tb-btn-group">
-                  <div style={{ position: 'relative', width: '210px' }}>
+                  <div className="tb-search"><Search size={16} />
                     <input
                       type="search"
                       className="tb-input"
                       value={historyQuery}
                       onChange={(e) => setHistoryQuery(e.target.value)}
-                      placeholder="חיפוש בתמלולים..."
+                      aria-label="חיפוש בתמלולים"
+                      placeholder="חיפוש בתמלולים"
                     />
                   </div>
                   <button
                     type="button"
                     className="tb-btn"
+                    title="רענון"
                     onClick={() => bridge.invoke('refreshHistory')}
                   >
-                    <RefreshCw size={13} />
-                    <span>רענון</span>
+                    <RefreshCw size={16} />
+                    <span className="tb-sr">רענון</span>
                   </button>
                   <button
                     type="button"
@@ -1382,7 +1420,8 @@ function Studio({ bridge }) {
 
               {groupedHistory.length === 0 ? (
                 <div className="tb-empty-state">
-                  עדיין אין הכתבות שמורות. התחילו להכתיב עם {snap.shortcutHints?.holdGesture || 'Ctrl+Win'} והן יופיעו כאן.
+                  <Waveform size={28} />
+                  {historyQuery.trim() ? 'לא נמצאו תמלולים מתאימים' : 'כאן יופיעו ההכתבות שיישמרו במחשב'}
                 </div>
               ) : (
                 groupedHistory.map((grp) => (
@@ -1392,9 +1431,24 @@ function Studio({ bridge }) {
                       {grp.items.map((item) => {
                         const isFailed = item.status === 'failed';
                         const isCanceled = item.errorCode === 'RECORDING_CANCELED_SAVED';
+                        const playLabel = bridge.isWebView ? 'עצירת השמעה' : 'סגירת הנגן';
                         const isPlaying = (bridge.isWebView ? snap.playingHistoryId : audioRow) === item.id;
                         return (
                           <article key={item.id} className="tb-history-item" data-testid="history-row">
+                            {item.hasAudio && (
+                              <button
+                                type="button"
+                                className="tb-btn tb-history-play"
+                                title={isPlaying ? playLabel : 'השמעת הקלטה'}
+                                aria-label={isPlaying ? playLabel : 'השמעת הקלטה'}
+                                aria-pressed={isPlaying}
+                                onClick={() => bridge.isWebView
+                                  ? runAction('playHistory', () => bridge.invoke('playHistoryAudio', { id: item.id }))
+                                  : setAudioRow(current => current === item.id ? '' : item.id)}
+                              >
+                                {isPlaying ? <Square size={16} /> : <Play size={16} />}
+                              </button>
+                            )}
                             <div className="tb-history-meta-row">
                               <div className="tb-history-title">
                                 <span>{item.titleLine}</span>
@@ -1413,31 +1467,21 @@ function Studio({ bridge }) {
                               </span>
                             </div>
 
-                            <div className="tb-history-body tb-selectable">{item.bodyText}</div>
+                            <div dir="auto" className="tb-history-body tb-selectable">{item.bodyText}</div>
 
                             <div className="tb-btn-group">
                               {item.hasAudio && (
                                 <button
                                   type="button"
-                                  className="tb-btn tb-btn-sm tb-btn-soft"
-                                  aria-pressed={isPlaying}
-                                  onClick={() => bridge.isWebView
-                                    ? runAction('playHistory', () => bridge.invoke('playHistoryAudio', { id: item.id }))
-                                    : setAudioRow(current => current === item.id ? '' : item.id)}
-                                >
-                                  {isPlaying ? <Square size={12} /> : <Play size={12} />}
-                                  <span>{isPlaying ? (bridge.isWebView ? 'עצירת השמעה' : 'סגירת הנגן') : 'השמעת הקלטה'}</span>
-                                </button>
-                              )}
-                              {item.hasAudio && (
-                                <button
-                                  type="button"
                                   className="tb-btn tb-btn-sm"
+                                  title="תמלול מחדש"
+                                  aria-label={snap.retryingHistoryId === item.id ? 'מתבצע תמלול מחדש' : 'תמלול מחדש'}
+                                  aria-busy={snap.retryingHistoryId === item.id}
                                   disabled={Boolean(snap.retryingHistoryId)}
                                   onClick={() => retranscribeHistory(item.id)}
                                 >
-                                  <RotateCcw size={12} />
-                                  <span>{snap.retryingHistoryId === item.id ? 'מתבצע תמלול מחדש...' : 'תמלול מחדש'}</span>
+                                  <RotateCcw size={17} />
+                                  {snap.retryingHistoryId === item.id && <span>מתמלל...</span>}
                                 </button>
                               )}
                               {Boolean(item.outputText) && (
@@ -1445,24 +1489,27 @@ function Studio({ bridge }) {
                                   <button
                                     type="button"
                                     className="tb-btn tb-btn-sm"
+                                    title="טעינה לטיוטה"
+                                    aria-label="טעינה לטיוטה"
                                     onClick={() => {
                                       setDraftLocal(item.outputText);
                                       bridge.invoke('updateDraft', { text: item.outputText });
                                       notify('נטען לטיוטה');
                                     }}
                                   >
-                                    <span>טעינה לטיוטה</span>
+                                    <FileText size={17} />
                                   </button>
                                   <button
                                     type="button"
                                     className="tb-btn tb-btn-sm"
+                                    title="העתקה"
+                                    aria-label="העתקה"
                                     onClick={() => {
                                       bridge.invoke('copyText', { text: item.outputText });
                                       notify('הטקסט הועתק ללוח');
                                     }}
                                   >
-                                    <Copy size={12} />
-                                    <span>העתקה</span>
+                                    <Copy size={17} />
                                   </button>
                                 </>
                               )}
@@ -1478,13 +1525,53 @@ function Studio({ bridge }) {
                 ))
               )}
             </section>
+
+            <section className="tb-practice-tools" aria-label="קיצורים ותרגול">
+              <div className="tb-shortcut-strip">
+                <div className="tb-shortcut-chips">
+                  <span>החזקה לדיבור:</span>
+                  <kbd className="tb-kbd">{snap.shortcutHints?.holdGesture || 'Ctrl+Win'}</kbd>
+                  <span>הפעלה חופשית:</span>
+                  <kbd className="tb-kbd">{snap.shortcutHints?.toggleGesture || 'Ctrl+Alt+Space'}</kbd>
+                  {prefs.voiceActivationEnabled && (
+                    <>
+                      <span>הפעלה קולית:</span>
+                      <kbd className="tb-kbd">
+                        "{snap.shortcutHints?.primaryWake || 'Bridgy'}" / "{snap.shortcutHints?.primaryStop || "that's it"}"
+                      </kbd>
+                    </>
+                  )}
+                </div>
+                <button type="button" className="tb-btn tb-btn-sm" onClick={() => {
+                  chooseSettingsPage('shortcuts');
+                  setActiveTab('settings');
+                }}>
+                  <Keyboard size={15} />עריכת קיצורים
+                </button>
+              </div>
+
+              <div className="tb-practice">
+                <label className="tb-field-label" htmlFor="PracticeField">שדה תרגול</label>
+                <input
+                  type="text"
+                  className="tb-input"
+                  dir="auto"
+                  id="PracticeField"
+                  ref={practiceField}
+                  value={practiceText}
+                  onChange={(e) => setPracticeText(e.target.value)}
+                  placeholder="בדקו כאן הכתבה והדבקה"
+                />
+              </div>
+            </section>
+
           </TabsPanel>
 
           {/* 2. DICTIONARY & SNIPPETS */}
           <TabsPanel className="tb-panel" value="dictionary" data-testid="panel-dictionary">
             <header className="tb-page-header">
               <div>
-                <h1 className="tb-page-title">מילון אישי וקיצורי קול</h1>
+                <h1 className="tb-page-title">מילון וקיצורים</h1>
                 <p className="tb-page-subtitle">
                   למדו את TypeBridge שמות פרטיים, מונחים מקצועיים וביטויים שמתרחבים אוטומטית בזמן דיבור.
                 </p>
@@ -1642,7 +1729,7 @@ function Studio({ bridge }) {
             ) : (
               <section className="tb-card">
                 <div>
-                  <h2 className="tb-card-title">קיצורי קול (Voice Snippets)</h2>
+                  <h2 className="tb-card-title">קיצורי קול</h2>
                   <p className="tb-card-desc">
                     אמרו מילת הזנקה קצרה והיא תוחלף אוטומטית בטקסט מלא, קישור או חתימה קבועה.
                   </p>
@@ -1719,7 +1806,7 @@ function Studio({ bridge }) {
           <TabsPanel className="tb-panel" value="styles" data-testid="panel-styles">
             <header className="tb-page-header">
               <div>
-                <h1 className="tb-page-title">שפות עולם, מנועי תמלול וסגנונות AI</h1>
+                <h1 className="tb-page-title">סגנונות ושפות</h1>
                 <p className="tb-page-subtitle">
                   תמיכה ב-115+ שפות וניבים (כולל הודו, סרי לנקה, פיליפינים וניבים מותאמים) ללא מגבלת אורך הקלטה.
                 </p>
@@ -2002,7 +2089,7 @@ function Studio({ bridge }) {
           <TabsPanel className="tb-panel" value="notes" data-testid="panel-notes">
             <header className="tb-page-header">
               <div>
-                <h1 className="tb-page-title">פתקים קוליים וסיכום פגישות</h1>
+                <h1 className="tb-page-title">פתקים ופגישות</h1>
                 <p className="tb-page-subtitle">
                   מרחב מחשבה מהיר לרעיונות קוליים ולהקלטת פגישות ארוכות ללא הגבלת זמן או גודל קובץ.
                 </p>
@@ -2239,20 +2326,23 @@ function Studio({ bridge }) {
             ) : <>
             <header className="tb-page-header">
               <div>
-                <h1 className="tb-page-title">מכשירים, הדבקה ממחשב למחשב וענן אישי</h1>
-                <p className="tb-page-subtitle">
-                  הדבקה מוצפנת בין מחשבים (Windows ו-Mac, כולל בזמן שיתוף מסך ומחשב של אדם אחר), חיבור טלפון ומסד אישי.
-                </p>
+                <h1 className="tb-page-title">מכשירים וענן</h1>
               </div>
+              <button type="button" className="tb-btn" onClick={() =>
+                runAction('refreshDevices', () => bridge.invoke('refreshDevices'))
+              }>
+                <RefreshCw size={16} />רענון
+              </button>
             </header>
+            <SectionLinks pages={devicePages} value={devicePage} select={setDevicePage} label="אפשרויות חיבור" />
 
             {/* Computer-to-Computer Remote Dictation & Screen Sharing Card */}
-            <section className="tb-card" data-testid="pc-to-pc-section">
+            <section className="tb-card" hidden={devicePage !== 'guest'} data-testid="pc-to-pc-section">
               <div className="tb-card-header">
                 <div>
                   <h2 className="tb-card-title">
                     <Monitor size={17} />
-                    <span>הדבקה ממחשב למחשב (Screen Sharing / שלט רחוק בין מחשבים)</span>
+                    <span>חיבור למחשב אחר</span>
                   </h2>
                   <p className="tb-card-desc">
                     הכתיבו במיקרופון של המחשב הנוכחי והדביקו אוטומטית בשדה הפעיל במחשב אחר (Mac או Windows) - בחשבון שלכם או במחשב של מישהו אחר באמצעות קוד חיבור מוצפן מקצה לקצה.
@@ -2364,13 +2454,125 @@ function Studio({ bridge }) {
               </div>
             </section>
 
+            {/* Guest QR & Copyable Pairing Code (3h / 24h / Permanent) */}
+            <section className="tb-card tb-pairing" data-theme="dark" hidden={devicePage !== 'devices'} data-testid="guest-qr-section">
+              <div className="tb-pair-art">
+                {bridge.isWebView && snap.qrInvite?.dataUrl ? (
+                  <div className="tb-qr-frame">
+                    <img src={snap.qrInvite.dataUrl} alt="קוד QR לחיבור למחשב" />
+                  </div>
+                ) : (
+                  <div className="tb-pair-symbol"><Devices size={62} strokeWidth={1.4} /></div>
+                )}
+              </div>
+              <div className="tb-card-header">
+                <div>
+                  <h2 className="tb-card-title">חיבור טלפון או מחשב</h2>
+                  <p className="tb-card-desc">
+                    אפשרו למחשב אחר (בשיתוף מסך) או לטלפון עם חשבון אחר להדביק טקסט ישירות במחשב הזה למשך 3 שעות, 24 שעות או חיבור קבוע.
+                  </p>
+                </div>
+                {(bridge.isWebView || snap.cloudLink?.enabled) && (
+                  <SegmentedControl
+                    className="tb-segmented"
+                    data-testid="guest-ttl-control"
+                    value={guestTtl}
+                    onValueChange={(v) => v && setGuestTtl(v)}
+                  >
+                    <SegmentedControlIndicator className="tb-segmented-indicator" />
+                    <SegmentedControlItem className="tb-segmented-item" value="3h">3 שעות (ברירת מחדל)</SegmentedControlItem>
+                    <SegmentedControlItem className="tb-segmented-item" value="24h">24 שעות</SegmentedControlItem>
+                    <SegmentedControlItem className="tb-segmented-item" value="permanent">חיבור קבוע</SegmentedControlItem>
+                  </SegmentedControl>
+                )}
+              </div>
+
+              <div className="tb-pair-actions">
+                {bridge.isWebView ? (
+                  <div className="tb-setting-sub">{snap.qrInvite?.hint}</div>
+                ) : (
+                  <p className="tb-card-desc" id="studio-pairing-desktop-help">
+                    ליצירת קוד QR, פתחו את ״מכשירים וענן״ באפליקציית TypeBridge במחשב שאליו תרצו להתחבר.
+                  </p>
+                )}
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {snap.cloudLink?.enabled && (
+                    <button
+                      type="button"
+                      className="tb-btn tb-btn-primary"
+                      disabled={!bridge.isWebView || busyAction === 'qr'}
+                      aria-describedby={bridge.isWebView ? undefined : 'studio-pairing-desktop-help'}
+                      onClick={() =>
+                        runAction('qr', async () => {
+                          await bridge.invoke('createPairingQr', { ttl: guestTtl, mode: 'cloud' });
+                        })
+                      }
+                    >
+                      יצירת קוד QR להדבקה במחשב זה
+                    </button>
+                  )}
+                  {snap.cloudLink?.enabled && (
+                    <button
+                      type="button"
+                      className="tb-btn tb-btn-soft"
+                      data-testid="copy-pair-code-btn"
+                      disabled={busyAction === 'copyPair'}
+                      onClick={() =>
+                        runAction('copyPair', async () => {
+                          const copied = await bridge.invoke('copyPairingCode', { ttl: guestTtl });
+                          if (copied?.ok === false) throw new Error('לא ניתן להעתיק את קוד החיבור ללוח.');
+                          notify('קוד החיבור הועתק ללוח', 'הדביקו אותו במחשב השולח תחת ״מחשב למחשב״');
+                        })
+                      }
+                    >
+                      <Copy size={13} />
+                      <span>העתק קוד חיבור למחשב אחר</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={snap.cloudLink?.enabled ? 'tb-btn tb-btn-sm' : 'tb-btn tb-btn-primary'}
+                    disabled={!bridge.isWebView || busyAction === 'qr'}
+                    aria-describedby={bridge.isWebView ? undefined : 'studio-pairing-desktop-help'}
+                    onClick={() =>
+                      runAction('qr', async () => {
+                        await bridge.invoke('createPairingQr', { ttl: guestTtl, mode: 'private' });
+                      })
+                    }
+                  >
+                    חיבור ישיר לעיבוד מקומי במחשב
+                  </button>
+                </div>
+                {(snap.cloudLink?.hostedGuests || []).length > 0 && (
+                  <div className="tb-list-rows">
+                    {(snap.cloudLink.hostedGuests || []).map((g) => (
+                      <div key={g.sessionId} className="tb-row-item">
+                        <div>
+                          <strong>{g.guestDeviceName}</strong>
+                          <div className="tb-setting-sub">{g.expirySummary}</div>
+                        </div>
+                        <button
+                          type="button"
+                          className="tb-btn tb-btn-sm tb-btn-danger"
+                          disabled={busyAction === `disconnectGuest-${g.sessionId}`}
+                          onClick={() => runAction(`disconnectGuest-${g.sessionId}`, () => bridge.invoke('disconnectGuest', { sessionId: g.sessionId }))}
+                        >
+                          ניתוק אורח
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+
             {/* Google Cloud Mesh Card */}
-            <section className="tb-card">
+            <section className="tb-card" hidden={devicePage !== 'devices'}>
               <div className="tb-card-header">
                 <div>
                   <h2 className="tb-card-title">
                     <ShieldCheck size={17} />
-                    <span>רשת המכשירים שלי בחשבון Google</span>
+                    <span>מכשירים בחשבון Google</span>
                   </h2>
                   <p className="tb-card-desc">
                     {snap.account?.signedIn
@@ -2466,124 +2668,8 @@ function Studio({ bridge }) {
               )}
             </section>
 
-            {/* Guest QR & Copyable Pairing Code (3h / 24h / Permanent) */}
-            <section className="tb-card" data-testid="guest-qr-section">
-              <div className="tb-card-header">
-                <div>
-                  <h2 className="tb-card-title">קוד QR וקוד חיבור להדבקה במחשב זה (ממחשב אחר או מטלפון)</h2>
-                  <p className="tb-card-desc">
-                    אפשרו למחשב אחר (בשיתוף מסך) או לטלפון עם חשבון אחר להדביק טקסט ישירות במחשב הזה למשך 3 שעות, 24 שעות או חיבור קבוע.
-                  </p>
-                </div>
-                {(bridge.isWebView || snap.cloudLink?.enabled) && (
-                  <SegmentedControl
-                    className="tb-segmented"
-                    data-testid="guest-ttl-control"
-                    value={guestTtl}
-                    onValueChange={(v) => v && setGuestTtl(v)}
-                  >
-                    <SegmentedControlIndicator className="tb-segmented-indicator" />
-                    <SegmentedControlItem className="tb-segmented-item" value="3h">3 שעות (ברירת מחדל)</SegmentedControlItem>
-                    <SegmentedControlItem className="tb-segmented-item" value="24h">24 שעות</SegmentedControlItem>
-                    <SegmentedControlItem className="tb-segmented-item" value="permanent">חיבור קבוע</SegmentedControlItem>
-                  </SegmentedControl>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
-                {bridge.isWebView && (
-                  <div className="tb-qr-frame">
-                    {snap.qrInvite?.dataUrl ? (
-                      <img src={snap.qrInvite.dataUrl} alt="QR Code" />
-                    ) : (
-                      <span style={{ fontSize: '12px', color: '#6E7285', textAlign: 'center' }}>
-                        לחצו על יצירת קוד להצגת QR
-                      </span>
-                    )}
-                  </div>
-                )}
-                <div style={{ flex: 1, minWidth: '240px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {bridge.isWebView ? (
-                    <div className="tb-setting-sub">{snap.qrInvite?.hint}</div>
-                  ) : (
-                    <p className="tb-card-desc" id="studio-pairing-desktop-help">
-                      ליצירת קוד QR, פתחו את ״מכשירים וענן״ באפליקציית TypeBridge במחשב שאליו תרצו להתחבר.
-                    </p>
-                  )}
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {snap.cloudLink?.enabled && (
-                      <button
-                        type="button"
-                        className="tb-btn tb-btn-primary"
-                        disabled={!bridge.isWebView || busyAction === 'qr'}
-                        aria-describedby={bridge.isWebView ? undefined : 'studio-pairing-desktop-help'}
-                        onClick={() =>
-                          runAction('qr', async () => {
-                            await bridge.invoke('createPairingQr', { ttl: guestTtl, mode: 'cloud' });
-                          })
-                        }
-                      >
-                        יצירת קוד QR להדבקה במחשב זה
-                      </button>
-                    )}
-                    {snap.cloudLink?.enabled && (
-                      <button
-                        type="button"
-                        className="tb-btn tb-btn-soft"
-                        data-testid="copy-pair-code-btn"
-                        disabled={busyAction === 'copyPair'}
-                        onClick={() =>
-                          runAction('copyPair', async () => {
-                            const copied = await bridge.invoke('copyPairingCode', { ttl: guestTtl });
-                            if (copied?.ok === false) throw new Error('לא ניתן להעתיק את קוד החיבור ללוח.');
-                            notify('קוד החיבור הועתק ללוח', 'הדביקו אותו במחשב השולח תחת ״מחשב למחשב״');
-                          })
-                        }
-                      >
-                        <Copy size={13} />
-                        <span>העתק קוד חיבור למחשב אחר</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={snap.cloudLink?.enabled ? 'tb-btn tb-btn-sm' : 'tb-btn tb-btn-primary'}
-                      disabled={!bridge.isWebView || busyAction === 'qr'}
-                      aria-describedby={bridge.isWebView ? undefined : 'studio-pairing-desktop-help'}
-                      onClick={() =>
-                        runAction('qr', async () => {
-                          await bridge.invoke('createPairingQr', { ttl: guestTtl, mode: 'private' });
-                        })
-                      }
-                    >
-                      חיבור ישיר לעיבוד מקומי במחשב
-                    </button>
-                  </div>
-                  {(snap.cloudLink?.hostedGuests || []).length > 0 && (
-                    <div className="tb-list-rows">
-                      {(snap.cloudLink.hostedGuests || []).map((g) => (
-                        <div key={g.sessionId} className="tb-row-item">
-                          <div>
-                            <strong>{g.guestDeviceName}</strong>
-                            <div className="tb-setting-sub">{g.expirySummary}</div>
-                          </div>
-                          <button
-                            type="button"
-                            className="tb-btn tb-btn-sm tb-btn-danger"
-                            disabled={busyAction === `disconnectGuest-${g.sessionId}`}
-                            onClick={() => runAction(`disconnectGuest-${g.sessionId}`, () => bridge.invoke('disconnectGuest', { sessionId: g.sessionId }))}
-                          >
-                            ניתוק אורח
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-
             {/* Convex & BYODB */}
-            <section className="tb-card" data-testid="byodb-section">
+            <section className="tb-card" hidden={devicePage !== 'database'} data-testid="byodb-section">
               <div className="tb-card-header">
                 <div>
                   <h2 className="tb-card-title">
@@ -2774,20 +2860,23 @@ function Studio({ bridge }) {
           <TabsPanel className="tb-panel" value="settings" data-testid="panel-settings">
             <header className="tb-page-header">
               <div>
-                <h1 className="tb-page-title">הגדרות, הפעלה קולית וקיצורי מקשים</h1>
-                <p className="tb-page-subtitle">
-                  הפעלה קולית, הגדרות הקלטה ומפתחות ספקים.
-                </p>
+                <h1 className="tb-page-title">הגדרות</h1>
+              </div>
+              <div className="tb-search">
+                <Search size={17} />
+                <input type="search" className="tb-input" aria-label="חיפוש בהגדרות" placeholder="חיפוש בהגדרות"
+                  value={settingsQuery} onChange={(event) => setSettingsQuery(event.target.value)} />
               </div>
             </header>
-
-            {renderElevenLabsLiveAndCasualSection('settings')}
+            <SectionLinks pages={visiblePages} value={settingsFilter ? null : settingsPage}
+              select={chooseSettingsPage} label="תחומי הגדרות" />
+            {!visiblePages.length && <p className="tb-empty-state" role="status">לא נמצאו הגדרות מתאימות</p>}
 
             {/* Hands-Free Voice Activation */}
-            <section className="tb-card" data-testid="voice-activation-card">
+            <section className="tb-card" hidden={!showSetting('wake')} data-testid="voice-activation-card">
               <div className="tb-card-header">
                 <div>
-                  <h2 className="tb-card-title">הפעלה וסיום קוליים ללא מגע (Hands-Free Wake Word)</h2>
+                  <h2 className="tb-card-title"><Waveform size={19} />הפעלה וסיום קוליים ללא מגע</h2>
                   <p className="tb-card-desc" id="voice-desktop-help">
                     {windowsHost ? 'האזנה מקומית חסכונית עם סינון שקט (0% מאמץ בחדר שקט). ניתן להזין מספר ביטויים מופרדים בפסיק.' : 'הפעלה קולית זמינה באפליקציית המחשב ל-Windows.'}
                   </p>
@@ -2868,10 +2957,10 @@ function Studio({ bridge }) {
             </section>
 
             {/* Global Keyboard Shortcuts */}
-            <section className="tb-card" data-testid="shortcuts-card">
+            <section className="tb-card" hidden={!showSetting('shortcuts')} data-testid="shortcuts-card">
               <div className="tb-card-header">
                 <div>
-                  <h2 className="tb-card-title">קיצורי מקלדת גלובליים במערכת</h2>
+                  <h2 className="tb-card-title"><Keyboard size={19} />קיצורי מקלדת</h2>
                   <p className="tb-card-desc">
                     {bridge.isWebView ? 'מופעלים ברקע ללא השהיית מקלדת או עכבר. לחצו על כל קיצור כדי ללכוד צירוף חדש.' : 'קיצורי מקלדת גלובליים זמינים באפליקציית המחשב.'}
                   </p>
@@ -2972,12 +3061,13 @@ function Studio({ bridge }) {
             </section>
 
             {/* Audio, Floating Capsule & Smart Accessibility */}
-            <section className="tb-card">
-              <h2 className="tb-card-title">מיקרופון, סרגל צף ונגישות חכמה</h2>
+            <section className="tb-card tb-audio" hidden={!showSetting('audio')} data-testid="audio-card">
+              <h2 className="tb-card-title">מיקרופון וסרגל צף</h2>
 
               <div className="tb-setting-row">
-                <div>
-                  <div className="tb-setting-title">התקן מיקרופון להקלטה</div>
+                <div className="tb-setting-info">
+                  <span className="tb-setting-icon"><Mic size={18} /></span>
+                  <div className="tb-setting-title">מיקרופון להקלטה</div>
                   <div className="tb-setting-sub">בחירת מקור הקלט לקול ולהפעלה הקולית</div>
                 </div>
                 <div className="tb-btn-group">
@@ -2988,7 +3078,7 @@ function Studio({ bridge }) {
                       val !== null && bridge.invoke('selectMicrophone', { deviceId: Number(val) })
                     }
                   >
-                    <SelectTrigger className="tb-select-trigger" data-testid="mic-select-trigger" aria-label="התקן מיקרופון" style={{ minWidth: '240px' }}>
+                    <SelectTrigger className="tb-select-trigger" data-testid="mic-select-trigger" aria-label="התקן מיקרופון">
                       <SelectValue />
                       <ChevronDown size={14} />
                     </SelectTrigger>
@@ -3007,9 +3097,10 @@ function Studio({ bridge }) {
                 </div>
               </div>
 
-              <div className="tb-setting-row">
-                <div>
-                  <div className="tb-setting-title">מצב תצוגת הסרגל הצף בתחתית המסך</div>
+              <div className="tb-setting-row tb-float-setting">
+                <div className="tb-setting-info">
+                  <span className="tb-setting-icon"><Floating size={18} /></span>
+                  <div className="tb-setting-title">מתי להציג את הסרגל הצף?</div>
                   <div className="tb-setting-sub" id="float-desktop-help">{bridge.isWebView ? 'קפסולה זעירה קבועה, הצגה בזמן דיבור בלבד או הסתרה מלאה' : 'הסרגל הצף זמין באפליקציית המחשב'}</div>
                 </div>
                 <SegmentedControl
@@ -3024,11 +3115,15 @@ function Studio({ bridge }) {
                   <SegmentedControlItem className="tb-segmented-item" value="talking_only">בדיבור בלבד</SegmentedControlItem>
                   <SegmentedControlItem className="tb-segmented-item" value="hidden">מוסתר תמיד</SegmentedControlItem>
                 </SegmentedControl>
+                <div className="tb-float-preview" aria-hidden="true" data-mode={prefs.floatingBarMode || 'pill'}>
+                  <span><Mic size={17} /><bdi dir="ltr">00:24</bdi><Waveform size={24} /></span>
+                </div>
               </div>
 
               <div className="tb-setting-row">
-                <div>
-                  <div className="tb-setting-title">הנמכת מוזיקה ושמע מערכת בזמן דיבור (Auto-Duck)</div>
+                <div className="tb-setting-info">
+                  <span className="tb-setting-icon"><Volume size={18} /></span>
+                  <div className="tb-setting-title">הנמכת שמע בזמן דיבור</div>
                   <div className="tb-setting-sub">מנמיך זמנית סרטונים או מוזיקה ברקע כדי למנוע רעשים בתמלול</div>
                 </div>
                 <Switch
@@ -3042,7 +3137,8 @@ function Studio({ bridge }) {
               </div>
 
               <div className="tb-setting-row">
-                <div>
+                <div className="tb-setting-info">
+                  <span className="tb-setting-icon"><Edit size={18} /></span>
                   <div className="tb-setting-title">עריכה קולית של טקסט מסומן</div>
                   <div className="tb-setting-sub">כשטקסט מסומן בחלון אחר, אמרו הוראת עריכה והוא ישוכתב במקום</div>
                 </div>
@@ -3057,7 +3153,8 @@ function Studio({ bridge }) {
               </div>
 
               {windowsHost && snap.account?.isOwner && <div className="tb-setting-row">
-                <div>
+                <div className="tb-setting-info">
+                  <span className="tb-setting-icon"><BookOpen size={18} /></span>
                   <div className="tb-setting-title">למידת תיקוני איות בענן</div>
                   <div className="tb-setting-sub">לאחר תיקון ידני, הטקסט שהודבק והטקסט הערוך נשלחים דרך TypeBridge לשירות Vercel AI Gateway. תיקוני האיות שנבחרו נשמרים במילון האישי.</div>
                 </div>
@@ -3072,7 +3169,8 @@ function Studio({ bridge }) {
               </div>}
 
               <div className="tb-setting-row">
-                <div>
+                <div className="tb-setting-info">
+                  <span className="tb-setting-icon"><Monitor size={18} /></span>
                   <div className="tb-setting-title">
                     {snap.platform === 'macos' ? 'הפעלה אוטומטית עם הכניסה ל-Mac' : 'הפעלה אוטומטית עם עליית המחשב'}
                   </div>
@@ -3091,8 +3189,10 @@ function Studio({ bridge }) {
               </div>
             </section>
 
+            {showSetting('audio') && renderElevenLabsLiveAndCasualSection('settings')}
+
             {/* Provider API Keys (@ui-sdk/react/password-input) */}
-            <section className="tb-card" data-testid="provider-keys-card">
+            <section className="tb-card" hidden={!showSetting('connections')} data-testid="provider-keys-card">
               <div>
                 <h2 className="tb-card-title">מפתחות API למנועי התמלול, התרגום והליטוש</h2>
                 <p className="tb-card-desc">
@@ -3257,10 +3357,10 @@ function Studio({ bridge }) {
             </section>
 
             {/* MCP Server Config */}
-            <section className="tb-card" data-testid="mcp-card">
+            <section className="tb-card" hidden={!showSetting('connections')} data-testid="mcp-card">
               <div className="tb-card-header">
                 <div>
-                  <h2 className="tb-card-title">חיבור MCP לסוכני AI (Cursor / Claude / Antigravity)</h2>
+                  <h2 className="tb-card-title">חיבור MCP לסוכני AI</h2>
                   <p className="tb-card-desc">
                     מאפשר לסוכני קוד לשלוף תמלולים, פתקים וסיכומי פגישות ישירות מתוך TypeBridge.
                   </p>

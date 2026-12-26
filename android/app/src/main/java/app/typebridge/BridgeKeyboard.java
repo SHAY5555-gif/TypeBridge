@@ -25,7 +25,8 @@ import android.widget.LinearLayout;
 public final class BridgeKeyboard extends InputMethodService {
     private KeyboardInputView keyboardView;
     private VoicePanel panel;
-    private LinearLayout voiceContainer;
+    private LinearLayout voiceContainer, voiceActions;
+    private BridgeUi voiceChrome;
     private FrameLayout root;
     private int lastInsetLeft;
     private int lastInsetRight;
@@ -60,7 +61,6 @@ public final class BridgeKeyboard extends InputMethodService {
 
         voiceContainer = new LinearLayout(this);
         voiceContainer.setOrientation(LinearLayout.VERTICAL);
-        voiceContainer.setBackgroundColor(VoicePanel.BACKGROUND);
         voiceContainer.setVisibility(View.GONE);
         panel = new VoicePanel(this, true, this::openAppSettings, text -> {
             var input = getCurrentInputConnection();
@@ -68,6 +68,7 @@ public final class BridgeKeyboard extends InputMethodService {
         });
         voiceContainer.addView(panel);
         BridgeUi chromeUi = new BridgeUi(this);
+        chromeUi.dark = keyboardView.isDarkTheme();
         LinearLayout actions = panel.row();
         actions.setPadding(dp(16), dp(2), dp(16), dp(8));
         Button backToKeys = chromeUi.button("מקלדת", "bridge", false);
@@ -93,6 +94,8 @@ public final class BridgeKeyboard extends InputMethodService {
         swLp.setMarginStart(dp(6));
         actions.addView(switchKeyboard, swLp);
         voiceContainer.addView(actions);
+        voiceChrome = chromeUi;
+        voiceActions = actions;
         root.addView(voiceContainer, new FrameLayout.LayoutParams(-1, -2));
 
         root.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -225,14 +228,28 @@ public final class BridgeKeyboard extends InputMethodService {
         }
 
         boolean voiceShowing = voiceContainer != null && voiceContainer.getVisibility() == View.VISIBLE;
-        int bgColor = voiceShowing
-            ? VoicePanel.BACKGROUND
-            : (keyboardView != null ? keyboardView.currentBackgroundColor() : BridgeUi.SURFACE_CONTAINER);
+        boolean dark = keyboardView != null && keyboardView.isDarkTheme();
+        if (voiceShowing && voiceChrome != null) {
+            panel.refreshKeyboardAppearance();
+            if (voiceChrome.dark != dark) {
+                voiceChrome.dark = dark;
+                for (int i = 0; i < voiceActions.getChildCount(); i++) {
+                    Button action = (Button) voiceActions.getChildAt(i);
+                    action.setTextColor(voiceChrome.ink());
+                    action.setBackground(voiceChrome.touchSurface(voiceChrome.subtle(), 15));
+                    for (android.graphics.drawable.Drawable icon : action.getCompoundDrawables()) {
+                        if (icon != null) icon.setTint(voiceChrome.accent());
+                    }
+                }
+            }
+            voiceContainer.setBackgroundColor(voiceChrome.paper());
+        }
+        int bgColor = voiceShowing && voiceChrome != null ? voiceChrome.paper()
+                : (keyboardView != null ? keyboardView.currentBackgroundColor() : BridgeUi.SURFACE_CONTAINER);
         root.setBackgroundColor(bgColor);
         root.setPadding(lastInsetLeft, 0, lastInsetRight, systemBottom + extraBottomPx);
 
-        boolean darkNavSurface = !voiceShowing && keyboardView != null && keyboardView.isDarkTheme();
-        styleSoftInputNavBar(darkNavSurface);
+        styleSoftInputNavBar(dark);
     }
 
     private void styleSoftInputNavBar(boolean darkSurface) {
@@ -323,6 +340,8 @@ public final class BridgeKeyboard extends InputMethodService {
     private void disposeChildren() {
         if (keyboardView != null) { keyboardView.dispose(); keyboardView = null; }
         if (panel != null) { panel.dispose(); panel = null; }
+        voiceChrome = null;
+        voiceActions = null;
     }
 
     @Override public void onWindowHidden() {

@@ -38,6 +38,9 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
     private final AtomicInteger transcriptions = new AtomicInteger();
     private volatile byte[] lastTranscribedAudio;
     private volatile String lastPartId, fixtureDesktopName = "TEST-PC";
+    private volatile JSONObject modelFixture;
+    private final List<String> modelWrites = Collections.synchronizedList(new ArrayList<>());
+
     private static final String RECORDING_RESULT = "Long recording finished without a one-minute cutoff.";
     private volatile String lastSent = "";
     private volatile String sendState = "inserted", deliveryState = "inserted";
@@ -343,6 +346,128 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         assertEquals(oldId+"-part-2",restored.partId());
         assertTrue(restored.attempted);
     }
+    public void testDictationTabPreservesAnUnsentDraftAndAppends() throws Exception {
+        String draft = "טיוטה לבדיקה בלבד";
+        edit(draft);
+        click("הכתבה");
+        awaitShown("חזרה לטיוטה");
+        assertEquals(draft, text());
+        assertEquals(draft, context.getSharedPreferences("draft", 0).getString("text", ""));
+        getInstrumentation().runOnMainSync(() -> {
+            assertFalse(view("טיוטה לעריכה").isShown());
+            assertFalse(view("הדבקה במחשב").isShown());
+            assertFalse(view("ליטוש הניסוח").isShown());
+        });
+        click("חזרה לטיוטה");
+        awaitShown("טיוטה לעריכה");
+        assertEquals(draft, text());
+        click("הכתבה");
+        restart();
+        assertEquals(draft, text());
+        click("הגדרות");
+        clickDialogTextByDesc("הכתבה");
+        awaitShown("הוספת הקלטה לטיוטה");
+        click("הוספת הקלטה לטיוטה");
+        Thread.sleep(1600);
+        click("סיום הקלטה");
+        awaitText(draft + "\n\n" + RECORDING_RESULT);
+        assertEquals(0, sends.get());
+        assertEquals(0, history().length());
+    }
+
+    public void testDictationHeaderKeepsBrandLeftAndConnectionRight() throws Exception {
+        getInstrumentation().waitForIdleSync();
+        getInstrumentation().runOnMainSync(() -> {
+            View brand = view("TypeBridge"), connection = view("חיבור למחשב");
+            assertTrue(brand.isShown());
+            assertTrue(connection.isShown());
+            assertTrue(connection.isClickable());
+            assertSame(brand.getParent(), connection.getParent());
+            assertTrue(brand.getWidth() > 0 && brand.getRight() <= connection.getLeft());
+            ViewGroup header = (ViewGroup) brand.getParent();
+            for (int i = 0; i < header.getChildCount(); i++) {
+                View child = header.getChildAt(i);
+                if (child.isShown()) assertTrue(child == brand || child == connection);
+            }
+        });
+        click("חיבור למחשב");
+        clickDialogTextByDesc("סגירת החיבור");
+    }
+
+    public void testQuickChoicesRetainMultipleEnginesLanguagesAndWritingMode() throws Exception {
+        SharedPreferences prefs = context.getSharedPreferences("dictation-options", 0);
+        click("מנוע תמלול");
+        clickDialogText("Gemini Transcribe  ·  לא מוגדר במחשב");
+        clickDialogText("סיום");
+        assertTrue(prefs.getBoolean("provider-elevenlabs", false));
+        assertTrue(prefs.getBoolean("provider-gemini", false));
+        click("שפת הדיבור");
+        clickDialogTextByDesc("זיהוי אוטומטי  (Auto Detect)");
+        assertEquals("auto", LanguageCatalog.getSpokenLanguage(prefs));
+        click("מצב כתיבה");
+        clickDialogTextByDesc("ליטוש");
+        assertEquals(2, prefs.getInt("mode", -1));
+        click("מצב כתיבה");
+        clickDialogTextByDesc("תרגום");
+        typeInDialogField("חיפוש שפה, מדינה או קוד", "French");
+        clickDialogTextByDesc("צרפתית  (French)");
+        restart();
+        assertEquals(1, prefs.getInt("mode", -1));
+        assertEquals("fr", LanguageCatalog.getTargetLanguage(prefs));
+        assertEquals("auto", LanguageCatalog.getSpokenLanguage(prefs));
+        assertTrue(prefs.getBoolean("provider-gemini", false));
+        assertTrue(prefs.getBoolean("provider-elevenlabs", false));
+        click("מצב כתיבה");
+        clickDialogTextByDesc("תמלול");
+        assertEquals(0, prefs.getInt("mode", -1));
+    }
+
+    public void testTranslationModelReasoningAndSpeedSurviveReopening() throws Exception {
+        finishAndAwaitDraft();
+        modelFixture = new JSONObject().put("connected", true).put("translationModel", "one")
+                .put("translationEffort", "low").put("translationSpeed", "standard");
+        String origin = "http://127.0.0.1:" + server.getLocalPort();
+        context.getSharedPreferences("connection", 0).edit().clear()
+                .putString("cloudUrl", origin).putString("cloudToken", "local-fixture")
+                .putString("processingDestination", "cloud").commit();
+        launch();
+        click("הגדרות");
+        typeInDialogField("חיפוש בהגדרות", "רמת חשיבה");
+        clickDialogTextByDesc("מודל תרגום וליטוש");
+        checkModelSummary("מודל תרגום וליטוש", "Model One");
+        checkModelSummary("רמת חשיבה", "Low");
+        checkModelSummary("מהירות עיבוד", "Standard");
+        selectModelChoice("מודל תרגום וליטוש", "Model Two");
+        selectModelChoice("רמת חשיבה", "High");
+        selectModelChoice("מהירות עיבוד", "Priority");
+        assertEquals(Arrays.asList("translationModel=two", "translationEffort=high", "translationSpeed=fast"), modelWrites);
+        clickDialogTextByDesc("סגירת הגדרות");
+        restart();
+        click("הגדרות");
+        clickDialogTextByDesc("מודל תרגום וליטוש");
+        checkModelSummary("מודל תרגום וליטוש", "Model Two");
+        checkModelSummary("רמת חשיבה", "High");
+        checkModelSummary("מהירות עיבוד", "Priority");
+        screenshot("settings-model-options");
+        clickDialogTextByDesc("סגירת הגדרות");
+    }
+
+    private void checkModelSummary(String title, String label) throws Exception {
+        long deadline = android.os.SystemClock.elapsedRealtime() + 6000;
+        do {
+            AccessibilityNodeInfo item = dialogControl(title, false);
+            if (item.isEnabled() && !item.findAccessibilityNodeInfosByText(label).isEmpty()) return;
+            Thread.sleep(60);
+        } while (android.os.SystemClock.elapsedRealtime() < deadline);
+        fail("Missing enabled setting " + title + " with value " + label);
+    }
+
+    private void selectModelChoice(String title, String label) throws Exception {
+        clickDialogTextByDesc(title);
+        clickDialogText(label);
+        checkModelSummary(title, label);
+    }
+
     public void testEngineSelectorAndSettingsCheckboxesRemainEnabled() throws Exception {
         getInstrumentation().runOnMainSync(() -> {
             Button engine = (Button) view("מנוע תמלול");
@@ -351,6 +476,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
             assertTrue(engine.getText().toString().contains("ElevenLabs Scribe v3"));
         });
         click("הגדרות");
+        clickDialogTextByDesc("מנועי תמלול");
         long until = System.currentTimeMillis() + 6000;
         boolean foundAll = false;
         while (System.currentTimeMillis() < until && !foundAll) {
@@ -374,29 +500,143 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         clickDialogTextByDesc("סגירת הגדרות");
     }
 
-    private void clickDialogTextByDesc(String desc) throws Exception {
-        long until = System.currentTimeMillis() + 6000;
-        while (System.currentTimeMillis() < until) {
+    private AccessibilityNodeInfo dialogControl(String name, boolean editable) throws Exception {
+        long until = android.os.SystemClock.elapsedRealtime() + 6000;
+        while (android.os.SystemClock.elapsedRealtime() < until) {
             AccessibilityNodeInfo root = getInstrumentation().getUiAutomation().getRootInActiveWindow();
-            if (root != null) {
-                java.util.ArrayDeque<AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
-                q.add(root);
-                while (!q.isEmpty()) {
-                    AccessibilityNodeInfo n = q.poll();
-                    if (desc.contentEquals(n.getContentDescription() == null ? "" : n.getContentDescription()) && n.isClickable()) {
-                        assertTrue(n.performAction(AccessibilityNodeInfo.ACTION_CLICK));
-                        getInstrumentation().waitForIdleSync();
-                        return;
-                    }
-                    for (int i = 0; i < n.getChildCount(); i++) {
-                        AccessibilityNodeInfo child = n.getChild(i);
-                        if (child != null) q.add(child);
-                    }
+            java.util.ArrayDeque<AccessibilityNodeInfo> queue = new java.util.ArrayDeque<>();
+            if (root != null) queue.add(root);
+            while (!queue.isEmpty()) {
+                AccessibilityNodeInfo node = queue.remove();
+                if (editable) {
+                    // Searching visible text alone misses a hint when the field already holds a value.
+                    if (node.isEditable() && android.text.TextUtils.equals(name, node.getHintText())) return node;
+                } else if (node.isClickable() && android.text.TextUtils.equals(name, node.getContentDescription())) {
+                    return node;
+                }
+                for (int i = 0; i < node.getChildCount(); i++) {
+                    AccessibilityNodeInfo child = node.getChild(i);
+                    if (child != null) queue.add(child);
                 }
             }
             Thread.sleep(60);
         }
-        fail("Dialog description unavailable: " + desc);
+        throw new AssertionError("Dialog control unavailable: " + name);
+    }
+
+    private void clickDialogTextByDesc(String desc) throws Exception {
+        assertTrue(dialogControl(desc, false).performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        getInstrumentation().waitForIdleSync();
+    }
+
+    private void typeInDialogField(String hint, String value) throws Exception {
+        android.os.Bundle args = new android.os.Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+        assertTrue(dialogControl(hint, true).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
+        getInstrumentation().waitForIdleSync();
+    }
+
+    private void assertSystemBarContrast(boolean night) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return;
+        getInstrumentation().runOnMainSync(() -> {
+            int status = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+            int navigation = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            int appearance = activity.getWindow().getInsetsController().getSystemBarsAppearance();
+            assertEquals(night ? 0 : status, appearance & status);
+            android.view.WindowInsets bars = activity.getWindow().getDecorView().getRootWindowInsets();
+            boolean taskbar = android.os.Build.VERSION.SDK_INT >= 35 && bars != null
+                    && bars.getInsets(android.view.WindowInsets.Type.tappableElement()).bottom > 0
+                    && bars.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom > 0;
+            boolean systemNight = (activity.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            assertEquals((taskbar ? systemNight : night) ? 0 : navigation, appearance & navigation);
+        });
+    }
+
+    public void testSettingsChoicesAndWritingContextSurviveReopening() throws Exception {
+        SharedPreferences prefs = context.getSharedPreferences("dictation-options", 0);
+        boolean initial = prefs.getBoolean("auto-stop-silence", false);
+        prefs.edit().putString("context", "Weekly sync").commit();
+        click("הגדרות");
+        clickDialogTextByDesc("הקלטה והדבקה");
+        clickDialogText("עצירה אוטומטית אחרי שתי דקות רצופות של שקט");
+        assertEquals(!initial, prefs.getBoolean("auto-stop-silence", initial));
+        screenshot("settings-recording");
+        clickDialogTextByDesc("חזרה להגדרות");
+        clickDialogTextByDesc("מילים ושמות");
+        String sample = "TypeBridge, שיחת צוות";
+        typeInDialogField("שמות, מונחים והקשר לכתיבה", sample);
+        screenshot("settings-writing");
+        clickDialogText("שמירה");
+        restart();
+        assertEquals(sample, prefs.getString("context", ""));
+        assertEquals(!initial, prefs.getBoolean("auto-stop-silence", initial));
+        click("הגדרות");
+        clickDialogTextByDesc("שפות ותרגום");
+        screenshot("settings-languages");
+        clickDialogTextByDesc("סגירת הגדרות");
+    }
+
+    public void testAppearanceAndNavigationPreserveDraftAndKeyboardTheme() throws Exception {
+        SharedPreferences prefs = context.getSharedPreferences("dictation-options", 0);
+        prefs.edit().putInt("kb-theme", 0).commit();
+        String draft = "ניפגש ביום חמישי בשעה עשר.";
+        edit(draft);
+        click("הגדרות");
+        screenshot("appearance-settings");
+        typeInDialogField("חיפוש בהגדרות", "כהה");
+        clickDialogTextByDesc("מראה האפליקציה");
+        clickDialogText("כהה");
+        assertTrue(BridgeUi.nightForApp(activity));
+        assertEquals(0, prefs.getInt("kb-theme", -1));
+        assertEquals(draft, text());
+        restart();
+        assertTrue(BridgeUi.nightForApp(activity));
+        assertEquals(draft, text());
+        assertSystemBarContrast(true);
+        screenshot("appearance-draft");
+        getInstrumentation().runOnMainSync(() -> {
+            for (String name : new String[]{"ליטוש הניסוח", "הוספת הקלטה"}) {
+                TextView action = (TextView) view(name);
+                assertTrue(action.isShown());
+                assertEquals(name, 0, action.getLayout().getEllipsisCount(0));
+            }
+        });
+        click("מקור ופרטים");
+        clickDialogText("חזרה לטיוטה");
+        assertEquals(draft, text());
+        click("הגדרות");
+        screenshot("appearance-settings-dark");
+        clickDialogTextByDesc("מנועי תמלול");
+        screenshot("appearance-engines");
+        clickDialogTextByDesc("חזרה להגדרות");
+        typeInDialogField("חיפוש בהגדרות", "בהיר");
+        clickDialogTextByDesc("מראה האפליקציה");
+        clickDialogText("בהיר");
+        assertFalse(BridgeUi.nightForApp(activity));
+        getInstrumentation().waitForIdleSync();
+        assertSystemBarContrast(false);
+        assertEquals(draft, text());
+    }
+
+    public void testHistorySearchIsLocalAndOpeningResultRetainsOtherDrafts() throws Exception {
+        context.getSharedPreferences("dictation-options", 0).edit().putBoolean(TranscriptHistory.RETAIN_TEXT, true).commit();
+        String first = "ניפגש ביום חמישי בשעה עשר.";
+        String second = "Please review the slides.";
+        edit(first);
+        click("תמלול חדש");
+        awaitText("");
+        edit(second);
+        click("תמלול חדש");
+        awaitText("");
+        String saved = history().toString();
+        click("היסטוריה");
+        typeInDialogField("חיפוש בתמלולים", "SLIDES");
+        assertEquals(saved, history().toString());
+        clickDialogText(second);
+        clickDialogText("פתיחה כטיוטה");
+        awaitText(second);
+        assertEquals(first, history().getJSONObject(1).getString("text"));
     }
 
     public void testReviewRewriteUndoFailureAndExplicitSend() throws Exception {
@@ -413,7 +653,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         edit("אני אה אני רוצה לשלוח את זה מחר אולי."); click("ליטוש הניסוח");
         awaitText("אני רוצה לשלוח את זה מחר, אולי.");
         screenshot("review-hebrew");
-        getInstrumentation().runOnMainSync(()->activity.finish()); getInstrumentation().waitForIdleSync(); launch();
+        restart();
         assertEquals("אני רוצה לשלוח את זה מחר, אולי.",text());
         click("ביטול הליטוש"); awaitText("אני אה אני רוצה לשלוח את זה מחר אולי.");
         edit("FAIL: keep my unsent draft"); click("ליטוש הניסוח");
@@ -435,8 +675,9 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
     private JSONArray history() throws Exception {
         return new JSONArray(context.getSharedPreferences("draft",0).getString("history","[]"));
     }
-    private void restart() {
-        getInstrumentation().runOnMainSync(()->activity.finish()); getInstrumentation().waitForIdleSync(); launch();
+    private void restart() throws InterruptedException {
+        finishAndAwaitDraft();
+        launch();
     }
     private void awaitEnabled(String name) throws Exception {
         long until=System.currentTimeMillis()+6000; final boolean[] enabled={false};
@@ -479,6 +720,12 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
             Thread.sleep(1000);
             getInstrumentation().runOnMainSync(()->assertTrue(view("סיום הקלטה").isEnabled()));
         }
+        getInstrumentation().runOnMainSync(() -> {
+            View stop = view("סיום הקלטה");
+            Rect visible = new Rect();
+            assertTrue(stop.getGlobalVisibleRect(visible));
+            assertEquals("No clipping of the recording action", stop.getHeight(), visible.height());
+        });
         screenshot("recording-past-minute"); click("סיום הקלטה");
         awaitText(RECORDING_RESULT);
         assertTrue(transcriptions.get()>0); assertEquals(0,sends.get());
@@ -731,6 +978,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         for (boolean keep : new boolean[]{false, true}) {
             if (keep) {
                 click("הגדרות");
+                clickDialogTextByDesc("שמירה במכשיר");
                 clickDialogText("שמירת עותק מקומי של הקלטות חדשות");
                 clickDialogTextByDesc("סגירת הגדרות");
             }
@@ -777,6 +1025,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         restart();
         assertEquals("טיוטה שעוד לא נשלחה", text());
         click("הגדרות");
+        clickDialogTextByDesc("שמירה במכשיר");
         clickDialogText("שמירת היסטוריית תמלולים במכשיר הזה");
         clickDialogTextByDesc("סגירת הגדרות");
         edit(retained);
@@ -785,6 +1034,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         assertEquals(retained, history().getJSONObject(0).getString("text"));
 
         click("הגדרות");
+        clickDialogTextByDesc("שמירה במכשיר");
         clickDialogText("שמירת היסטוריית תמלולים במכשיר הזה");
         clickDialogTextByDesc("סגירת הגדרות");
         restart();
@@ -900,6 +1150,11 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         click("תמלול חדש"); assertEquals("Keep this recoverable draft",text());
         assertEquals("invalid json",context.getSharedPreferences("draft",0).getString("history",""));
     }
+    private static JSONArray options(String a, String first, String b, String second) throws JSONException {
+        return new JSONArray().put(new JSONObject().put("value", a).put("label", first))
+                .put(new JSONObject().put("value", b).put("label", second));
+    }
+
     private void handle(Socket socket) throws Exception {
         try(socket) {
             InputStream in=socket.getInputStream(); ByteArrayOutputStream headerBytes=new ByteArrayOutputStream(); int next;
@@ -912,6 +1167,17 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
             if(route.equals("/api/status")) {
                 reply=new JSONObject("{\"desktop\":{\"connected\":true,\"id\":\"desktop-ui-test\",\"name\":\"TEST-PC\"},\"providers\":[{\"id\":\"elevenlabs\",\"configured\":true},{\"id\":\"gemini\",\"configured\":false},{\"id\":\"qwen\",\"configured\":false}],\"judge\":{\"configured\":true}}");
                 reply.getJSONObject("desktop").put("name", fixtureDesktopName);
+                if (modelFixture != null) reply.put("providerKeys", new JSONObject().put("modelSettings", modelFixture));
+            } else if (modelFixture != null && route.equals("/api/model-options")) {
+                reply = new JSONObject()
+                        .put("translationModel", options("one", "Model One", "two", "Model Two"))
+                        .put("translationEffort", options("low", "Low", "high", "High"))
+                        .put("translationSpeed", options("standard", "Standard", "fast", "Priority"));
+            } else if (modelFixture != null && route.equals("/api/providers/keys") && body.length() == 1) {
+                String key = body.keys().next();
+                modelWrites.add(key + "=" + body.getString(key));
+                modelFixture.put(key, body.getString(key));
+                reply = new JSONObject().put("providerKeys", new JSONObject().put("modelSettings", modelFixture));
             } else if(route.equals("/api/rewrite")) {
                 Thread.sleep(250);
                 if(body.getString("text").startsWith("FAIL")) {status=502;reply=new JSONObject().put("error","REWRITE_FAILED");}

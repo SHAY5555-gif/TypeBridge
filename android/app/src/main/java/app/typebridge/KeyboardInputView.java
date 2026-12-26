@@ -1499,7 +1499,9 @@ final class KeyboardInputView extends LinearLayout {
         inlineBody.addView(buildAccessGridRow(row2));
 
         Button fullStudioBtn = new Button(ime);
-        fullStudioBtn.setText("מסך הכתבה מלא ואפליקציית TypeBridge");
+        fullStudioBtn.setText("פתיחת TypeBridge");
+        fullStudioBtn.setCompoundDrawablesRelative(ui.glyph("wave_circle", palette.hint, 16), null, null, null);
+        fullStudioBtn.setCompoundDrawablePadding(dp(6));
         fullStudioBtn.setAllCaps(false);
         fullStudioBtn.setTextSize(12f);
         fullStudioBtn.setTypeface(ui.medium);
@@ -2924,8 +2926,12 @@ final class KeyboardInputView extends LinearLayout {
         private boolean recording = false;
         private boolean busy = false;
 
+        private final android.graphics.drawable.Drawable mic, sparkle;
+
         VoiceMicOrb(Context context) {
             super(context);
+            mic = context.getDrawable(R.drawable.ic_tb_mic_filled).mutate();
+            sparkle = context.getDrawable(R.drawable.ic_tb_auto_awesome).mutate();
             haloPaint.setStyle(Paint.Style.FILL);
             corePaint.setStyle(Paint.Style.FILL);
         }
@@ -2959,7 +2965,8 @@ final class KeyboardInputView extends LinearLayout {
             corePaint.setColor(fillColor);
             canvas.drawCircle(cx, cy, coreR, corePaint);
 
-            BridgeUi.Icon icon = new BridgeUi.Icon(busy ? "spark" : "mic_filled", iconColor);
+            android.graphics.drawable.Drawable icon = busy ? sparkle : mic;
+            icon.setTint(iconColor);
             int iconHalf = Math.round(coreR * 0.62f);
             icon.setBounds(Math.round(cx) - iconHalf, Math.round(cy) - iconHalf, Math.round(cx) + iconHalf, Math.round(cy) + iconHalf);
             icon.draw(canvas);

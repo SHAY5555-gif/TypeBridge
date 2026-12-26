@@ -7,7 +7,6 @@ import android.content.*;
 import android.content.res.Configuration;
 import android.content.ClipboardManager;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.*;
@@ -44,11 +43,26 @@ final class VoicePanel extends LinearLayout {
     private final Predicate<String> insert;
     private final TextView connectionStatus, status, draftTitle, wordCount, heroTitle, heroSubtitle;
     private final EditText output;
-    private final Button record, polish, send, retry, undo, languageButton, modeButton, engineButton, details, newTranscription;
-    private final ImageButton copy, settings, historyButton, ai;
-    private final LinearLayout hero, draftHeader, editorTools, sheet, header, choices, cloudBar;
+    private final Button retry, undo, languageButton, modeButton, engineButton, details, newTranscription;
+    private final ImageButton copy, ai;
+    private final AppTabs tabs;
+    private final VoiceActionButton connect, writeByHand;
+    private final Space beforeArt, beforeOptions, beforeTabs;
+    private PanelSheet connectionDialog, choiceDialog;
+    private TextView connectionDetail;
+    private final LinearLayout hero, draftHeader, editorTools, sheet, header, cloudBar, draftTools;
+    private final DictationChoices choices;
+    private final TextView brand, recordingBadge, recordingMode, elapsed;
+    private final VoiceActionButton pairButton;
+    private final VoiceActionButton record, send, polish;
+    private final ImageButton translate;
+    private boolean typing;
+    // View state only. The editor remains the single source of truth for an unsent draft.
+    private boolean draftMinimized;
+    private static final String RESTORED_DRAFT = "הטיוטה נשמרה. אפשר להמשיך לערוך או ללטש.";
+    private int lastAppearance = -1;
     private final Button signInCloudBtn, targetSwitchBtn, guestDisconnectBtn;
-    private final BridgeUi.Wave wave;
+    private final VoiceArt wave;
     private final Map<String, Boolean> availableProviders = new LinkedHashMap<>();
     private final Map<String, CheckBox> settingsProviderBoxes = new LinkedHashMap<>();
     private final List<JSONObject> cloudTargets = new ArrayList<>();
@@ -77,7 +91,7 @@ final class VoicePanel extends LinearLayout {
     private JSONObject modelSettings;
     private ModelOptions modelOptions;
     private boolean loadingModelOptions;
-    private LinearLayout modelSection;
+    private LinearLayout modelSection, modelDetail;
     private String beforeRewrite = "", transcript = "", sourceNotes = "", rewriteId = "", rewriteSource = "", rewriteMode = "";
     private String emptyStatus = "";
     private int modeIndex;
@@ -86,7 +100,7 @@ final class VoicePanel extends LinearLayout {
     private String pendingId, pendingMode, pendingLanguage, pendingTarget, pendingContext, pendingDesktopId;
     private JSONArray pendingProviders;
     private long recordingStarted;
-    private Dialog settingsDialog, historyDialog;
+    private Dialog settingsDialog, historyDialog, reviewDialog;
     private ScreenRecordingGuard screenGuard;
     private Window explicitHostWindow;
     private boolean stoppedByScreenOffLimit;
@@ -103,169 +117,215 @@ final class VoicePanel extends LinearLayout {
         modeIndex = Math.max(0, Math.min(2, preferences.getInt("mode", 0)));
         // A separate preference migrates existing automatic users to review-first exactly once.
         instant = !keyboard && preferences.getBoolean("instant-after-review-v1", false);
-        setOrientation(VERTICAL); setPadding(dp(20), dp(12), dp(20), dp(12));
+        setClipToPadding(false);
+        setOrientation(VERTICAL);
+        if (keyboard) setPadding(dp(21), dp(13), dp(21), dp(12));
+        else setPadding(dp(20), dp(7), dp(20), dp(3));
         setBackgroundColor(BACKGROUND); setLayoutDirection(LAYOUT_DIRECTION_RTL);
         setFocusableInTouchMode(true);
 
-        header = row(); header.setLayoutDirection(LAYOUT_DIRECTION_LTR);
-        settings = ui.iconButton("settings", "הגדרות");
-        settings.setOnClickListener(v -> showSettings());
-        header.addView(settings, new LayoutParams(dp(42), dp(42)));
-        historyButton = ui.iconButton("history", "היסטוריה");
-        historyButton.setOnClickListener(v -> showHistory());
-        LayoutParams historySpace = new LayoutParams(dp(42), dp(42)); historySpace.setMarginStart(dp(8));
-        header.addView(historyButton, historySpace);
-        TextView brand = label(BridgeClient.PRIVATE_PREVIEW ? "TypeBridge Preview" : "TypeBridge", BridgeClient.PRIVATE_PREVIEW ? 17 : 21, BridgeUi.INK); brand.setTypeface(ui.medium); brand.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        BridgeUi.fitLabel(brand, 10, BridgeClient.PRIVATE_PREVIEW ? 17 : 21);
-        header.addView(brand, new LayoutParams(0, dp(42), 1));
-        ImageView mark = new ImageView(context);
-        mark.setImageDrawable(ui.materialIcon("mic_filled", BridgeUi.ACCENT));
-        mark.setBackground(ui.surface(BridgeUi.LAVENDER, 18));
-        mark.setPadding(dp(8), dp(8), dp(8), dp(8));
-        LayoutParams markLp = new LayoutParams(dp(36), dp(36));
-        markLp.setMarginStart(dp(10));
-        header.addView(mark, markLp);
-        if (!keyboard) addView(header);
+        header = row();
+        // Preserve the English wordmark on the left across device locales.
+        header.setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        brand = label("TypeBridge", 21, BridgeUi.INK);
+        brand.setTypeface(ui.wordmark);
+        brand.setTextDirection(TEXT_DIRECTION_LTR);
+        brand.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        brand.setLetterSpacing(-.035f);
+        BridgeUi.fitLabel(brand, 13, 19);
+        brand.setMaxWidth(dp(190));
+        header.addView(brand, new LayoutParams(0, dp(48), 1));
+        connect = new VoiceActionButton(ui);
+        connect.setText("חיבור");
+        connect.setContentDescription("חיבור למחשב");
+        connect.setOnClickListener(v -> showConnection());
+        connect.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        header.addView(connect, new LayoutParams(dp(108), dp(46)));
+        if (!keyboard) addView(header, new LayoutParams(-1, dp(61)));
+
         connectionStatus = label("בודק חיבור למחשב…", 12, BridgeUi.ON_CONTAINER);
         connectionStatus.setTypeface(ui.medium);
         connectionStatus.setGravity(Gravity.CENTER);
-        connectionStatus.setPadding(dp(14), dp(6), dp(14), dp(6));
-        connectionStatus.setBackground(ui.surface(BridgeUi.LAVENDER, 20));
-        LayoutParams badge = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        badge.gravity = Gravity.CENTER_HORIZONTAL; badge.topMargin = dp(10); badge.bottomMargin = dp(8);
-        if (!keyboard) addView(connectionStatus, badge);
+        connectionStatus.setOnClickListener(v -> openConnectionSettings());
+        connectionStatus.setPadding(dp(8), dp(3), dp(8), dp(5));
+        connectionStatus.setMaxLines(2);
+        connectionStatus.setEllipsize(TextUtils.TruncateAt.END);
+        if (!keyboard) addView(connectionStatus, new LayoutParams(-1, -2));
+        connectionStatus.setTextDirection(TEXT_DIRECTION_FIRST_STRONG);
 
-        cloudBar = row();
-        cloudBar.setGravity(Gravity.CENTER);
-        cloudBar.setPadding(0, 0, 0, dp(8));
-        signInCloudBtn = ui.button("התחברות עם Google (חיבור אוטומטי בענן)", null, true);
-        signInCloudBtn.setTextSize(12);
-        signInCloudBtn.setPadding(dp(14), dp(6), dp(14), dp(6));
+        cloudBar = ui.column();
+        cloudBar.setGravity(Gravity.CENTER_HORIZONTAL);
+        cloudBar.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        signInCloudBtn = ui.button("התחברות עם Google", null, true);
         signInCloudBtn.setOnClickListener(v -> startGoogleSignInBrowser());
-        cloudBar.addView(signInCloudBtn, new LayoutParams(-2, dp(34)));
-
-        targetSwitchBtn = ui.button("יעד הדבקה ⌄", null, false);
-        targetSwitchBtn.setTextSize(12);
-        targetSwitchBtn.setPadding(dp(12), dp(6), dp(12), dp(6));
+        pairButton = new VoiceActionButton(ui);
+        pairButton.setText("סריקת קוד QR");
+        pairButton.setOnClickListener(v -> getContext().startActivity(
+                new Intent(getContext(), PairActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        targetSwitchBtn = ui.button("יעד הדבקה ⌄", "computer", false);
         targetSwitchBtn.setOnClickListener(v -> chooseCloudTarget());
-        cloudBar.addView(targetSwitchBtn, new LayoutParams(-2, dp(34)));
-
-        guestDisconnectBtn = ui.button("ניתוק אורח", null, false);
-        guestDisconnectBtn.setTextSize(12);
-        guestDisconnectBtn.setTextColor(Color.WHITE);
-        guestDisconnectBtn.setBackground(ui.surface(BridgeUi.CORAL, 17));
-        guestDisconnectBtn.setPadding(dp(12), dp(6), dp(12), dp(6));
+        guestDisconnectBtn = ui.button("ניתוק אורח", "close", false);
         guestDisconnectBtn.setOnClickListener(v -> disconnectActiveGuest());
-        LayoutParams discSpace = new LayoutParams(-2, dp(34));
-        discSpace.setMarginStart(dp(8));
-        cloudBar.addView(guestDisconnectBtn, discSpace);
-        if (!keyboard) addView(cloudBar, new LayoutParams(-1, -2));
-
-        choices = row();
-        languageButton = ui.button("", null, false); modeButton = ui.button("", null, false);
-        for (Button b : new Button[]{languageButton, modeButton}) {
-            b.setPadding(dp(8), 0, dp(8), 0);
-            BridgeUi.fitLabel(b, 10, 14);
+        for (Button action : new Button[]{pairButton, signInCloudBtn, targetSwitchBtn, guestDisconnectBtn}) {
+            action.setMinHeight(dp(58));
+            ui.displayText(action, 18);
+            action.setTextDirection(TEXT_DIRECTION_FIRST_STRONG);
+            cloudBar.addView(action, spaced(12));
         }
-        languageButton.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x220B57D0), ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 20, 1f), ui.surface(Color.BLACK, 20)));
-        modeButton.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x220B57D0), ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 20, 1f), ui.surface(Color.BLACK, 20)));
-        languageButton.setContentDescription("שפת הדיבור"); modeButton.setContentDescription("מצב כתיבה");
+
+        choices = new DictationChoices(ui);
+        languageButton = choices.language;
+        modeButton = choices.mode;
+        engineButton = choices.engine;
         languageButton.setOnClickListener(v -> chooseLanguage());
         modeButton.setOnClickListener(v -> chooseMode());
-        choices.addView(languageButton, weight(40)); LayoutParams option = weight(40); option.setMarginStart(dp(8)); choices.addView(modeButton, option);
-        addView(choices);
-        engineButton = ui.button("", null, false);
-        engineButton.setPadding(dp(10), 0, dp(10), 0);
-        BridgeUi.fitLabel(engineButton, 10, 13);
-        engineButton.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x220B57D0), ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 20, 1f), ui.surface(Color.BLACK, 20)));
-        engineButton.setContentDescription("מנוע תמלול");
         engineButton.setOnClickListener(v -> chooseEngine());
-        LayoutParams engineSpace = new LayoutParams(-1, dp(40)); engineSpace.topMargin = dp(8);
-        addView(engineButton, engineSpace);
         refreshChoices();
 
-        sheet = ui.column(); sheet.setBackground(ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 24, 1f));
-        sheet.setPadding(dp(18), dp(16), dp(18), dp(12));
-        boolean landscape = context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        // The ScrollView first measures at unconstrained height. Give the sheet a
-        // text-independent base; fillViewport distributes extra portrait room by weight.
-        LayoutParams sheetParams = new LayoutParams(LayoutParams.MATCH_PARENT,
-                dp(keyboard ? 132 : 220), keyboard || landscape ? 0 : 1);
-        sheetParams.topMargin = dp(14); sheetParams.bottomMargin = dp(10); addView(sheet, sheetParams);
         draftHeader = row();
-        draftTitle = label("הטיוטה שלך", 13, BridgeUi.ACCENT); draftTitle.setTypeface(ui.medium);
+        draftTitle = label("הטיוטה שלך", keyboard ? 16 : 26, BridgeUi.INK);
+        draftTitle.setTypeface(ui.heading);
         draftHeader.addView(draftTitle, weight(-2));
-        wordCount = label("", 12, BridgeUi.MUTED); draftHeader.addView(wordCount);
-        newTranscription = ui.button("תמלול חדש", null, false);
-        newTranscription.setTextSize(12); newTranscription.setPadding(dp(12), 0, dp(12), 0);
+        newTranscription = ui.button("תמלול חדש", "plus", false);
+        newTranscription.setTextSize(13);
+        newTranscription.setPadding(dp(10), 0, dp(10), 0);
         newTranscription.setOnClickListener(v -> newDraft());
-        LayoutParams newSpace = new LayoutParams(-2, dp(36)); newSpace.setMarginStart(dp(10));
-        draftHeader.addView(newTranscription, newSpace);
-        sheet.addView(draftHeader);
+        draftHeader.addView(newTranscription, new LayoutParams(-2, dp(44)));
+        LayoutParams heading = new LayoutParams(-1, -2);
+        heading.topMargin = dp(8);
+        heading.bottomMargin = dp(10);
+        addView(draftHeader, heading);
+        addView(choices, new LayoutParams(-1, -2));
+        beforeArt = new Space(context);
+        beforeOptions = new Space(context);
+        beforeTabs = new Space(context);
+        if (!keyboard) addView(beforeArt, new LayoutParams(-1, 0, 1));
+
+        // The editor owns its scroll. Text length never sets the height of the action area.
+        sheet = ui.column();
+        addView(sheet, new LayoutParams(-1, dp(220), 1));
+        LinearLayout tools = row();
+        TextView caption = label("תמלול", 14, BridgeUi.ACCENT);
+        caption.setCompoundDrawablesRelative(ui.glyph("waveform", ui.accent(), 20), null, null, null);
+        caption.setCompoundDrawablePadding(dp(8));
+        tools.addView(caption, weight(-2));
+        details = ui.button("מקור ופרטים", "info", false);
+        details.setTextSize(12);
+        details.setPadding(dp(9), 0, dp(9), 0);
+        details.setOnClickListener(v -> showSource());
+        tools.addView(details, new LayoutParams(-2, dp(42)));
+        copy = ui.iconButton("copy", "העתקת הטקסט");
+        copy.setOnClickListener(v -> copyText());
+        tools.addView(copy, new LayoutParams(dp(42), dp(42)));
+        draftTools = tools;
+        sheet.addView(draftTools);
         FrameLayout stage = new FrameLayout(context);
-        sheet.addView(stage, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        sheet.addView(stage, new LayoutParams(-1, 0, 1));
         output = ui.field("", 2); output.setContentDescription("טיוטה לעריכה");
         output.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         output.setTextDirection(TEXT_DIRECTION_FIRST_STRONG); output.setGravity(Gravity.TOP | Gravity.START);
         output.setTextSize(18); output.setLineSpacing(dp(6), 1);
-        output.setPadding(0, dp(12), 0, dp(12));
+        output.setPadding(0, dp(keyboard ? 3 : 12), 0, dp(keyboard ? 3 : 12));
         output.setBackgroundColor(Color.TRANSPARENT);
         output.setSaveEnabled(false); // Private draft storage owns lifecycle restoration.
         output.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus && !programmatic) writing = true;
         });
         stage.addView(output, new FrameLayout.LayoutParams(-1, -1));
-        hero = ui.column(); hero.setGravity(Gravity.CENTER);
-        wave = new BridgeUi.Wave(context);
-        hero.addView(wave, new LayoutParams(LayoutParams.MATCH_PARENT, dp(keyboard ? 26 : 74)));
-        heroTitle = label("דבר חופשי.", keyboard ? 20 : 27, BridgeUi.INK); heroTitle.setTypeface(ui.medium); heroTitle.setGravity(Gravity.CENTER);
-        LayoutParams titleLp = new LayoutParams(-1, -2); titleLp.topMargin = dp(keyboard ? 4 : 10);
-        hero.addView(heroTitle, titleLp);
-        heroSubtitle = label("נלטש את המילים לפני השליחה.", 14, BridgeUi.MUTED); heroSubtitle.setGravity(Gravity.CENTER);
-        LayoutParams sub = new LayoutParams(-1, -2); sub.topMargin=dp(8); sub.bottomMargin=dp(16); hero.addView(heroSubtitle,sub);
-        hero.setOnClickListener(v -> { if (!recording && !busy) { writing=true; hero.setVisibility(GONE); output.setVisibility(VISIBLE); output.requestFocus(); ((InputMethodManager)context.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(output, InputMethodManager.SHOW_IMPLICIT); } });
+        hero = ui.column();
+        hero.setGravity(Gravity.CENTER);
+        recordingBadge = label("מקליט", 14, 0xFFFF9EAF);
+        recordingBadge.setTypeface(ui.medium);
+        recordingBadge.setCompoundDrawablesRelative(ui.glyph("wave_circle", 0xFFFF9EAF, 16), null, null, null);
+        recordingBadge.setCompoundDrawablePadding(dp(6));
+        recordingBadge.setPadding(dp(14), dp(6), dp(14), dp(6));
+        recordingBadge.setBackground(ui.surface(0x23FF7C94, 20));
+        if (!keyboard) header.addView(recordingBadge, new LayoutParams(-2, -2));
+        elapsed = label("00:00", 60, Color.WHITE);
+        elapsed.setTypeface(ui.wordmark);
+        elapsed.setGravity(Gravity.CENTER);
+        elapsed.setTextDirection(TEXT_DIRECTION_LTR);
+        elapsed.setMaxLines(1);
+        elapsed.setAutoSizeTextTypeUniformWithConfiguration(26, 64, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+        hero.addView(elapsed, new LayoutParams(-1, dp(94)));
+        recordingMode = label("", 16, 0xFFBEC7E1);
+        recordingMode.setGravity(Gravity.CENTER);
+        hero.addView(recordingMode, new LayoutParams(-1, -2));
+        wave = new VoiceArt(ui);
+        hero.addView(wave, new LayoutParams(-1, 0, 1));
+        heroTitle = label("", 34, BridgeUi.INK);
+        heroTitle.setTypeface(ui.heading);
+        heroTitle.setGravity(Gravity.CENTER);
+        hero.addView(heroTitle, new LayoutParams(-1, -2));
+        heroSubtitle = label("", 15, BridgeUi.MUTED);
+        heroSubtitle.setGravity(Gravity.CENTER);
+        heroSubtitle.setPadding(dp(14), dp(4), dp(14), dp(12));
+        hero.addView(heroSubtitle, new LayoutParams(-1, -2));
+        hero.setOnClickListener(v -> {
+            if (keyboard) editByHand();
+            else if (!recording && !busy) toggleRecording();
+        });
+        hero.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        wave.setOnClickListener(v -> {
+            if (!keyboard && !recording && !busy) toggleRecording();
+            else if (keyboard) editByHand();
+        });
         stage.addView(hero, new FrameLayout.LayoutParams(-1, -1));
 
         editorTools = row();
-        undo = ui.button("ביטול הליטוש", null, false);
-        undo.setTextSize(12); undo.setBackgroundColor(Color.TRANSPARENT); undo.setTextColor(BridgeUi.ACCENT);
+        wordCount = label("", 12, BridgeUi.MUTED);
+        editorTools.addView(wordCount, weight(-2));
+        undo = ui.button("ביטול הליטוש", "undo", false);
+        undo.setTextSize(12);
+        undo.setPadding(dp(6), 0, dp(6), 0);
         undo.setOnClickListener(v -> restoreBeforeRewrite());
-        editorTools.addView(undo, weight(40));
-        details = ui.button("מקור ופרטים", null, false); details.setTextSize(12); details.setBackgroundColor(Color.TRANSPARENT);
-        details.setOnClickListener(v -> showSource()); editorTools.addView(details, weight(40));
-        copy = ui.iconButton("copy", "העתקת הטקסט"); copy.setOnClickListener(v -> copyText());
-        editorTools.addView(copy, new LayoutParams(dp(40), dp(40)));
+        editorTools.addView(undo, new LayoutParams(-2, dp(42)));
+        translate = ui.iconButton("translate", "תרגום הטיוטה");
+        translate.setOnClickListener(v -> chooseTarget(true));
+        editorTools.addView(translate, new LayoutParams(dp(44), dp(44)));
         sheet.addView(editorTools);
-
-        status = label("הטקסט יופיע כאן לפני ההדבקה במחשב.", 12, BridgeUi.MUTED);
-        status.setGravity(Gravity.CENTER); status.setPadding(0,dp(4),0,dp(8)); status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
-        addView(status, new LayoutParams(-1,-2));
+        status = label("", 13, BridgeUi.MUTED);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, dp(4), 0, dp(6));
+        status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        addView(status, new LayoutParams(-1, -2));
+        if (!keyboard) {
+            status.setVisibility(GONE);
+            status.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    status.setVisibility(s.length() == 0 ? GONE : VISIBLE);
+                }
+                @Override public void afterTextChanged(Editable s) {}
+            });
+        }
         retry = ui.button("ניסיון חוזר לתמלול", null, false); retry.setVisibility(GONE);
         retry.setOnClickListener(v -> retryRecording()); addView(retry, new LayoutParams(-1, dp(44)));
         LinearLayout actions = row();
-        polish = ui.button("ליטוש הניסוח", "spark", false);
-        polish.setTextColor(BridgeUi.ON_CONTAINER);
-        polish.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x220B57D0), ui.surface(BridgeUi.LAVENDER, 26), ui.surface(Color.BLACK, 26)));
+        actions.setClipChildren(false);
+        polish = new VoiceActionButton(ui);
+        polish.setText("ליטוש הניסוח");
+        ui.displayText(polish, 14);
         polish.setOnClickListener(v -> rewrite("polish"));
-        polish.setSingleLine();
-        polish.setEllipsize(TextUtils.TruncateAt.END);
-        polish.setPadding(dp(8), dp(4), dp(8), dp(4));
         ai = ui.iconButton("ai", "כלי AI");
         ai.setBackground(ui.surface(BridgeUi.LAVENDER, 26));
         ai.setOnClickListener(v -> chooseWritingAction());
         LayoutParams aiLp = new LayoutParams(dp(50), dp(52));
         aiLp.setMarginEnd(dp(6));
         actions.addView(ai, aiLp);
-        record = ui.button("התחלת הקלטה", "mic", true);
-        record.setSingleLine();
-        record.setEllipsize(TextUtils.TruncateAt.END);
-        record.setPadding(dp(8), dp(6), dp(8), dp(6));
+        record = new VoiceActionButton(ui);
         record.setOnClickListener(v -> toggleRecording());
         actions.addView(polish, weight(52)); LayoutParams rec=weight(52); rec.setMarginStart(dp(8)); actions.addView(record,rec);
         addView(actions);
-        send = ui.button(keyboard ? "הכנסה לשדה" : "הדבקה במחשב", "send", true);
-        send.setPadding(dp(22), dp(8), dp(22), dp(8));
-        send.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), ui.surface(BridgeUi.ACCENT, 27), ui.surface(Color.BLACK, 27)));
+        writeByHand = new VoiceActionButton(ui);
+        writeByHand.setText("כתיבה במקלדת");
+        ui.displayText(writeByHand, 17);
+        writeByHand.setOnClickListener(v -> editByHand());
+        LayoutParams typeSpace = new LayoutParams(-1, dp(48));
+        typeSpace.gravity = Gravity.CENTER_HORIZONTAL;
+        typeSpace.topMargin = 0;
+        if (!keyboard) addView(writeByHand, typeSpace);
+        send = new VoiceActionButton(ui);
         send.setOnClickListener(v -> {
             if (insert != null) {
                 if (insert.test(text())) { sentText=text(); persistDraft(); archiveAndClear(true, UUID.randomUUID().toString()); render(); }
@@ -273,6 +333,15 @@ final class VoicePanel extends LinearLayout {
             } else sendEditedText();
         });
         LayoutParams sendParams = new LayoutParams(-1,dp(54)); sendParams.topMargin=dp(10); addView(send,sendParams);
+
+        tabs = new AppTabs(ui, AppTabs.Tab.DICTATION, this::showDictation, this::showHistory, this::showSettings);
+        if (!keyboard) {
+            addView(beforeOptions, new LayoutParams(-1, 0, 1));
+            addView(beforeTabs, new LayoutParams(-1, 0, 1));
+            LayoutParams bottom = new LayoutParams(-1, -2);
+            bottom.setMargins(-dp(20), dp(8), -dp(20), 0);
+            addView(tabs, bottom);
+        }
 
         String initialDraftText = draft.getString("text", "");
         lastPersistedDraftText = initialDraftText;
@@ -286,13 +355,14 @@ final class VoicePanel extends LinearLayout {
         output.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
             @Override public void onTextChanged(CharSequence s,int start,int before,int count) {
+                draftMinimized = false;
                 if (!programmatic) { emptyStatus=""; polished=false; manualRequestId=""; rewriteId=""; persistDraft(); render(); }
             }
             @Override public void afterTextChanged(Editable s) {}
         });
         render();
         if(currentDeliveryId.isEmpty() && !text().trim().isEmpty() && text().equals(sentText)) archiveAndClear(true, "legacy-sent-"+UUID.randomUUID());
-        if(!text().isEmpty()) status.setText(text().equals(sentText)?"הטקסט כבר הודבק במחשב.":"הטיוטה נשמרה. אפשר להמשיך לערוך או ללטש.");
+        if(!text().isEmpty()) status.setText(text().equals(sentText)?"הטקסט כבר הודבק במחשב.":RESTORED_DRAFT);
         restorePendingRecording();
         renderCloudBar();
         handler.post(connectionCheck);
@@ -324,44 +394,183 @@ final class VoicePanel extends LinearLayout {
         if (shorts.size() == 1) return "מנוע: " + singleFull;
         return "מנוע: " + shorts.size() + " מנועים (" + String.join(", ", shorts) + ")";
     }
+    private void showDictation() {
+        if (keyboard || recording || busy || !currentDeliveryId.isEmpty()) return;
+        hideKeyboard();
+        writing = false;
+        draftMinimized = !text().trim().isEmpty();
+        render();
+        if (getParent() instanceof ScrollView scroll) scroll.post(() -> scroll.scrollTo(0, 0));
+    }
+
+    private void editByHand() {
+        if (recording || busy || !currentDeliveryId.isEmpty()) return;
+        if (draftMinimized) {
+            draftMinimized = false;
+            render();
+            return;
+        }
+        writing = true;
+        render();
+        output.requestFocus();
+        ((InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE))
+                .showSoftInput(output, InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    private String writingModeLabel() {
+        return modeIndex == 1 ? "תרגום ל" + targetLabel() : modeIndex == 2 ? "תמלול מלוטש" : "תמלול";
+    }
+
     private void refreshChoices() {
         modeIndex = Math.max(0, Math.min(2, preferences.getInt("mode", 0)));
-        languageButton.setText(BridgeUi.compactLanguage(language()) + "  ⌄");
-        modeButton.setText((modeIndex==1 ? "תרגום ל" + targetLabel() : modeIndex==2 ? "תמלול מלוטש" : "תמלול") + "  ⌄");
-        engineButton.setText(engineSummary() + "  ⌄");
+        String mode = writingModeLabel();
+        choices.values(BridgeUi.compactLanguage(language()), mode, engineSummary().replace("מנוע: ", ""));
+        if (settingsDialog instanceof SettingsSheet sheet && sheet.isShowing()) sheet.refreshValues();
     }
 
     @Override protected void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
-        if (keyboard) return;
-        boolean landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE;
-        LayoutParams params = (LayoutParams) sheet.getLayoutParams();
-        params.height = dp(220);
-        params.weight = landscape ? 0 : 1;
-        sheet.setLayoutParams(params);
+        lastAppearance = -1;
+        stylePanel(hero.getVisibility() == VISIBLE, !text().trim().isEmpty());
     }
-    private void chooseEngine() {
-        String[] labels = new String[PROVIDERS.length];
-        boolean[] checked = new boolean[PROVIDERS.length];
-        for (int i = 0; i < PROVIDERS.length; i++) {
-            String id = PROVIDERS[i][0];
-            labels[i] = availableProviders.getOrDefault(id, true) ? PROVIDERS[i][1] : PROVIDERS[i][1] + " (לא מוגדר במחשב)";
-            checked[i] = providerChecked(id);
+
+    void refreshKeyboardAppearance() {
+        if (keyboard) stylePanel(hero.getVisibility() == VISIBLE, !text().trim().isEmpty());
+    }
+
+    private void stylePanel(boolean showHero, boolean hasText) {
+        boolean compact = keyboard || !showHero;
+        boolean night = keyboard
+                ? BridgeUi.resolveGboardPalette(getContext(), preferences.getInt("kb-theme", 2)).dark
+                : BridgeUi.nightForApp(getContext());
+        int appearance = (night ? 1 : 0) | (recording ? 2 : 0) | (showHero ? 4 : 0) | (hasText ? 8 : 0);
+        if (lastAppearance == appearance) return;
+        lastAppearance = appearance;
+        ui.dark = recording || night;
+        if (!keyboard) {
+            getContext().setTheme(night ? R.style.TypeBridgeNight : R.style.TypeBridgeDay);
+            ui.window(resolveHostWindow(), ui.dark);
         }
-        new AlertDialog.Builder(getContext()).setTitle("מנועי תמלול")
-            .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
-                preferences.edit().putBoolean(providerPreference(PROVIDERS[which][0]), isChecked).apply();
-                refreshChoices();
-            })
-            .setPositiveButton("סיום", null)
-            .setNeutralButton("הגדרות מלאות", (d, w) -> showSettings())
-            .show();
+        setBackgroundColor(ui.paper());
+        brand.setTextColor(ui.ink());
+        tabs.style();
+        connect.setBackground(ui.outlinedButton(ui.card(), 23));
+        connect.withIcon("computer", ui.muted(), 20);
+        ui.displayText(connect, 16);
+        connectionStatus.setTextColor(ui.muted());
+        connectionStatus.setBackground(ui.touchSurface(Color.TRANSPARENT, 14));
+        for (Button b : new Button[]{targetSwitchBtn, newTranscription, undo, details, retry}) {
+            b.setTextColor(ui.accent());
+            b.setBackground(ui.touchSurface(ui.subtle(), 16));
+            for (android.graphics.drawable.Drawable d : b.getCompoundDrawables()) {
+                if (d != null) d.setTint(ui.accent());
+            }
+        }
+        pairButton.setBackground(ui.primary());
+        pairButton.setTextColor(ui.onAccent());
+        pairButton.withIcon("qr", ui.onAccent(), 22);
+        guestDisconnectBtn.setTextColor(ui.dark ? 0xFFFF9EAF : BridgeUi.CORAL);
+        guestDisconnectBtn.setBackground(ui.touchSurface(ui.raised(), 18));
+        signInCloudBtn.setBackground(ui.outlinedButton(ui.card(), 18));
+        signInCloudBtn.setTextColor(ui.ink());
+        choices.style(compact);
+        if (!keyboard) {
+            // Move the same buttons. Current labels, listeners and enabled state follow the editor.
+            if ((indexOfChild(choices) > indexOfChild(sheet)) != showHero) {
+                removeView(choices);
+                addView(choices, indexOfChild(showHero ? beforeTabs : beforeArt));
+            }
+            int flex = showHero && !recording ? INVISIBLE : GONE;
+            beforeArt.setVisibility(flex);
+            beforeOptions.setVisibility(flex);
+            beforeTabs.setVisibility(flex);
+        }
+        boolean landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        LayoutParams sheetParams = (LayoutParams) sheet.getLayoutParams();
+        int available = getResources().getConfiguration().screenHeightDp;
+        int idleHeight = landscape ? 178 : Math.max(164, Math.min(248, available - 474));
+        sheetParams.height = dp(keyboard ? (showHero ? 132 : 174) : recording ? 366 : showHero ? idleHeight : 242);
+        sheetParams.weight = keyboard || landscape || (showHero && !recording) ? 0 : 1;
+        int bleed = showHero && !keyboard ? -dp(20) : 0;
+        sheetParams.setMargins(bleed, showHero ? 0 : dp(10), bleed, showHero ? 0 : dp(10));
+        sheet.setLayoutParams(sheetParams);
+
+        sheet.setBackground(showHero ? null : ui.outlinedSurface(ui.card(), ui.line(), 23, .8f));
+        int pad = showHero ? 0 : dp(keyboard ? 7 : 14);
+        sheet.setPadding(pad, pad / 2, pad, pad / 2);
+        sheet.setElevation(0);
+        wave.display(recording, night, keyboard);
+        recordingBadge.setVisibility(recording && !keyboard ? VISIBLE : GONE);
+        connect.setVisibility(recording ? GONE : VISIBLE);
+        elapsed.setVisibility(recording && !keyboard ? VISIBLE : GONE);
+        recordingMode.setVisibility(recording && !keyboard ? VISIBLE : GONE);
+        if (recording) {
+            elapsed.setText(LanguageCatalog.formatElapsedSeconds((SystemClock.elapsedRealtime() - recordingStarted) / 1000));
+            recordingMode.setText(languageButton.getText() + "   ·   " + modeButton.getText());
+        }
+        ui.displayText(heroTitle, keyboard ? 20 : recording ? 22 : 25);
+        heroTitle.setTextColor(ui.ink());
+        heroSubtitle.setTextColor(ui.muted());
+        draftTitle.setTextColor(ui.ink());
+        wordCount.setTextColor(ui.muted());
+        output.setTextColor(ui.ink());
+        status.setTextColor(ui.muted());
+        styleHeaderButton(copy, "copy");
+        styleHeaderButton(translate, "translate");
+        TextView caption = (TextView) draftTools.getChildAt(0);
+        caption.setTextColor(ui.accent());
+        caption.setCompoundDrawablesRelative(ui.glyph("waveform", ui.accent(), 20), null, null, null);
+        boolean secondary = hasText && !showHero;
+        boolean atRest = !keyboard && showHero && !recording;
+        if (atRest) record.prompt();
+        else record.style(recording ? "stop" : "mic", secondary, recording, keyboard || secondary);
+        if (secondary && !keyboard) ui.displayText(record, 14);
+        LayoutParams rec = (LayoutParams) record.getLayoutParams();
+        rec.height = dp(atRest ? 48 : secondary || keyboard ? 52 : 58);
+        int inset = recording && !keyboard ? Math.max(0, (getResources().getConfiguration().screenWidthDp - 286) / 2) : 0;
+        rec.setMarginStart(secondary ? dp(7) : dp(inset));
+        rec.setMarginEnd(dp(inset));
+        rec.gravity = Gravity.TOP;
+        rec.bottomMargin = recording && !keyboard ? dp(36) : 0;
+        record.setLayoutParams(rec);
+        send.style("send", false, false, keyboard);
+        polish.withIcon("spark", ui.accent(), 18);
+        polish.setBackground(ui.touchSurface(ui.subtle(), 17));
+        ai.setImageDrawable(ui.materialIcon("ai", ui.accent()));
+        ai.setBackground(ui.touchSurface(ui.subtle(), 17));
+        writeByHand.withIcon("keyboard", ui.accent(), 21);
+        writeByHand.setBackground(ui.touchSurface(Color.TRANSPARENT, 20));
     }
+
+    private void styleHeaderButton(ImageButton button, String symbol) {
+        button.setImageDrawable(ui.materialIcon(symbol, ui.ink()));
+        button.setBackground(ui.touchSurface(ui.card(), 24));
+    }
+
+    private void syncChrome() {
+        if (keyboard) return;
+        header.setVisibility(typing && !recording ? GONE : VISIBLE);
+        tabs.setVisibility(typing || recording ? GONE : VISIBLE);
+        choices.setVisibility(typing || recording ? GONE : VISIBLE);
+        renderCloudBar();
+    }
+
+    private void chooseEngine() {
+        showSettings(SettingsStart.ENGINES);
+    }
+
+    private PanelSheet choicePage(String title) {
+        PanelSheet page = new PanelSheet(ui, title, "ביטול");
+        choiceDialog = page;
+        page.setOnDismissListener(dialog -> {
+            if (choiceDialog == page) choiceDialog = null;
+        });
+        return page;
+    }
+
     private void chooseLanguage() {
         LanguageCatalog.showPickerDialog(
-                getContext(),
-                ui,
-                "באיזו שפה מדברים?",
+                choicePage("באיזו שפה מדברים?"),
                 language(),
                 true,
                 code -> {
@@ -370,18 +579,29 @@ final class VoicePanel extends LinearLayout {
                 });
     }
     private void chooseMode() {
-        new AlertDialog.Builder(getContext()).setTitle("מה להכין מההקלטה?")
-            .setSingleChoiceItems(new String[]{"תמלול כפי שנאמר","תרגום לשפה אחרת","תמלול וליטוש אוטומטי"},modeIndex,(dialog,index)->{
-                dialog.dismiss();
-                if (index == 1) chooseTarget(false);
-                else { preferences.edit().putInt("mode", index).apply(); refreshChoices(); }
-            }).show();
+        PanelSheet page = choicePage("מצב כתיבה");
+        LinearLayout body = ui.column();
+        page.scroll.addView(body);
+        TextView intro = label("מה להכין מההקלטה?", 16, BridgeUi.MUTED);
+        intro.setPadding(dp(5), dp(6), dp(5), dp(10));
+        body.addView(intro);
+        LinearLayout modes = page.choiceCard();
+        page.option(modes, "תמלול", "כתיבה של מה שנאמר", "waveform", modeIndex == 0, () -> setMode(0));
+        page.option(modes, "ליטוש", "שיפור הניסוח אחרי ההקלטה", "spark", modeIndex == 2, () -> setMode(2));
+        page.option(modes, "תרגום", "כתיבה בשפה אחרת", "translate", modeIndex == 1, () -> chooseTarget(false));
+        body.addView(modes);
+        body.addView(label("אפשר ללטש גם טיוטה שכבר נכתבה.", 14, BridgeUi.MUTED), spaced(18));
+        page.show();
     }
+
+    private void setMode(int index) {
+        preferences.edit().putInt("mode", index).apply();
+        refreshChoices();
+    }
+
     private void chooseTarget(boolean existing) {
         LanguageCatalog.showPickerDialog(
-                getContext(),
-                ui,
-                existing ? "תרגום הטיוטה" : "שפת התרגום",
+                choicePage(existing ? "תרגום הטיוטה" : "שפת התרגום"),
                 target(),
                 false,
                 code -> {
@@ -415,42 +635,63 @@ final class VoicePanel extends LinearLayout {
     private void render() {
         boolean hasText=!text().trim().isEmpty(), sending=!currentDeliveryId.isEmpty();
         boolean locked=busy||recording||sending;
-        boolean showHero=(!hasText&&!writing&&!output.hasFocus())||recording;
-        sheet.setBackground(ui.outlinedSurface(Color.WHITE, recording ? BridgeUi.ACCENT : BridgeUi.LINE, 24, recording ? 1.5f : 1f));
-        wave.active(recording);
-        hero.setVisibility(showHero?VISIBLE:GONE); output.setVisibility(showHero?GONE:VISIBLE);
-        draftHeader.setVisibility(!showHero?VISIBLE:GONE); editorTools.setVisibility(!showHero?VISIBLE:GONE);
-        heroTitle.setText(recording?"מקשיב לך…":busy?"מכין את המילים…":"דבר חופשי.");
-        heroSubtitle.setText(recording?(preferences.getBoolean("auto-stop-silence",false)?"סיום בלחיצה, או אחרי שתי דקות רצופות של שקט":"סיום בלחיצה  ·  הקלטה ללא הגבלת זמן"):busy?"עוד רגע הטיוטה תהיה מוכנה":"נלטש את המילים לפני השליחה.");
+        if (locked || !hasText) draftMinimized = false;
+        boolean showHero = draftMinimized || (!hasText && !writing && !output.hasFocus()) || recording;
+        int previous = lastAppearance;
+        stylePanel(showHero, hasText);
+        if (lastAppearance != previous) syncChrome();
+        hero.setVisibility(showHero ? VISIBLE : GONE);
+        output.setVisibility(showHero ? GONE : VISIBLE);
+        draftHeader.setVisibility(showHero ? GONE : VISIBLE);
+        draftTools.setVisibility(showHero ? GONE : VISIBLE);
+        editorTools.setVisibility(showHero ? GONE : VISIBLE);
+        heroTitle.setText(recording ? "מקשיב לך" : busy ? "מכין את המילים…" : "דבר חופשי");
+        heroSubtitle.setText(recording ? (preferences.getBoolean("auto-stop-silence", false)
+                ? "ההקלטה תיעצר אחרי שתי דקות של שקט"
+                : instant && !pendingAppend ? "בסיום ההקלטה הטקסט יישלח להדבקה" : "בסיום ההקלטה הטקסט יופיע בטיוטה")
+                : busy ? "עוד רגע הטיוטה תהיה מוכנה"
+                : instant ? "הדבקה מיידית פעילה. ההקלטה תישלח בסיום." : "אפשר לערוך את הטיוטה לפני ההדבקה.");
+        if (!keyboard) {
+            heroTitle.setVisibility(recording || busy ? VISIBLE : GONE);
+            heroSubtitle.setVisibility(recording || busy || (instant && !draftMinimized) ? VISIBLE : GONE);
+            writeByHand.setText(draftMinimized ? "חזרה לטיוטה" : "כתיבה במקלדת");
+            if (RESTORED_DRAFT.contentEquals(status.getText())) status.setVisibility(draftMinimized ? GONE : VISIBLE);
+            connect.setEnabled(!locked);
+            tabs.home.setEnabled(!locked);
+        }
+        writeByHand.setVisibility(showHero && !locked ? VISIBLE : GONE);
+        translate.setEnabled(hasText && !locked);
+        connectionStatus.setEnabled(!locked);
+        wave.setClickable(!recording && !busy);
+        hero.setClickable(!recording && !busy);
         draftTitle.setText(polished ? lastDraftEdit.title : "הטיוטה שלך");
         undo.setText(lastDraftEdit.undo);
         wordCount.setText(hasText ? draftCount(text()) : "");
         output.setEnabled(!locked);
         ai.setEnabled(hasText && !locked);
-        ai.setVisibility(hasText ? VISIBLE : GONE);
+        ai.setVisibility(hasText && !showHero ? VISIBLE : GONE);
         ai.setAlpha(ai.isEnabled() ? 1f : .4f);
         polish.setEnabled(hasText&&!locked);
-        polish.setVisibility(hasText?VISIBLE:GONE);
+        polish.setVisibility(hasText && !showHero ? VISIBLE : GONE);
         polish.setAlpha(polish.isEnabled()?1:.4f);
         undo.setVisibility(beforeRewrite.isEmpty()?GONE:VISIBLE); undo.setEnabled(!locked);
         details.setEnabled(!locked); copy.setEnabled(hasText&&!locked);
-        languageButton.setEnabled(!locked); modeButton.setEnabled(!locked); engineButton.setEnabled(!locked); settings.setEnabled(!locked);
-        newTranscription.setEnabled(!locked); historyButton.setEnabled(!locked);
+        languageButton.setEnabled(!locked); modeButton.setEnabled(!locked); engineButton.setEnabled(!locked); tabs.settings.setEnabled(!locked);
+        newTranscription.setEnabled(!locked); tabs.history.setEnabled(!locked);
         record.setEnabled(!busy&&!sending);
-        record.setText(recording?"סיום הקלטה":hasText&&!text().equals(sentText)?"הוספת הקלטה":"התחלת הקלטה");
-        boolean secondaryRecord=hasText&&!recording;
-        int recFill = recording ? BridgeUi.CORAL : (secondaryRecord ? BridgeUi.TONAL_CHIP : BridgeUi.ACCENT);
-        int recText = secondaryRecord ? BridgeUi.INK : Color.WHITE;
-        int recIconColor = secondaryRecord ? BridgeUi.ACCENT : Color.WHITE;
-        record.setTextColor(recText);
-        record.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x280B57D0),ui.surface(recFill,26),ui.surface(Color.BLACK,26)));
-        android.graphics.drawable.Drawable recIcon=ui.materialIcon(recording?"stop":"mic",recIconColor); recIcon.setBounds(0,0,dp(20),dp(20));
-        record.setCompoundDrawablesRelative(recIcon,null,null,null);
-        send.setVisibility(hasText?VISIBLE:GONE);
+        boolean prompt = !keyboard && showHero && !recording;
+        record.setVisibility(prompt && busy ? GONE : VISIBLE);
+        record.setContentDescription(draftMinimized ? "הוספת הקלטה לטיוטה"
+                : prompt ? "התחלת הקלטה" : recording ? "סיום הקלטה" : null);
+        record.setText(draftMinimized ? "הוספת הקלטה לטיוטה"
+                : prompt ? "לחיצה להקלטה" : recording ? (keyboard ? "סיום הקלטה" : "סיום ותמלול")
+                : hasText && !text().equals(sentText) ? "הוספת הקלטה" : "התחלת הקלטה");
+        record.setAlpha(record.isEnabled() ? 1 : .55f);
+        send.setVisibility(hasText && !showHero ? VISIBLE : GONE);
         send.setText(text().equals(sentText)&&hasText ? "הטקסט הודבק" : keyboard?"הכנסה לשדה":"הדבקה במחשב");
         send.setEnabled(hasText&&!locked&&!text().equals(sentText)&&(keyboard||desktopConnected));
         send.setAlpha(send.isEnabled()?1:.4f);
-        if (!hasText&&!recording&&!busy) status.setText(!emptyStatus.isEmpty()?emptyStatus:instant?"הדבקה מיידית פעילה. ההקלטה תישלח בסיום.":"אפשר ללטש ולערוך לפני ההדבקה במחשב.");
+        if (!hasText && !recording && !busy) status.setText(emptyStatus);
     }
     private void replaceText(String value) { programmatic=true; output.setText(value); output.setSelection(output.length()); output.clearFocus(); programmatic=false; persistDraft(); render(); }
     private void persistDraft() {
@@ -479,7 +720,11 @@ final class VoicePanel extends LinearLayout {
         if(busy||!currentDeliveryId.isEmpty()) return;
         if(recording) { finishRecording(); return; }
         if(getContext().checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { requestPermission.run(); return; }
-        if (!client.hasAuth()) { status.setText(BridgeClient.PRIVATE_PREVIEW ? "סרקו את קוד החיבור של גרסת הבדיקה." : "יש להתחבר לחשבון Google או לסרוק QR בהגדרות."); showSettings(); return; }
+        if (!client.hasAuth()) {
+            status.setText(BridgeClient.PRIVATE_PREVIEW ? "סרקו את קוד החיבור של גרסת הבדיקה." : "יש להתחבר לחשבון Google או לסרוק QR בהגדרות.");
+            if (keyboard) showSettings(); else showConnection();
+            return;
+        }
         if(selectedProviders().length()==0) { status.setText("יש לבחור מנוע תמלול."); chooseEngine(); return; }
         if(instant&&!desktopConnected&&!client.isCloudMode()) { status.setText("אין חיבור למחשב. אפשר לעבור לאישור לפני הדבקה בהגדרות."); return; }
         hideKeyboard();
@@ -491,7 +736,7 @@ final class VoicePanel extends LinearLayout {
             capture.start(getContext(), client.recordingDestination().scope(), ()->handler.post(()->finishRecording(false)));
             recording=true; recordingStarted=SystemClock.elapsedRealtime(); silence.reset(recordingStarted);
             screenGuard.start(resolveHostWindow(), this);
-            retry.setVisibility(GONE); render(); handler.post(recordingTick);
+            status.setText(""); retry.setVisibility(GONE); render(); handler.post(recordingTick);
             prefetchFastTarget();
         } catch(Exception error) { status.setText("לא ניתן להקליט. בדקו את הרשאת המיקרופון."); }
     }
@@ -504,7 +749,9 @@ final class VoicePanel extends LinearLayout {
             int amplitude=capture.amplitude();
             if(silence.observe(now,amplitude)&&preferences.getBoolean("auto-stop-silence",false)) { finishRecording(false); return; }
             String liveText = capture.livePreview();
-            status.setText(liveText.isEmpty() ? LanguageCatalog.formatElapsedSeconds(seconds)+"  ·  מקליט"
+            String time = LanguageCatalog.formatElapsedSeconds(seconds);
+            if (!time.contentEquals(elapsed.getText())) elapsed.setText(time);
+            status.setText(liveText.isEmpty() ? (keyboard ? time + "  ·  מקליט" : "")
                     : liveText.substring(Math.max(0, liveText.length() - 90)));
             wave.push(amplitude<0?0:Math.min(1f,(float)Math.sqrt(amplitude/32767f))); handler.postDelayed(this,90);
         }
@@ -838,15 +1085,17 @@ final class VoicePanel extends LinearLayout {
         status.setText("הטקסט הועתק.");
     }
     private void showSource() {
-        LinearLayout content=ui.column(); content.setPadding(dp(22),dp(12),dp(22),dp(18));
-        String original=!beforeRewrite.isEmpty()?beforeRewrite:transcript;
-        TextView source=label(original.isEmpty()?"הטקסט הוזן ידנית.":original,16,BridgeUi.INK);
-        source.setTextIsSelectable(true); source.setTextDirection(TEXT_DIRECTION_FIRST_STRONG); content.addView(source);
-        if(!sourceNotes.isEmpty()) { TextView notes=label(sourceNotes,14,BridgeUi.MUTED); notes.setPadding(0,dp(18),0,0); content.addView(notes); }
-        ScrollView scroll=new ScrollView(getContext()); scroll.addView(content);
-        new AlertDialog.Builder(getContext()).setTitle("מקור ופרטים").setView(scroll).setPositiveButton("חזרה לטיוטה",null)
-            .setNeutralButton("תרגום הטיוטה",(d,w)->chooseTarget(true))
-            .setNegativeButton("תמלול חדש",(d,w)->newDraft()).show();
+        ReviewSheet review = new ReviewSheet(ui, text(), beforeRewrite.isEmpty() ? transcript : beforeRewrite,
+                polished, sourceNotes, this::copyText, beforeRewrite.isEmpty() ? null : this::restoreBeforeRewrite,
+                () -> chooseTarget(true), this::newDraft);
+        reviewDialog = review;
+        if (keyboard && review.getWindow() != null) {
+            WindowManager.LayoutParams params = review.getWindow().getAttributes();
+            params.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+            params.token = getWindowToken();
+            review.getWindow().setAttributes(params);
+        }
+        review.show();
     }
     private void newDraft() {
         if(busy||recording||!currentDeliveryId.isEmpty()) return;
@@ -916,26 +1165,14 @@ final class VoicePanel extends LinearLayout {
     }
 
     private void showHistory() {
-        if(busy||recording||!currentDeliveryId.isEmpty()) return;
+        if (busy || recording || !currentDeliveryId.isEmpty()) return;
         hideKeyboard();
-        LinearLayout body=ui.column(); body.setLayoutDirection(LAYOUT_DIRECTION_RTL); body.setPadding(dp(22),dp(16),dp(22),dp(20));
-        try {
-            JSONArray entries=history.entries();
-            if(entries.length()==0) body.addView(label(history.enabled() ? "תמלולים שתסיים יישמרו כאן." : "שמירת ההיסטוריה כבויה. אפשר להפעיל אותה בהגדרות.",16,BridgeUi.MUTED));
-            for(int i=0;i<entries.length();i++) {
-                JSONObject entry=entries.getJSONObject(i); String value=entry.optString("text");
-                String date=entry.optLong("createdAt")==0?"טיוטה קודמת":android.text.format.DateFormat.format("dd/MM/yyyy HH:mm",entry.optLong("createdAt")).toString();
-                TextView meta=label(date+"  ·  "+(entry.optBoolean("delivered")?"הודבק":"נשמר"),12,BridgeUi.MUTED);
-                meta.setPadding(0,dp(14),0,dp(6)); body.addView(meta);
-                Button item=ui.button(value.length()>100?value.substring(0,100)+"…":value,null,false);
-                item.setTextDirection(TEXT_DIRECTION_FIRST_STRONG); item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-                body.addView(item,new LayoutParams(-1,-2));
-                item.setOnClickListener(v->showHistoryEntry(entry));
-            }
-        } catch(org.json.JSONException error) { body.addView(label("לא ניתן לפתוח את ההיסטוריה כרגע. הטיוטה שלך נשמרה.",16,BridgeUi.MUTED)); }
-        ScrollView scroll=new ScrollView(getContext()); scroll.addView(body);
-        historyDialog=new AlertDialog.Builder(getContext()).setTitle("היסטוריה").setView(scroll).setPositiveButton("סגירה",null).create();
-        historyDialog.show();
+        HistorySheet page = new HistorySheet(ui, history,
+                history.enabled() ? "תמלולים שתסיים יישמרו כאן." : "שמירת ההיסטוריה כבויה. אפשר להפעיל אותה בהגדרות.",
+                this::showHistoryEntry);
+        historyDialog = page;
+        if (!keyboard) page.navigation(AppTabs.Tab.HISTORY, this::showSettings, this::showDictation);
+        page.show();
     }
     private void showHistoryEntry(JSONObject entry) {
         TextView text=label(entry.optString("text"),17,BridgeUi.INK); text.setTextIsSelectable(true);
@@ -1033,8 +1270,10 @@ final class VoicePanel extends LinearLayout {
             if(disposed) return;
             if(!client.hasAuth()) {
                 desktopConnected=false; desktopId="";
-                modelSettings = null;
-                renderModelOptions();
+                if (modelSettings != null) {
+                    modelSettings = null;
+                    renderModelOptions();
+                }
                 cloudTargets.clear();
                 connectionStatus.setText(BridgeClient.PRIVATE_PREVIEW ? "בדיקה פרטית · ממתין לקוד חיבור" : "לא מחובר לענן  ·  התחברו עם Google או סרקו QR");
                 renderCloudBar();
@@ -1345,17 +1584,18 @@ final class VoicePanel extends LinearLayout {
     void dispose() {
         persistDraft();
         stopAndPersistPendingOnly();
-        disposed=true; if(settingsDialog!=null) settingsDialog.dismiss(); if(historyDialog!=null) historyDialog.dismiss();
+        disposed=true;
+        if (settingsDialog != null) settingsDialog.dismiss();
+        if (historyDialog != null) historyDialog.dismiss();
+        if (choiceDialog != null) choiceDialog.dismiss();
+        if (connectionDialog != null) connectionDialog.dismiss();
+        if (reviewDialog != null) reviewDialog.dismiss();
         executor.shutdown(); handler.removeCallbacksAndMessages(null);
     }
     void setTyping(boolean typing) {
-        if(keyboard) return;
-        header.setVisibility(typing?GONE:VISIBLE);
-        connectionStatus.setVisibility(typing?GONE:VISIBLE);
-        if (typing) cloudBar.setVisibility(GONE);
-        else renderCloudBar();
-        choices.setVisibility(typing?GONE:VISIBLE);
-        engineButton.setVisibility(typing?GONE:VISIBLE);
+        if (keyboard || this.typing == typing) return;
+        this.typing = typing;
+        syncChrome();
     }
 
     void handleAuthIntent(Intent intent) {
@@ -1436,15 +1676,79 @@ final class VoicePanel extends LinearLayout {
         dialog.show();
     }
 
+    private void openConnectionSettings() {
+        if (connectionDialog != null) connectionDialog.dismiss();
+        showSettings(SettingsStart.CONNECTION);
+    }
+
+    private void showConnection() {
+        if (keyboard || recording || busy || connectionDialog != null) return;
+        hideKeyboard();
+        PanelSheet page = new PanelSheet(ui, "חיבור למחשב", "סגירת החיבור");
+        connectionDialog = page;
+        LinearLayout body = ui.column();
+        body.setGravity(Gravity.CENTER_HORIZONTAL);
+        page.scroll.setFillViewport(true);
+        page.scroll.addView(body);
+        body.addView(new Space(getContext()), new LayoutParams(-1, 0, 1));
+        body.addView(VoiceArt.devices(ui), new LayoutParams(-1, dp(210)));
+        TextView heading = label("מחברים את המכשירים", 24, BridgeUi.INK);
+        heading.setTypeface(ui.heading);
+        ui.displayText(heading, 26);
+        heading.setGravity(Gravity.CENTER);
+        body.addView(heading, spaced(14));
+        TextView explanation = label("אפשר להכתיב בטלפון ולהדביק את הטקסט ישירות במחשב.", 16, BridgeUi.MUTED);
+        explanation.setGravity(Gravity.CENTER);
+        explanation.setPadding(dp(16), 0, dp(16), 0);
+        body.addView(explanation, spaced(10));
+        connectionDetail = label("", 14, BridgeUi.MUTED);
+        connectionDetail.setGravity(Gravity.CENTER);
+        connectionDetail.setPadding(dp(14), dp(10), dp(14), dp(10));
+        connectionDetail.setBackground(ui.touchSurface(ui.raised(), 18));
+        connectionDetail.setOnClickListener(v -> openConnectionSettings());
+        body.addView(connectionDetail, spaced(16));
+        body.addView(new Space(getContext()), new LayoutParams(-1, 0, 1));
+        body.addView(cloudBar);
+        Button settings = ui.button("הגדרות חיבור למחשב", null, false);
+        settings.setTextColor(ui.accent());
+        settings.setBackground(ui.touchSurface(Color.TRANSPARENT, 16));
+        settings.setMinimumHeight(dp(48));
+        settings.setOnClickListener(v -> openConnectionSettings());
+        body.addView(settings, spaced(12));
+        page.setOnDismissListener(d -> {
+            connectionDetail = null;
+            body.removeView(cloudBar);
+            connectionDialog = null;
+        });
+        renderCloudBar();
+        page.show();
+    }
+
     private void renderCloudBar() {
         if (keyboard || cloudBar == null) return;
+        String label = desktopConnected ? "מחובר" : client.hasActiveGuest() ? "אורח"
+                : client.isSignedInCloud() ? "ענן" : "חיבור";
+        if (!label.contentEquals(connect.getText())) connect.setText(label);
+        connect.setTooltipText(connectionStatus.getText());
+        if (Build.VERSION.SDK_INT >= 30) connect.setStateDescription(connectionStatus.getText());
+        boolean hasAuth = client.hasAuth();
+        connectionStatus.setVisibility(hasAuth && !recording && !typing ? VISIBLE : GONE);
+        if (connectionDetail != null) {
+            connectionDetail.setVisibility(hasAuth ? VISIBLE : GONE);
+            connectionDetail.setText(connectionStatus.getText());
+        }
+        if (recording || typing) {
+            cloudBar.setVisibility(GONE);
+            return;
+        }
+        pairButton.setVisibility(client.hasAuth() || BridgeClient.PRIVATE_PREVIEW ? GONE : VISIBLE);
         if (!client.hasAuth()) {
             cloudBar.setVisibility(VISIBLE);
             if (BridgeClient.PRIVATE_PREVIEW) {
                 signInCloudBtn.setText("חיבור ל-TypeBridge Preview");
                 signInCloudBtn.setOnClickListener(v -> showPreviewConnection());
             } else {
-                signInCloudBtn.setText("התחברות עם Google (חיבור אוטומטי בענן)");
+                signInCloudBtn.setText("התחברות עם Google");
                 signInCloudBtn.setOnClickListener(v -> startGoogleSignInBrowser());
             }
             signInCloudBtn.setVisibility(VISIBLE);
@@ -1676,29 +1980,249 @@ final class VoicePanel extends LinearLayout {
     TextView label(String value,int size,int color) { return ui.text(value,size,color); }
     Button button(String text) { return ui.button(text,null,false); }
 
-    private void showSettings() {
-        if(busy||recording) return;
+    private enum SettingsStart { INDEX, CONNECTION, ENGINES }
+    private void showSettings() { showSettings(SettingsStart.INDEX); }
+
+    private void showSettings(SettingsStart start) {
+        if (busy || recording || (settingsDialog != null && settingsDialog.isShowing())) return;
         hideKeyboard();
-        settingsDialog=new Dialog(getContext());
-        LinearLayout body=ui.column(); body.setLayoutDirection(LAYOUT_DIRECTION_RTL); body.setPadding(dp(24),dp(22),dp(24),dp(24));
-        body.setBackground(ui.surface(BACKGROUND,28));
-        LinearLayout heading=row();
-        TextView title=label("ההעדפות שלך",25,BridgeUi.INK); title.setTypeface(ui.medium); heading.addView(title,weight(-2));
-        ImageButton close=ui.iconButton("close","סגירת הגדרות"); close.setOnClickListener(v->settingsDialog.dismiss());
-        heading.addView(close,new LayoutParams(dp(44),dp(44))); body.addView(heading);
+        SettingsSheet pages = new SettingsSheet(ui);
+        settingsDialog = pages;
+        pages.group("הכתבה וכתיבה");
+        pages.link("שפת דיבור", "globe", () -> LanguageCatalog.shortLabel(language()),
+                "בחירת שפה זיהוי אוטומטי", this::chooseLanguage);
+        pages.link("מצב כתיבה", "text", this::writingModeLabel,
+                "תמלול תרגום ליטוש", this::chooseMode);
+        LinearLayout providers = pages.page("מנועי תמלול", "layers",
+                () -> engineSummary().replace("מנוע: ", ""), "ספקים ElevenLabs Scribe Gemini Qwen השוואה");
+        providerSettings(pages, providers);
+        if (start == SettingsStart.ENGINES) {
+            Button done = ui.button("סיום", null, true);
+            done.setMinHeight(dp(52));
+            done.setOnClickListener(v -> pages.dismiss());
+            providers.addView(done, spaced(22));
+            Button all = ui.button("הגדרות מלאות", null, false);
+            all.setMinHeight(dp(48));
+            all.setBackground(ui.touchSurface(Color.TRANSPARENT, 16));
+            all.setTextColor(ui.accent());
+            all.setOnClickListener(v -> pages.cancel());
+            providers.addView(all, spaced(6));
+        }
+
+        LinearLayout models = pages.page("מודל תרגום וליטוש", "spark",
+                () -> "רמת חשיבה ומהירות עיבוד", "מאמץ חשיבה בתרגום רמת חשיבה מהירות עיבוד מודל תרגום OpenAI Vercel Gateway");
+        modelDetail = ui.column();
+        modelDetail.setPadding(0, 0, 0, dp(14));
+        models.addView(modelDetail);
+        LinearLayout recordingOptions = pages.page("הקלטה והדבקה", "waveform",
+                () -> instant && !keyboard ? "הדבקה מיידית פעילה" : "בדיקה לפני הדבקה",
+                "עצירה אוטומטית שקט הדבקה מיידית אישור");
+        pages.illustration(recordingOptions, R.drawable.tb_settings, "לפני ההדבקה",
+                "בחרו אם לבדוק את הטיוטה או להעביר אותה ישירות למחשב.");
+        recordingSettings(pages, recordingOptions);
+        LinearLayout languages = pages.page("שפות ותרגום", "translate",
+                () -> LanguageCatalog.shortLabel(language()) + " · " + targetLabel(),
+                "שפת דיבור מצב כתיבה יעד תמלול חי תרגום מהיר עברית סינית");
+        languageSettings(pages, languages);
+        LinearLayout words = pages.page("מילים ושמות", "book", () -> "מונחים שחשוב לזהות", "מילון הקשר לכתיבה");
+        EditText context = writingContext(pages, words);
+        pages.setOnDismissListener(d -> {
+            preferences.edit().putString("context", context.getText().toString()).apply();
+            if (settingsDialog != pages) return;
+            settingsDialog = null;
+            modelOptions = null;
+            settingsProviderBoxes.clear();
+            modelSection = null;
+            modelDetail = null;
+        });
+        storageSettings(pages, pages.page("שמירה במכשיר", "note",
+                () -> history.enabled() ? "שמירת היסטוריה פעילה" : "שמירת היסטוריה כבויה",
+                "שמירת טקסט תמלולים מקומית עותק הקלטות חדשות האזנה"));
+        pages.link("היסטוריית תמלולים", "history", () -> "צפייה ופתיחה כטיוטה", "היסטוריה טיוטות", () -> {
+            pages.dismiss();
+            showHistory();
+        });
+
+        pages.group("מכשירים וחשבון");
+        LinearLayout connection = pages.page("חיבור למחשב", "computer",
+                () -> connectionStatus.getText().toString(), "מכשירים סריקת QR שרת כתובת קוד חיבור מתקדם אורח");
+        pages.illustration(connection, R.drawable.tb_devices, "מחברים את המכשירים",
+                "סרקו את הקוד שמופיע במחשב כדי לבחור יעד להדבקה.");
+        deviceSettings(pages, connection);
+        LinearLayout access = pages.page("מקלדת והכתבה צפה", "keyboard",
+                () -> "בחירת מקלדת והרשאות", "הרשאת מיקרופון נגישות כפתור צף");
+        pages.action(access, "הרשאת מיקרופון", "mic", requestPermission);
+        pages.action(access, "הפעלת מקלדת TypeBridge", "keyboard",
+                () -> getContext().startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        pages.action(access, "בחירת מקלדת TypeBridge", "grid",
+                () -> ((InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker());
+        pages.action(access, "הכתבה צפה בכל מקלדת", "wave_circle", this::showAccessibilityDisclosure);
+        LinearLayout account = pages.page("חשבון וענן", "cloud",
+                () -> client.isSignedInCloud() ? "מחובר" : "כניסה וחיבור מכשירים",
+                "Google חשבון הדגמה התנתקות מפתחות אישיים API מודל מהירות פרטיות מחיקה");
+        accountSettings(pages, account);
+        pages.action(models, "חשבון וענן", "cloud", () -> pages.open("חשבון וענן", account));
+        renderModelOptions();
+
+        if (!keyboard) {
+            pages.group("תצוגה");
+            String[] modes = {"בהיר", "כהה", "לפי המכשיר"};
+            int theme = Math.max(0, Math.min(2, preferences.getInt("app-theme", 2)));
+            LinearLayout appearance = pages.page("מראה האפליקציה", "contrast", () -> modes[theme],
+                    "מצב בהיר כהה תצוגה מערכת ערכת נושא");
+            for (int i = 0; i < modes.length; i++) {
+                int selected = i;
+                Button item = pages.action(appearance, modes[i], new String[]{"sun", "moon", "contrast"}[i], () -> {
+                    preferences.edit().putInt("app-theme", selected).apply();
+                    pages.dismiss();
+                    lastAppearance = -1;
+                    stylePanel(hero.getVisibility() == VISIBLE, !text().trim().isEmpty());
+                });
+                item.setSelected(theme == i);
+                if (theme == i) {
+                    item.setBackground(ui.touchSurface(ui.subtle(), 16));
+                    item.setCompoundDrawablesRelative(item.getCompoundDrawablesRelative()[0], null,
+                            ui.glyph("check", ui.accent(), 18), null);
+                }
+            }
+            appearance.addView(label("אפשר לבחור בנפרד את המראה של המקלדת בכלי המקלדת.", 14, BridgeUi.MUTED));
+        }
+        if (!keyboard) pages.navigation(AppTabs.Tab.SETTINGS, this::showHistory, this::showDictation);
+        pages.show();
+        if (start == SettingsStart.CONNECTION) pages.open("חיבור למחשב", connection);
+        if (start == SettingsStart.ENGINES) pages.open("מנועי תמלול", providers);
+    }
+
+    private LayoutParams spaced(int top) {
+        LayoutParams p = new LayoutParams(-1, -2);
+        p.topMargin = dp(top);
+        return p;
+    }
+
+    private EditText writingContext(SettingsSheet pages, LinearLayout body) {
+        final int limit = 2000;
+        TextView hint = label("הוסיפו שמות, מונחים והקשר שיעזרו למנוע התמלול לזהות מילים מיוחדות.", 15, BridgeUi.INK);
+        hint.setCompoundDrawablesRelative(ui.glyph("book", ui.accent(), 26), null, null, null);
+        hint.setCompoundDrawablePadding(dp(14));
+        hint.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        hint.setBackground(ui.surface(ui.subtle(), 18));
+        hint.setPadding(dp(18), dp(16), dp(18), dp(16));
+        body.addView(hint);
+        LinearLayout card = pages.card();
+        card.setShowDividers(SHOW_DIVIDER_NONE);
+        TextView heading = label("הקשר לכתיבה", 14, BridgeUi.MUTED);
+        heading.setPadding(dp(16), dp(16), dp(16), 0);
+        card.addView(heading);
+        EditText field = ui.field("שמות, מונחים והקשר לכתיבה", 6);
+        field.setBackground(null);
+        field.setPadding(dp(16), dp(10), dp(16), dp(10));
+        field.setText(preferences.getString("context", ""));
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)});
+        card.addView(field);
+        TextView count = label("", 13, BridgeUi.MUTED);
+        count.setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        count.setPadding(dp(16), 0, dp(16), dp(14));
+        String format = "%,d / %,d";
+        count.setText(String.format(Locale.US, format, field.length(), limit));
+        field.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                count.setText(String.format(Locale.US, format, s.length(), limit));
+            }
+        });
+        card.addView(count);
+        body.addView(card, spaced(18));
+        Button save = ui.button("שמירה", "check", true);
+        save.setMinimumHeight(dp(56));
+        save.setOnClickListener(v -> pages.dismiss());
+        body.addView(save, spaced(18));
+        return field;
+    }
+
+    private void recordingSettings(SettingsSheet pages, LinearLayout body) {
+        LinearLayout controls = pages.card();
+        if (!keyboard) {
+            Switch instantSwitch = new Switch(getContext());
+            instantSwitch.setText("הדבקה מיידית בסיום ההקלטה");
+            pages.styleChoice(instantSwitch, "clipboard");
+            instantSwitch.setChecked(instant);
+            instantSwitch.setOnCheckedChangeListener((v, checked) -> {
+                instant = checked;
+                preferences.edit().putBoolean("instant-after-review-v1", checked).apply();
+                render();
+            });
+            controls.addView(instantSwitch);
+        }
+        Switch silenceStop = new Switch(getContext());
+        silenceStop.setText("עצירה אוטומטית אחרי שתי דקות רצופות של שקט");
+        pages.styleChoice(silenceStop, "waveform");
+        silenceStop.setChecked(preferences.getBoolean("auto-stop-silence", false));
+        silenceStop.setOnCheckedChangeListener((v, checked) ->
+                preferences.edit().putBoolean("auto-stop-silence", checked).apply());
+        controls.addView(silenceStop);
+        body.addView(controls);
+        if (!keyboard) {
+            body.addView(label("כשהדבקה מיידית כבויה, אפשר לערוך וללטש את הטיוטה לפני שליחתה למחשב.",
+                    14, BridgeUi.MUTED), spaced(14));
+        }
+    }
+
+    private void providerSettings(SettingsSheet pages, LinearLayout body) {
+        settingsProviderBoxes.clear();
+        body.addView(label("אפשר לבחור מנוע אחד או כמה מנועים כדי להשוות בין התוצאות.", 15, BridgeUi.MUTED));
+        LinearLayout engines = pages.card();
+        for (String[] provider : PROVIDERS) {
+            String id = provider[0];
+            String icon = switch (id) {
+                case "elevenlabs" -> "waveform";
+                case "gemini" -> "spark";
+                default -> "server";
+            };
+            CheckBox choice = new CheckBox(getContext());
+            choice.setText(providerLabel(id));
+            pages.styleChoice(choice, icon);
+            choice.setChecked(providerChecked(id));
+            choice.setOnCheckedChangeListener((v, checked) -> {
+                preferences.edit().putBoolean(providerPreference(id), checked).apply();
+                refreshChoices();
+            });
+            settingsProviderBoxes.put(id, choice);
+            engines.addView(choice);
+        }
+        body.addView(engines, spaced(16));
+        TextView note = label("הבחירה נשמרת אוטומטית. מנועים שאינם מוגדרים במחשב מסומנים ברשימה.", 14, BridgeUi.MUTED);
+        note.setCompoundDrawablesRelative(ui.glyph("info", ui.muted(), 18), null, null, null);
+        note.setCompoundDrawablePadding(dp(8));
+        body.addView(note, spaced(16));
+    }
+
+    private void languageSettings(SettingsSheet pages, LinearLayout body) {
+        LinearLayout options = pages.card();
+        pages.option(options, "שפת דיבור", "globe", () -> LanguageCatalog.shortLabel(language()), this::chooseLanguage);
+        pages.option(options, "מצב כתיבה", "text", this::writingModeLabel, this::chooseMode);
+        pages.option(options, "שפת תרגום", "translate", this::targetLabel, () -> chooseTarget(false));
+        body.addView(options);
         addSection(body, "תמלול ותרגום");
         CheckBox streaming = new CheckBox(getContext());
         streaming.setText("תמלול חי עם גיבוי מלא");
+        pages.styleChoice(streaming, "waveform");
         streaming.setChecked(preferences.getBoolean("live-first", true));
         streaming.setOnCheckedChangeListener((v, enabled) -> preferences.edit().putBoolean("live-first", enabled).apply());
-        body.addView(streaming, new LayoutParams(-1, dp(46)));
-        body.addView(label("עם ElevenLabs בלבד, הקול מוזרם בזמן הדיבור. בדיקת בהירות הטקסט נעזרת ב-Gemini Decision 2 כשהוא מוגדר. בשילוב שפות או בניתוק נעבור לתמלול מלא. כבו לתמלול מלא תמיד.", 13, BridgeUi.INK));
+        LinearLayout streamingCard = pages.card();
+        streamingCard.addView(streaming);
+        body.addView(streamingCard, spaced(8));
+        body.addView(label("עם ElevenLabs בלבד, הקול מוזרם בזמן הדיבור. בדיקת בהירות הטקסט נעזרת ב-Gemini Decision 2 כשהוא מוגדר. בשילוב שפות או בניתוק נעבור לתמלול מלא. כבו לתמלול מלא תמיד.", 13, BridgeUi.MUTED), spaced(8));
         CheckBox fast = new CheckBox(getContext());
         fast.setText("תרגום מהיר לסינית ולעברית · Qwen");
+        pages.styleChoice(fast, "translate");
         fast.setChecked(preferences.getBoolean("fast-chinese", false));
         fast.setOnCheckedChangeListener((v, enabled) -> preferences.edit().putBoolean("fast-chinese", enabled).apply());
-        body.addView(fast, new LayoutParams(-1, dp(48)));
-        body.addView(label("הטקסט לתרגום יישלח ל-Alibaba Cloud. לתרגום מקומי בחרו בכלי AI אחרי הורדת השפות.", 13, BridgeUi.INK));
+        LinearLayout fastCard = pages.card();
+        fastCard.addView(fast);
+        body.addView(fastCard, spaced(8));
+        body.addView(label("הטקסט לתרגום יישלח ל-Alibaba Cloud. לתרגום מקומי בחרו בכלי AI אחרי הורדת השפות.", 13, BridgeUi.MUTED), spaced(8));
         Button prepare = button("הורדת עברית וסינית לשימוש ללא רשת");
         prepare.setOnClickListener(v -> {
             prepare.setEnabled(false);
@@ -1708,83 +2232,88 @@ final class VoicePanel extends LinearLayout {
                 prepare.setText(task.isSuccessful() ? "עברית וסינית זמינות ללא רשת" : "ההורדה נכשלה · נסו שוב");
             });
         });
-        body.addView(prepare, new LayoutParams(-1, dp(52)));
+        prepare.setMinimumHeight(dp(52));
+        body.addView(prepare, spaced(12));
         OfflineTranslation.ready().addOnSuccessListener(yes -> {
             if (yes) { prepare.setText("עברית וסינית זמינות ללא רשת"); prepare.setEnabled(false); }
         });
         TextView attribution = label("", 12, BridgeUi.INK);
-        attribution.setText(ui.translationBadge(false));
+        attribution.setText(ui.translationBadge(ui.dark));
         attribution.setGravity(Gravity.CENTER);
         body.addView(attribution);
-        addSection(body, "שמירה במכשיר");
+    }
+
+    private void storageSettings(SettingsSheet pages, LinearLayout body) {
+        LinearLayout controls = pages.card();
         CheckBox retainText = new CheckBox(getContext());
         retainText.setText("שמירת היסטוריית תמלולים במכשיר הזה");
+        pages.styleChoice(retainText, "history");
         retainText.setChecked(history.enabled());
         retainText.setOnCheckedChangeListener((button, enabled) ->
             preferences.edit().putBoolean(TranscriptHistory.RETAIN_TEXT, enabled).apply());
-        body.addView(retainText, new LayoutParams(-1, dp(48)));
+        controls.addView(retainText);
         CheckBox keepAudio = new CheckBox(getContext());
         keepAudio.setText("שמירת עותק מקומי של הקלטות חדשות");
+        pages.styleChoice(keepAudio, "mic");
         keepAudio.setChecked(preferences.getBoolean(CaptureStorage.KEEP_AUDIO, false));
         keepAudio.setOnCheckedChangeListener((button, enabled) ->
             preferences.edit().putBoolean(CaptureStorage.KEEP_AUDIO, enabled).apply());
-        body.addView(keepAudio, new LayoutParams(-1, dp(48)));
-        Button recordingsLink = button("האזנה להקלטות שנשמרו");
-        recordingsLink.setOnClickListener(v -> showSavedAudio());
-        LayoutParams recordingsLayout = new LayoutParams(-1, dp(48));
-        recordingsLayout.bottomMargin = dp(8);
-        body.addView(recordingsLink, recordingsLayout);
-        Button historyLink=button("היסטוריית תמלולים"); body.addView(historyLink,new LayoutParams(-1,dp(48)));
-        historyLink.setOnClickListener(v->{ settingsDialog.dismiss(); showHistory(); });
-        addSection(body,"לפני ההדבקה");
-        Switch instantSwitch=new Switch(getContext()); instantSwitch.setText("הדבקה מיידית בסיום ההקלטה"); instantSwitch.setTextSize(14); instantSwitch.setTypeface(ui.regular); instantSwitch.setTextColor(BridgeUi.INK);
-        instantSwitch.setButtonTintList(ColorStateList.valueOf(BridgeUi.ACCENT));
-        instantSwitch.setLayoutDirection(LAYOUT_DIRECTION_RTL); instantSwitch.setTextDirection(TEXT_DIRECTION_RTL); instantSwitch.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        instantSwitch.setPadding(dp(14),0,dp(14),0); instantSwitch.setBackground(ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 16, 1f));
-        instantSwitch.setChecked(instant);
-        instantSwitch.setOnCheckedChangeListener((v,checked)->{ instant=checked; preferences.edit().putBoolean("instant-after-review-v1",checked).apply(); render(); });
-        if(!keyboard) { LayoutParams swSpace=new LayoutParams(-1,dp(50)); swSpace.bottomMargin=dp(6); body.addView(instantSwitch,swSpace); }
-        CheckBox silenceStop=new CheckBox(getContext()); silenceStop.setText("עצירה אוטומטית אחרי שתי דקות רצופות של שקט"); silenceStop.setTextSize(13.5f); silenceStop.setTypeface(ui.regular); silenceStop.setTextColor(BridgeUi.INK);
-        silenceStop.setButtonTintList(ColorStateList.valueOf(BridgeUi.ACCENT));
-        silenceStop.setLayoutDirection(LAYOUT_DIRECTION_RTL); silenceStop.setTextDirection(TEXT_DIRECTION_RTL); silenceStop.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        silenceStop.setPadding(dp(14),0,dp(14),0); silenceStop.setBackground(ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 16, 1f));
-        silenceStop.setChecked(preferences.getBoolean("auto-stop-silence",false));
-        silenceStop.setOnCheckedChangeListener((v,checked)->preferences.edit().putBoolean("auto-stop-silence",checked).apply());
-        LayoutParams ssSpace=new LayoutParams(-1,dp(48)); ssSpace.bottomMargin=dp(6); body.addView(silenceStop,ssSpace);
-        body.addView(label("כשהאפשרות כבויה, הטיוטה מחכה לעריכה ולליטוש. רק לחיצה על הדבקה תעביר אותה למחשב.",13,BridgeUi.MUTED));
-        addSection(body,"מנועי תמלול");
-        settingsProviderBoxes.clear();
-        for(String[] provider:PROVIDERS) {
-            String id=provider[0];
-            CheckBox choice=new CheckBox(getContext()); choice.setText(providerLabel(id)); choice.setTextSize(14); choice.setTypeface(ui.regular); choice.setTextColor(BridgeUi.INK);
-            choice.setButtonTintList(ColorStateList.valueOf(BridgeUi.ACCENT));
-            choice.setLayoutDirection(LAYOUT_DIRECTION_RTL); choice.setTextDirection(TEXT_DIRECTION_RTL); choice.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-            choice.setPadding(dp(14),0,dp(14),0); choice.setBackground(ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 16, 1f));
-            choice.setEnabled(true);
-            choice.setChecked(providerChecked(id));
-            choice.setOnCheckedChangeListener((v,checked)->{ preferences.edit().putBoolean(providerPreference(id),checked).apply(); refreshChoices(); });
-            settingsProviderBoxes.put(id,choice);
-            LayoutParams boxSpace=new LayoutParams(-1,dp(48)); boxSpace.bottomMargin=dp(6);
-            body.addView(choice,boxSpace);
-        }
-        body.addView(label("אפשר לבחור כמה מנועים להשוואה. מנוע שאינו מוגדר במחשב מסומן בהתאם.",12,BridgeUi.MUTED));
-        addSection(body,"מילים ושמות שחשוב לזהות");
-        EditText context=ui.field("שמות, מונחים והקשר לכתיבה",2);
-        context.setText(preferences.getString("context","")); context.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});
-        body.addView(context);
-        settingsDialog.setOnDismissListener(d->{ preferences.edit().putString("context",context.getText().toString()).apply(); settingsProviderBoxes.clear(); modelSection = null; });
+        controls.addView(keepAudio);
+        body.addView(controls);
+        addSection(body, "הקלטות ותמלולים");
+        pages.action(body, "האזנה להקלטות שנשמרו", "waveform", this::showSavedAudio);
+        pages.action(body, "היסטוריית תמלולים", "history", () -> {
+            pages.dismiss();
+            showHistory();
+        });
+    }
+
+    private void deviceSettings(SettingsSheet pages, LinearLayout body) {
         if ((client.hasEncryptedDesktop() || client.hasManualServer()) && (client.isSignedInCloud() || client.hasActiveGuest())) {
             Switch privateDesktop = new Switch(getContext());
             privateDesktop.setText(client.hasEncryptedDesktop() ? "עיבוד והדבקה במחשב המצומד בהצפנה מקצה לקצה" : "עיבוד והדבקה בשרת שהוגדר ידנית");
+            pages.styleChoice(privateDesktop, "computer");
             privateDesktop.setChecked(client.destination() != BridgeClient.Destination.CLOUD);
             privateDesktop.setOnCheckedChangeListener((button, selected) -> {
                 client.selectDesktop(selected);
                 renderCloudBar();
             });
-            body.addView(privateDesktop);
-            body.addView(label("כשהאפשרות כבויה, ההכתבה והטקסט נשלחים לעיבוד בענן TypeBridge.", 13, BridgeUi.MUTED));
+            LinearLayout destination = pages.card();
+            destination.addView(privateDesktop);
+            body.addView(destination);
+            body.addView(label("כשהאפשרות כבויה, ההכתבה והטקסט נשלחים לעיבוד בענן TypeBridge.", 13, BridgeUi.MUTED), spaced(8));
         }
-        addSection(body,"חשבון וענן TypeBridge");
+        Button scan = ui.button("סריקת QR וחיבור ללא כבל", "qr", true);
+        scan.setMinimumHeight(dp(56));
+        body.addView(scan, spaced(body.getChildCount() > 1 ? 14 : 0));
+        scan.setOnClickListener(v->getContext().startActivity(new Intent(getContext(),PairActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        if (client.hasActiveGuest()) {
+            Button discGuest = ui.button("ניתוק מחיבור אורח (" + client.guestHostName() + ")", null, false);
+            discGuest.setTextColor(Color.WHITE);
+            discGuest.setBackground(ui.surface(BridgeUi.CORAL, 18));
+            LayoutParams dgLp = new LayoutParams(-1, dp(48)); dgLp.topMargin = dp(10);
+            body.addView(discGuest, dgLp);
+            discGuest.setOnClickListener(v -> disconnectActiveGuest());
+        }
+        TextView connected = label(connectionStatus.getText().toString(), 14, BridgeUi.MUTED);
+        connected.setGravity(Gravity.CENTER);
+        body.addView(connected, spaced(12));
+        LinearLayout connection = ui.column();
+        connection.setVisibility(GONE);
+        addSection(body, "שרת פרטי");
+        pages.action(body, "פרטי חיבור מתקדמים", "server",
+                () -> connection.setVisibility(connection.getVisibility() == GONE ? VISIBLE : GONE));
+        body.addView(connection, spaced(6));
+        EditText url=ui.field("כתובת השרת",1); url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI); url.setTextDirection(TEXT_DIRECTION_LTR); url.setText(client.url()); connection.addView(url);
+        EditText token=ui.field("קוד חיבור",1); token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD); token.setTextDirection(TEXT_DIRECTION_LTR); if (!client.usingPreview()) token.setText(client.token()); connection.addView(token, spaced(10));
+        Button connect=ui.button("שמירה ובדיקת חיבור", "check", true); connect.setMinimumHeight(dp(52)); connection.addView(connect, spaced(12));
+        connect.setOnClickListener(v->{
+            try { client.save(url.getText().toString().trim(),token.getText().toString().trim()); connected.setText("החיבור נשמר. בודק את המחשב…"); }
+            catch(RuntimeException error) { connected.setText("יש להזין כתובת תקינה וקוד חיבור."); }
+        });
+    }
+
+    private void accountSettings(SettingsSheet pages, LinearLayout body) {
         if (BridgeClient.PRIVATE_PREVIEW) {
             Button link = button("חיבור לגרסת הבדיקה");
             body.addView(link, new LayoutParams(-1, dp(48)));
@@ -1792,7 +2321,7 @@ final class VoicePanel extends LinearLayout {
         } else if (client.isSignedInCloud()) {
             body.addView(label(client.isDemoAccount() ? "חשבון הדגמה של TypeBridge" : "מחובר אל Google: " + client.activeAccountEmail() + " (סנכרון אוטומטי)", 14, BridgeUi.ACCENT));
             if (!client.isDemoAccount()) {
-                Button studentKeys = button("מפתחות API ו־Vercel Gateway");
+                Button studentKeys = ui.button("מפתחות API ו־Vercel Gateway", "key", false);
                 LayoutParams skLp = new LayoutParams(-1, dp(48)); skLp.topMargin = dp(8);
                 body.addView(studentKeys, skLp);
                 studentKeys.setOnClickListener(v -> showStudentKeysDialog());
@@ -1812,70 +2341,31 @@ final class VoicePanel extends LinearLayout {
             });
         } else {
             body.addView(label("התחברו עם Google כדי לחבר אוטומטית את כל המכשירים שלכם בענן גם כשהמחשב כבוי.", 13, BridgeUi.MUTED));
-            Button googleSignIn = ui.button("התחברות עם Google (חיבור אוטומטי)", null, true);
-            LayoutParams siLp = new LayoutParams(-1, dp(50)); siLp.topMargin = dp(8);
-            body.addView(googleSignIn, siLp);
+            Button googleSignIn = ui.button("התחברות עם Google", "cloud", true);
+            googleSignIn.setMinimumHeight(dp(56));
+            body.addView(googleSignIn, spaced(16));
             googleSignIn.setOnClickListener(v -> { settingsDialog.dismiss(); startGoogleSignInBrowser(); });
-            Button demo = button("כניסה לחשבון הדגמה");
-            body.addView(demo, new LayoutParams(-1, dp(48)));
+            Button demo = ui.button("כניסה לחשבון הדגמה", "user", false);
+            demo.setMinimumHeight(dp(52));
+            body.addView(demo, spaced(10));
             demo.setOnClickListener(v -> showDemoSignIn());
         }
 
-        Button privacy = button("מדיניות הפרטיות");
-        body.addView(privacy, new LayoutParams(-1, dp(48)));
-        privacy.setOnClickListener(v -> {
+        addSection(body, "פרטיות ונתונים");
+        pages.action(body, "מדיניות הפרטיות", "info", () -> {
             if (!BridgeClient.PRIVATE_PREVIEW) { openAccountPage("/api/privacy"); return; }
             new AlertDialog.Builder(getContext()).setTitle("פרטיות בגרסת הבדיקה")
                     .setMessage("תמלול חי שולח שמע ל-ElevenLabs וטקסט לבדיקה ב-Gemini. במקרה הצורך ההקלטה המלאה נשלחת לתמלול. עריכה ותרגום רגיל משתמשים ב-OpenAI. תרגום מהיר שולח טקסט ל-Qwen. תרגום במכשיר משתמש במודלים מקומיים לאחר הורדה. שרת הבדיקה אינו שומר היסטוריה. הטיוטות וההקלטות נשמרות במכשיר.")
                     .setPositiveButton("סגירה", null).show();
         });
         Button deletion = button("בקשת מחיקת חשבון TypeBridge והנתונים שלו");
-        if (!BridgeClient.PRIVATE_PREVIEW) body.addView(deletion, new LayoutParams(-1, dp(48)));
+        deletion.setTextColor(ui.dark ? 0xFFFFA6BE : BridgeUi.CORAL);
+        deletion.setBackground(ui.touchSurface(Color.TRANSPARENT, 16));
+        deletion.setMinimumHeight(dp(52));
+        if (!BridgeClient.PRIVATE_PREVIEW) body.addView(deletion, spaced(8));
         deletion.setOnClickListener(v -> openAccountPage("/api/account-deletion"));
-
-        addSection(body,"חיבור למחשב");
-        Button scan=button("סריקת QR וחיבור ללא כבל"); body.addView(scan,new LayoutParams(-1,dp(52)));
-        scan.setOnClickListener(v->getContext().startActivity(new Intent(getContext(),PairActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-        if (client.hasActiveGuest()) {
-            Button discGuest = ui.button("ניתוק מחיבור אורח (" + client.guestHostName() + ")", null, false);
-            discGuest.setTextColor(Color.WHITE);
-            discGuest.setBackground(ui.surface(BridgeUi.CORAL, 18));
-            LayoutParams dgLp = new LayoutParams(-1, dp(48)); dgLp.topMargin = dp(10);
-            body.addView(discGuest, dgLp);
-            discGuest.setOnClickListener(v -> disconnectActiveGuest());
-        }
-        TextView connected=label(connectionStatus.getText().toString(),14,BridgeUi.ACCENT); body.addView(connected);
-        Button advanced=button("פרטי חיבור מתקדמים"); LayoutParams space=new LayoutParams(-1,dp(48)); space.topMargin=dp(12); body.addView(advanced,space);
-        LinearLayout connection=ui.column(); connection.setVisibility(GONE);
-        advanced.setOnClickListener(v->connection.setVisibility(connection.getVisibility()==GONE?VISIBLE:GONE)); body.addView(connection);
-        EditText url=ui.field("כתובת השרת",1); url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI); url.setTextDirection(TEXT_DIRECTION_LTR); url.setText(client.url()); connection.addView(url);
-        EditText token=ui.field("קוד חיבור",1); token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD); token.setTextDirection(TEXT_DIRECTION_LTR); if (!client.usingPreview()) token.setText(client.token()); connection.addView(token);
-        Button connect=button("שמירה ובדיקת חיבור"); connection.addView(connect,new LayoutParams(-1,dp(48)));
-        connect.setOnClickListener(v->{
-            try { client.save(url.getText().toString().trim(),token.getText().toString().trim()); connected.setText("החיבור נשמר. בודק את המחשב…"); }
-            catch(RuntimeException error) { connected.setText("יש להזין כתובת תקינה וקוד חיבור."); }
-        });
-        Button ime=button("מקלדת TypeBridge, הכתבה צפה והרשאות"); body.addView(ime,space);
-        ime.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("מקלדת, הכתבה צפה והרשאות")
-            .setItems(new String[]{"הרשאת מיקרופון","1. הפעלת מקלדת TypeBridge","2. בחירת מקלדת TypeBridge","3. הפעלת כפתור הכתבה צף בכל מקלדת (נגישות)"},(d,index)->{
-                if(index==0) requestPermission.run();
-                else if(index==1) getContext().startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                else if(index==2) ((InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker();
-                else showAccessibilityDisclosure();
-            }).show());
-        TextView version=label("TypeBridge " + BuildConfig.VERSION_NAME,11,BridgeUi.MUTED); version.setGravity(Gravity.CENTER); version.setPadding(0,dp(20),0,0); body.addView(version);
-        ScrollView scroll=new ScrollView(getContext()); scroll.setFillViewport(true); scroll.addView(body); settingsDialog.setContentView(scroll);
-        Window window=settingsDialog.getWindow();
-        if(window!=null) {
-            window.setBackgroundDrawableResource(android.R.color.transparent); window.setGravity(Gravity.BOTTOM);
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
-        settingsDialog.show();
-        if(window!=null) {
-            window.getDecorView().setPadding(0,dp(24),0,0);
-            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
     }
+
     private void openAccountPage(String path) {
         Uri origin = Uri.parse(client.cloudUrl());
         if (!"https".equalsIgnoreCase(origin.getScheme()) || origin.getHost() == null || origin.getUserInfo() != null) {
@@ -1930,39 +2420,70 @@ final class VoicePanel extends LinearLayout {
     }
 
     private void renderModelOptions() {
-        if (modelSection == null) return;
-        modelSection.removeAllViews();
-        if (!client.isSignedInCloud() || client.isDemoAccount() || modelSettings == null
-                || !modelSettings.optBoolean("connected")) return;
-        addSection(modelSection, "מודל תרגום ומהירות (OpenAI / Vercel Gateway)");
-        if (modelOptions == null) {
-            String message = loadingModelOptions ? "טוען אפשרויות מהענן…" : "האפשרויות אינן זמינות. פתחו שוב את ההגדרות כדי לנסות שנית.";
-            modelSection.addView(label(message, 13, BridgeUi.MUTED));
-            return;
+        if (modelDetail == null || !(settingsDialog instanceof SettingsSheet pages)) return;
+        boolean signedIn = client.isSignedInCloud() && !client.isDemoAccount();
+        boolean connected = signedIn && modelSettings != null && modelSettings.optBoolean("connected");
+        String reason = null;
+        if (!signedIn) {
+            if (client.isDemoAccount()) reason = "בחשבון הדגמה אי אפשר לשנות את הגדרות המודל.";
+            else if ("preview".equals(BuildConfig.BUILD_TYPE) && client.cloudUrl().equals("https://preview.invalid"))
+                reason = "הגרסה הזאת נועדה לבדיקה מקומית. שינוי ההגדרות דורש חיבור לחשבון ענן עם ספק פעיל.";
+            else reason = "כדי לבחור מודל, רמת חשיבה ומהירות יש להתחבר לחשבון ענן עם ספק פעיל.";
+        } else if (!connected) {
+            reason = modelSettings == null ? "ממתינים להגדרות הספק מהחשבון."
+                    : "יש לחבר ספק בחשבון וענן כדי לערוך את ההגדרות.";
+        } else if (modelOptions == null) {
+            reason = loadingModelOptions ? "טוען אפשרויות מהענן…"
+                    : "האפשרויות אינן זמינות. אפשר לפתוח שוב את ההגדרות כדי לנסות שנית.";
         }
-        addModelOption("מודל תרגום וליטוש", "translationModel", modelOptions.models);
-        addModelOption("מאמץ חשיבה בתרגום", "translationEffort", modelOptions.efforts);
-        addModelOption("מהירות עיבוד", "translationSpeed", modelOptions.speeds);
+        // The account page and shortcut share the same catalog and saved values.
+        modelDetail.removeAllViews();
+        renderModelCard(pages, modelDetail, reason);
+        if (modelSection != null) {
+            modelSection.removeAllViews();
+            if (connected) {
+                addSection(modelSection, "מודל תרגום ומהירות (OpenAI / Vercel Gateway)");
+                renderModelCard(pages, modelSection, reason);
+            }
+        }
     }
 
-    private void addModelOption(String title, String field, Map<String, String> options) {
-        if (options.isEmpty()) return;
+    private void renderModelCard(SettingsSheet pages, LinearLayout body, String reason) {
+        LinearLayout card = pages.card();
+        ModelOptions available = reason == null ? modelOptions : null;
+        addModelOption(pages, card, "מודל תרגום וליטוש", "layers", "translationModel",
+                available == null ? null : available.models, "המודל לעיבוד הטקסט");
+        addModelOption(pages, card, "רמת חשיבה", "spark", "translationEffort",
+                available == null ? null : available.efforts, "מאמץ החשיבה של המודל בתרגום");
+        addModelOption(pages, card, "מהירות עיבוד", "waveform", "translationSpeed",
+                available == null ? null : available.speeds, "עדיפות ומהירות התגובה");
+        body.addView(card, spaced(8));
+        if (reason != null) {
+            TextView note = label(reason, 15, BridgeUi.MUTED);
+            note.setPadding(dp(6), dp(14), dp(6), dp(16));
+            body.addView(note);
+        } else card.setPadding(0, dp(2), 0, dp(2));
+    }
+
+    private void addModelOption(SettingsSheet pages, LinearLayout card, String title, String icon,
+            String field, Map<String, String> options, String explanation) {
+        if (options == null || options.isEmpty()) {
+            pages.modelRow(card, title, icon, options == null ? explanation : "אין אפשרויות זמינות", null);
+            return;
+        }
         String current = modelSettings.optString(field);
-        Button pick = button(title + ": " + current);
-        LayoutParams lp = new LayoutParams(-1, dp(46));
-        lp.bottomMargin = dp(6);
-        modelSection.addView(pick, lp);
-        pick.setOnClickListener(v -> {
-            List<String> values = new ArrayList<>(options.keySet());
-            String[] labels = options.values().toArray(new String[0]);
-            new AlertDialog.Builder(getContext())
-                    .setTitle(title)
-                    .setSingleChoiceItems(labels, values.indexOf(current), (dialog, which) -> {
-                        dialog.dismiss();
-                        saveModelSetting(field, values.get(which));
-                    })
-                    .setNegativeButton("ביטול", null)
-                    .show();
+        String shown = options.getOrDefault(current, current.isEmpty() ? "בחירה" : current);
+        pages.modelRow(card, title, icon, shown, () -> {
+            PanelSheet sheet = choicePage(title);
+            LinearLayout cardOptions = sheet.choiceCard();
+            for (Map.Entry<String, String> entry : options.entrySet()) {
+                String value = entry.getKey();
+                sheet.option(cardOptions, entry.getValue(), "", icon, current.equals(value),
+                        () -> saveModelSetting(field, value));
+            }
+            sheet.scroll.addView(cardOptions);
+            sheet.show();
+
         });
     }
 

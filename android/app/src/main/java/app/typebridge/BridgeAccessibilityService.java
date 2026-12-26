@@ -879,14 +879,14 @@ public final class BridgeAccessibilityService extends AccessibilityService {
             micIconView.setVisibility(View.GONE);
             levelBars.setColors(pal.actionKeyFg, pal.actionKeyFg);
             levelBars.setVisibility(View.VISIBLE);
-            cancelIconView.setImageDrawable(new BridgeUi.Icon("close", pal.actionKeyFg));
+            cancelIconView.setImageDrawable(ui.materialIcon("close", pal.actionKeyFg));
             cancelIconView.setVisibility(View.VISIBLE);
             labelView.setTextColor(pal.actionKeyFg);
             labelView.setText("0:00 · הדבק");
         } else if (busy) {
             bg.setColor(pal.cardBg);
             bg.setStroke(Math.max(1, Math.round(1f * density)), pal.cardStroke);
-            micIconView.setImageDrawable(new BridgeUi.Icon("spark", pal.actionKeyBg));
+            micIconView.setImageDrawable(ui.materialIcon("spark", pal.actionKeyBg));
             micIconView.setVisibility(View.VISIBLE);
             levelBars.setVisibility(View.GONE);
             cancelIconView.setVisibility(View.GONE);
@@ -895,7 +895,7 @@ public final class BridgeAccessibilityService extends AccessibilityService {
         } else {
             bg.setColor(pal.cardBg);
             bg.setStroke(Math.max(1, Math.round(1f * density)), pal.cardStroke);
-            micIconView.setImageDrawable(new BridgeUi.Icon("mic", pal.actionKeyBg));
+            micIconView.setImageDrawable(ui.materialIcon("mic", pal.actionKeyBg));
             micIconView.setVisibility(View.VISIBLE);
             levelBars.setVisibility(View.GONE);
             cancelIconView.setVisibility(View.GONE);

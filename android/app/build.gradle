@@ -76,7 +76,7 @@ dependencies {
 
 def prepareLicenseAssets = tasks.register('prepareLicenseAssets', Copy) {
     from('../../LICENSE')
-    from('../../licenses') { include 'Heebo.txt', 'ZXing-Android.txt', 'Material-Icons.txt', 'Pinyin.txt', 'Android-Preview.txt' }
+    from('../../licenses') { include 'Heebo.txt', 'Manrope.txt', 'ZXing-Android.txt', 'Material-Icons.txt', 'Pinyin.txt', 'Android-Preview.txt' }
     into(layout.buildDirectory.dir('generated/licenseAssets'))
 }
 tasks.named('preBuild').configure { dependsOn(prepareLicenseAssets) }

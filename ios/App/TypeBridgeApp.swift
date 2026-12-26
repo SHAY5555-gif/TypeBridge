@@ -10,7 +10,7 @@ struct TypeBridgeApp: App {
         WindowGroup {
             StudioView(model: studio)
                 .environment(\.layoutDirection, .rightToLeft)
-                .tint(Color(red: 0.043, green: 0.341, blue: 0.816))
+                .tint(StudioPalette.accent)
                 .onAppear { studio.load() }
                 .onChange(of: phase) { value in
                     if value == .background { studio.stop(process: false) }
@@ -27,7 +27,9 @@ private enum Panel: String, Identifiable { case settings, history; var id: Strin
 
 struct StudioView: View {
     @ObservedObject var model: Studio
+    @Environment(\.colorScheme) private var systemScheme
     @State private var panel: Panel?
+    @State private var historyQuery = ""
     @State private var invitation = ""
     @State private var releaseDelivery = false
     @State private var discardRecording = false
@@ -39,29 +41,38 @@ struct StudioView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Button { panel = .settings } label: { Label(model.connection?.name ?? "חיבור למחשב", systemImage: "desktopcomputer") }
-                        .buttonStyle(.bordered).disabled(model.locked)
-                    if model.connection == nil {
-                        Text("כדי להדביק במחשב, פתחו בו את TypeBridge ובחרו בחיבור טלפון. סרקו כאן את קוד ה-QR שמופיע במחשב.").font(.callout).foregroundStyle(.secondary)
+                VStack(spacing: 16) {
+                    header
+                    connection
+                    recordControls
+                    if model.busy { ProgressView() }
+                    if !model.status.isEmpty {
+                        Text(model.status)
+                            .font(.callout).foregroundStyle(StudioPalette.muted)
+                            .accessibilityIdentifier("studio-status")
                     }
                     selectionControls
                     draftEditor
-                    recordControls
                     draftActions
-                    if model.busy { ProgressView() }
-                    if !model.status.isEmpty { Text(model.status).font(.callout).foregroundStyle(.secondary).accessibilityIdentifier("studio-status") }
-                }.padding(20).frame(maxWidth: 620)
-            }
-            .background(Color(uiColor: .systemGroupedBackground)).navigationTitle("TypeBridge")
-            .toolbar {
-                ToolbarItemGroup(placement: .navigationBarTrailing) {
-                    Button { panel = .history } label: { Image(systemName: "clock.arrow.circlepath") }.accessibilityLabel("היסטוריה")
-                    Button { panel = .settings } label: { Image(systemName: "gearshape") }.accessibilityLabel("הגדרות")
                 }
-                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("סיום") { writing = false } }
+                .padding(.horizontal, 21)
+                .padding(.vertical, 12)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .foregroundStyle(StudioPalette.text)
+            .background(LinearGradient(colors: [StudioPalette.top, StudioPalette.canvas, StudioPalette.canvas],
+                                       startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("סיום") { writing = false }
+                }
             }
         }
+        .environment(\.colorScheme, model.recording ? .dark : systemScheme)
         .onChange(of: model.book.draft) { _ in model.persist() }
         .onChange(of: model.book.options.mode) { _ in model.persist() }
         .onChange(of: model.book.options.language) { _ in model.persist() }
@@ -84,18 +95,7 @@ struct StudioView: View {
         .sheet(item: $panel) { item in
             NavigationStack {
                 if item == .settings { ConnectionView(model: model, raw: $invitation, languages: languages) }
-                else {
-                    List {
-                        if model.book.entries.isEmpty { Text("ההיסטוריה ריקה") }
-                        ForEach(model.book.entries) { entry in
-                            Button {
-                                model.run { try model.archive(); model.book.draft = entry.text; try model.save(); panel = nil }
-                            } label: {
-                                VStack(alignment: .leading) { Text(entry.text).lineLimit(3); Text(entry.date.formatted()).font(.caption).foregroundStyle(.secondary) }
-                            }.disabled(model.locked || pending)
-                        }
-                    }.navigationTitle("היסטוריה")
-                }
+                else { history }
             }.environment(\.layoutDirection, .rightToLeft)
         }
         .onOpenURL { url in
@@ -113,12 +113,123 @@ struct StudioView: View {
         }
     }
 
-    @ViewBuilder private var selectionControls: some View {
-        HStack {
+    private var header: some View {
+        HStack(spacing: 9) {
+            Image("Cobalt")
+                .resizable().frame(width: 35, height: 35)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
+            Text("TypeBridge")
+                .font(.system(.title2, design: .rounded, weight: .bold))
+                .minimumScaleFactor(0.7).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            StudioIconButton(icon: "history", label: "היסטוריה") { historyQuery = ""; panel = .history }
+            StudioIconButton(icon: "settings", label: "הגדרות") { panel = .settings }
+        }
+    }
+
+    private var connection: some View {
+        Button { panel = .settings } label: {
+            HStack(spacing: 8) {
+                StudioIcon("computer", size: 17)
+                Text(model.connection?.name ?? "חיבור למחשב").lineLimit(1)
+                StudioIcon("chevron-down", size: 13)
+            }.studioChip(active: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .disabled(model.locked)
+    }
+
+    private var history: some View {
+        let matches = model.book.entries.filter {
+            historyQuery.isEmpty || $0.text.localizedCaseInsensitiveContains(historyQuery)
+        }
+        return ScrollView {
+            LazyVStack(spacing: 12) {
+                if matches.isEmpty {
+                    Text(historyQuery.isEmpty ? "ההיסטוריה ריקה" : "לא נמצאו תמלולים מתאימים")
+                        .foregroundStyle(StudioPalette.muted)
+                }
+                ForEach(matches) { entry in
+                    Button {
+                        model.run { try model.archive(); model.book.draft = entry.text; try model.save(); panel = nil }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(spacing: 7) {
+                                StudioIcon("waveform", size: 18)
+                                Text(entry.inserted ? "הודבק" : "תמלול")
+                                Spacer()
+                                Text(entry.date.formatted()).foregroundStyle(StudioPalette.muted)
+                            }
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(StudioPalette.accent)
+                            Text(entry.text).lineLimit(3).multilineTextAlignment(.leading)
+                                .foregroundStyle(StudioPalette.text)
+                        }
+                        .studioCard()
+                    }
+                    .disabled(model.locked || pending)
+                }
+            }
+            .padding(20)
+        }
+        .background(StudioPalette.canvas.ignoresSafeArea())
+        .searchable(text: $historyQuery, prompt: "חיפוש בתמלולים")
+        .navigationTitle("היסטוריה")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                StudioIconButton(icon: "close", label: "סגירה") { panel = nil }
+            }
+        }
+    }
+
+    private var selectionControls: some View {
+        VStack(spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    languagePicker
+                    Spacer()
+                    Divider().frame(height: 22)
+                    Spacer()
+                    modePicker
+                }
+                VStack(alignment: .leading, spacing: 4) { languagePicker; modePicker }
+            }
+            .disabled(model.locked)
+            Picker("מנוע תמלול", selection: $model.book.options.engine) {
+                Text("תמלול במכשיר באמצעות Apple").tag("local")
+                Text("ElevenLabs Scribe v3").tag("elevenlabs")
+                Text("Gemini").tag("gemini")
+                Text("Qwen ASR").tag("qwen")
+            }
+            .font(.subheadline).tint(StudioPalette.muted)
+            .disabled(model.locked || model.book.recording != nil)
+            if model.book.options.mode == "translate" {
+                Picker("שפת התרגום", selection: $model.book.options.target) {
+                    ForEach(languages, id: \.0) { Text($0.1).tag($0.0) }
+                }
+                .disabled(model.locked)
+            }
+        }
+        .pickerStyle(.menu)
+        .frame(maxWidth: .infinity)
+        .studioCard(inset: 12)
+    }
+
+    private var languagePicker: some View {
+        HStack(spacing: 3) {
+            StudioIcon("globe", size: 18).foregroundStyle(StudioPalette.accent)
             Picker("שפת הדיבור", selection: $model.book.options.language) {
                 Text("זיהוי אוטומטי").tag("auto")
                 ForEach(languages, id: \.0) { Text($0.1).tag($0.0) }
             }
+        }.tint(StudioPalette.text)
+    }
+
+    private var modePicker: some View {
+        HStack(spacing: 3) {
+            StudioIcon("text", size: 18).foregroundStyle(StudioPalette.accent)
             Picker("פעולה", selection: $model.book.options.mode) {
                 Text("תמלול").tag("dictation")
                 if model.book.options.engine != "local" {
@@ -126,85 +237,122 @@ struct StudioView: View {
                     Text("תמלול וליטוש").tag("polish")
                 }
             }
-            Spacer()
-        }.disabled(model.locked)
-        Picker("מנוע תמלול", selection: $model.book.options.engine) {
-            Text("Apple במכשיר").tag("local")
-            Text("ElevenLabs Scribe v3").tag("elevenlabs")
-            Text("Gemini").tag("gemini"); Text("Qwen ASR").tag("qwen")
-        }.disabled(model.locked || model.book.recording != nil)
-        if model.book.options.mode == "translate" { targetPicker }
+        }.tint(StudioPalette.text)
     }
 
-    @ViewBuilder private var draftEditor: some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private var draftEditor: some View {
+        VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text("טיוטה").font(.headline)
+                Text("טיוטה").font(.title3.bold())
                 Spacer()
                 if !model.book.draft.isEmpty {
-                    Button { UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: model.book.draft]], options: [.localOnly: true]); model.status = "הועתק" } label: { Image(systemName: "doc.on.doc") }
-                        .accessibilityLabel("העתקה")
+                    Button {
+                        UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: model.book.draft]], options: [.localOnly: true])
+                        model.status = "הועתק"
+                    } label: {
+                        StudioIcon("copy", size: 19).foregroundStyle(StudioPalette.muted)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.accessibilityLabel("העתקה")
                 }
             }
+            Divider()
             ZStack(alignment: .topLeading) {
                 if model.book.draft.isEmpty {
-                    Text("אפשר להקליט או לכתוב כאן").foregroundStyle(.secondary).padding(.top, 9).padding(.horizontal, 5)
+                    Text("אפשר להקליט או לכתוב כאן").foregroundStyle(StudioPalette.muted)
+                        .padding(.top, 9).padding(.horizontal, 5)
                 }
-                TextEditor(text: $model.book.draft).scrollContentBackground(.hidden)
-                    .frame(minHeight: 140).focused($writing).accessibilityLabel("טקסט הטיוטה")
+                TextEditor(text: $model.book.draft)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 134)
+                    .focused($writing)
+                    .accessibilityLabel("טקסט הטיוטה")
                     .disabled(model.locked || pending)
+            }.font(.body).lineSpacing(5)
+            if !model.book.draft.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack { transformActions; Spacer(); wordCount }
+                    VStack(alignment: .leading) { transformActions; wordCount }
+                }
+                .disabled(model.locked || pending)
+                if !model.book.undo.isEmpty {
+                    Button {
+                        model.book.draft = model.book.undo
+                        model.book.undo = ""
+                        model.persist()
+                    } label: {
+                        HStack { StudioIcon("undo", size: 17); Text("ביטול עריכה") }.studioChip()
+                    }
+                    .disabled(model.locked || pending)
+                }
             }
-        }.padding().background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        }
+        .studioCard()
+    }
+
+    private var wordCount: some View {
+        Text("\(model.book.draft.split(whereSeparator: { $0.isWhitespace }).count) מילים")
+            .font(.footnote).foregroundStyle(StudioPalette.muted)
+    }
+
+    private var transformActions: some View {
+        HStack(spacing: 8) {
+            Button { requestProcessing("polish") } label: {
+                HStack(spacing: 6) { StudioIcon("spark", size: 18); Text("ליטוש") }.studioChip(active: true)
+            }
+            Button { requestProcessing("translate") } label: {
+                HStack(spacing: 6) { StudioIcon("translate", size: 18); Text("תרגום") }.studioChip()
+            }
+        }
     }
 
     @ViewBuilder private var recordControls: some View {
-        if model.recording {
-            ProgressView(value: model.level).accessibilityLabel("עוצמת קול")
-            Text(String(format: "%02d:%02d", model.elapsed / 60, model.elapsed % 60)).monospacedDigit()
-        }
         if model.recording || model.book.recording == nil {
-            Button {
+            RecordingControl(recording: model.recording, elapsed: model.elapsed, level: model.level) {
                 writing = false
                 if model.recording { model.stop(process: true) }
                 else if model.book.options.engine == "local" { model.run { try await model.start() } }
                 else { requestProcessing("record") }
-            } label: { Label(model.recording ? "עצירה ותמלול" : "הקלטה", systemImage: model.recording ? "stop.fill" : "mic.fill").frame(maxWidth: .infinity) }
-            .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.busy || !model.ready || pending)
+            }
+            .disabled(model.busy || !model.ready || pending)
         } else {
-            HStack {
+            VStack(spacing: 12) {
                 Button("תמלול ההקלטה השמורה") { model.run { try await model.transcribe() } }
-                Spacer()
                 Button("ויתור על ההקלטה", role: .destructive) { discardRecording = true }
-            }.disabled(model.locked)
+            }.disabled(model.locked).studioCard()
         }
     }
 
     @ViewBuilder private var draftActions: some View {
-        if !model.book.draft.isEmpty {
-            HStack {
-                Button("ליטוש") { requestProcessing("polish") }
-                Button("תרגום") { requestProcessing("translate") }
-                if !model.book.undo.isEmpty {
-                    Button("ביטול עריכה") { model.book.draft = model.book.undo; model.book.undo = ""; model.persist() }
+        if model.connection == nil {
+            Button { panel = .settings } label: {
+                HStack(spacing: 8) {
+                    StudioIcon("qr", size: 24).foregroundStyle(StudioPalette.accent)
+                    Text("כדי להדביק במחשב, פתחו בו את TypeBridge ובחרו בחיבור טלפון. סרקו כאן את קוד ה-QR שמופיע במחשב.")
+                        .font(.subheadline).multilineTextAlignment(.leading)
+                        .foregroundStyle(StudioPalette.muted)
                 }
-            }.buttonStyle(.bordered).disabled(model.locked || pending)
-            if model.connection != nil {
-                Button { model.run { try await model.sendOrCheck() } } label: {
-                    Label(pending ? "בדיקת אישור הדבקה" : "הדבקה במחשב", systemImage: "arrow.up.forward.square").frame(maxWidth: .infinity)
-                }.buttonStyle(.borderedProminent).tint(.primary).controlSize(.large).disabled(model.locked)
-            }
-            if pending { Button("שחרור הטיוטה לעריכה") { releaseDelivery = true }.disabled(model.locked) }
-            HStack {
-                Text("\(model.book.draft.split(whereSeparator: { $0.isWhitespace }).count) מילים").foregroundStyle(.secondary)
-                Spacer()
-                Button("תמלול חדש") { model.run { try model.archive() } }
+                .padding(14).background(StudioPalette.tint, in: RoundedRectangle(cornerRadius: 18))
+            }.disabled(model.locked)
+        } else if !model.book.draft.isEmpty {
+            Button { model.run { try await model.sendOrCheck() } } label: {
+                HStack {
+                    StudioIcon("send", size: 22)
+                    Text(pending ? "בדיקת אישור הדבקה" : "הדבקה במחשב").font(.headline)
+                }
+                .foregroundStyle(StudioPalette.canvas)
+                .frame(maxWidth: .infinity, minHeight: 59)
+                .background(StudioPalette.text, in: RoundedRectangle(cornerRadius: 20))
+            }.disabled(model.locked)
+        }
+        if pending { Button("שחרור הטיוטה לעריכה") { releaseDelivery = true }.disabled(model.locked) }
+        if !model.book.draft.isEmpty {
+            Button { model.run { try model.archive() } } label: {
+                HStack { StudioIcon("plus", size: 17); Text("תמלול חדש").font(.callout.weight(.medium)) }
+                    .foregroundStyle(StudioPalette.accent).frame(minHeight: 44)
             }.disabled(model.locked || pending)
         }
     }
 
-    private var targetPicker: some View {
-        Picker("שפת התרגום", selection: $model.book.options.target) { ForEach(languages, id: \.0) { Text($0.1).tag($0.0) } }.disabled(model.locked)
-    }
     private func requestProcessing(_ action: String) {
         guard model.connection != nil else { panel = .settings; return }
         processingAction = action
@@ -232,36 +380,72 @@ struct ConnectionView: View {
 
     var body: some View {
         Form {
-            Section("חיבורים") {
-                ForEach(model.connections) { connection in
-                    Button { model.choose(connection.id) } label: {
-                        HStack { Text(connection.name); Spacer(); if connection.id == model.book.selected { Image(systemName: "checkmark") } }
+            if !model.connections.isEmpty {
+                Section("חיבורים") {
+                    ForEach(model.connections) { connection in
+                        Button { model.choose(connection.id) } label: {
+                            HStack(spacing: 12) {
+                                StudioBadge(name: "computer")
+                                Text(connection.name).foregroundStyle(StudioPalette.text)
+                                Spacer()
+                                if connection.id == model.book.selected { StudioIcon("check") }
+                            }
+                        }
+                        .accessibilityAddTraits(connection.id == model.book.selected ? .isSelected : [])
+                    }
+                    if model.connection != nil {
+                        Button("ניתוק החיבור הנבחר", role: .destructive) { model.run { try await model.forget() } }
                     }
                 }
-                if model.connection != nil { Button("ניתוק החיבור הנבחר", role: .destructive) { model.run { try await model.forget() } } }
+                .listRowBackground(StudioPalette.card)
             }
             Section("חיבור בהזמנה מהמחשב") {
+                if model.connections.isEmpty {
+                    HStack(spacing: 8) {
+                        Text("פתחו את TypeBridge במחשב ובחרו בחיבור טלפון. כאן אפשר לסרוק את הקוד או להדביק את ההזמנה.")
+                            .font(.callout).foregroundStyle(StudioPalette.muted)
+                        Image("Pairing").resizable().scaledToFit().frame(width: 110).accessibilityHidden(true)
+                    }
+                    .padding(.vertical, 8)
+                }
                 if DataScannerViewController.isSupported {
-                    Button("סריקת קוד QR") {
+                    Button {
                         model.run {
                             guard await AVCaptureDevice.requestAccess(for: .video), DataScannerViewController.isAvailable else { throw BridgeError.message("המצלמה אינה זמינה. אפשר להדביק את הקוד.") }
                             scan = true
                         }
+                    } label: {
+                        HStack(spacing: 12) {
+                            StudioBadge(name: "qr", color: StudioPalette.violet)
+                            Text("סריקת קוד QR").foregroundStyle(StudioPalette.text)
+                        }
                     }
                 }
-                SecureField("הדבקת קוד הזמנה", text: $raw).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .accessibilityLabel("קוד הזמנה")
-                    .focused($enteringInvitation)
-                    .onChange(of: raw) { value in
-                        if invitationFailure?.input != value { invitationFailure = nil }
+                HStack(spacing: 12) {
+                    StudioBadge(name: "clipboard")
+                    invitationField
+                }
+                Picker(selection: $ttl) {
+                    Text("3 שעות").tag("3h")
+                    Text("24 שעות").tag("24h")
+                    Text("קבוע").tag("permanent")
+                } label: {
+                    HStack(spacing: 12) {
+                        StudioBadge(name: "clock", color: StudioPalette.amber)
+                        Text("משך חיבור אורח")
                     }
-                Picker("משך חיבור אורח", selection: $ttl) { Text("3 שעות").tag("3h"); Text("24 שעות").tag("24h"); Text("קבוע").tag("permanent") }
+                }
                 Button("בדיקת ההזמנה") { inspect() }.disabled(raw.isEmpty)
                 if let failure = invitationFailure, failure.input == raw {
                     Text(failure.message).foregroundStyle(.secondary).accessibilityIdentifier("pair-invitation-error")
                 }
             }
-            Section("שרת פרטי") {
+            .listRowBackground(StudioPalette.card)
+            Section {
+                HStack(spacing: 12) {
+                    StudioBadge(name: "server", color: StudioPalette.muted)
+                    Text("שרת פרטי").font(.headline)
+                }
                 TextField("https://", text: $server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .accessibilityLabel("כתובת השרת הפרטי")
                     .focused($manualField, equals: .server)
@@ -275,25 +459,55 @@ struct ConnectionView: View {
                     Text(manualError).foregroundStyle(.secondary).accessibilityIdentifier("manual-connection-error")
                 }
             }
+            .listRowBackground(StudioPalette.card)
             Section("תמלול") {
-                Picker("מנוע", selection: $model.book.options.engine) {
+                Picker(selection: $model.book.options.engine) {
                     Text("ElevenLabs Scribe v3").tag("elevenlabs"); Text("Gemini").tag("gemini")
                     Text("Qwen ASR").tag("qwen"); Text("במכשיר (Apple)").tag("local")
-                }.onChange(of: model.book.options.engine) { value in
+                } label: {
+                    HStack(spacing: 12) {
+                        StudioBadge(name: "layers")
+                        Text("מנוע תמלול")
+                    }
+                }
+                .onChange(of: model.book.options.engine) { value in
                     if value == "local" { model.book.options.mode = "dictation" }
                     model.persist()
                 }
-                Picker("שפת התרגום", selection: $model.book.options.target) { ForEach(languages, id: \.0) { Text($0.1).tag($0.0) } }
+                Picker(selection: $model.book.options.target) {
+                    ForEach(languages, id: \.0) { Text($0.1).tag($0.0) }
+                } label: {
+                    HStack(spacing: 12) {
+                        StudioBadge(name: "translate", color: StudioPalette.violet)
+                        Text("שפת התרגום")
+                    }
+                }
             }
-            Section("פרטיות") {
+            .listRowBackground(StudioPalette.card)
+            Section {
+                HStack {
+                    StudioIcon("shield").foregroundStyle(StudioPalette.accent)
+                    Text("פרטיות").font(.headline)
+                }
+                .listRowSeparator(.hidden)
                 Text("בתמלול במכשיר ההקלטה מעובדת באייפון. בשאר המנועים היא נשלחת לחיבור שנבחר ולספקי העיבוד שהוגדרו בו. הטיוטה נשארת זמינה לעריכה לפני הדבקה.")
+                    .font(.callout).foregroundStyle(StudioPalette.muted)
                 Link("מדיניות פרטיות", destination: URL(string: Bridge.cloud + "/iphone.html#privacy")!)
-
             }
+            .listRowBackground(StudioPalette.tint)
             if !model.status.isEmpty { Text(model.status).foregroundStyle(.secondary) }
         }
         .disabled(model.locked || model.book.delivery != nil)
-        .navigationTitle("הגדרות").toolbar { Button("סיום") { dismiss() } }
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(StudioPalette.canvas.ignoresSafeArea())
+        .tint(StudioPalette.accent)
+        .navigationTitle("הגדרות")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                StudioIconButton(icon: "close", label: "סיום") { dismiss() }
+            }
+        }
         .sheet(isPresented: $scan) { ScannerView { value in raw = value; scan = false; inspect(value) } }
         .confirmationDialog("חיבור אל " + ((qr?["relay"] ?? qr?["cloudUrl"]) as? String ?? ""), isPresented: $confirmPair, titleVisibility: .visible) {
             Button("אישור חיבור") {
@@ -310,6 +524,18 @@ struct ConnectionView: View {
             }
         }
     }
+
+    private var invitationField: some View {
+        SecureField("הדבקת קוד הזמנה", text: $raw)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .accessibilityLabel("קוד הזמנה")
+            .focused($enteringInvitation)
+            .onChange(of: raw) { value in
+                if invitationFailure?.input != value { invitationFailure = nil }
+            }
+    }
+
     private func inspect(_ scannedInput: String? = nil) {
         let input = scannedInput ?? raw
         enteringInvitation = false

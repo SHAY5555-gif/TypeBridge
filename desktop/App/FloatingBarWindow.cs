@@ -53,7 +53,7 @@ public sealed class FloatingBarWindow : Window
     private string processingMessage = "מתמלל הקלטה…";
     private readonly Grid feedbackPanel;
 
-    private readonly Ellipse statusDot;
+    private readonly Rectangle idleHandle;
     private readonly Rectangle[] waveformBars = new Rectangle[DesktopAudioRecorder.BarCount];
     private readonly TextBlock timerText;
     private readonly TextBlock livePreviewText;
@@ -61,7 +61,7 @@ public sealed class FloatingBarWindow : Window
     private readonly TextBlock recordingEngineText;
     private readonly TextBlock previewTitleText;
     private readonly TextBlock processingText;
-    private readonly Ellipse feedbackDot;
+    private readonly Path feedbackIcon;
     private readonly TextBlock feedbackText;
     private readonly Button retryButton;
     private readonly DispatcherTimer autoCollapseTimer;
@@ -128,21 +128,23 @@ public sealed class FloatingBarWindow : Window
 
         contentGrid = new Grid();
 
-        // 1. Wispr-style ultra-small collapsed micro-capsule (no lines)
+        // 1. Collapsed handle
         collapsedPanel = new Grid
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        statusDot = new Ellipse
+        idleHandle = new Rectangle
         {
-            Width = 4.5,
-            Height = 4.5,
+            Width = 19,
+            Height = 1.5,
+            RadiusX = 1,
+            RadiusY = 1,
             Fill = Indicator,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        collapsedPanel.Children.Add(statusDot);
+        collapsedPanel.Children.Add(idleHandle);
 
         // 2. Preview / Ctrl-held / Hover state
         previewPanel = new Grid { Visibility = Visibility.Collapsed };
@@ -150,13 +152,11 @@ public sealed class FloatingBarWindow : Window
         previewPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         previewPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var previewDot = new Ellipse
+        var microphone = new Border
         {
-            Width = 8,
-            Height = 8,
-            Fill = Indicator,
-            Margin = new Thickness(0, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center,
+            Width = 26, Height = 26, CornerRadius = new CornerRadius(13),
+            Background = PaperText, Margin = new Thickness(0, 0, 8, 0),
+            Child = Glyph("M8,6a4,4 0 0 1 8,0v5a4,4 0 0 1 -8,0Z M4.5,11a7.5,7.5 0 0 0 15,0 M12,19v3 M9,22h6", CapsuleBackground, 15),
         };
         previewTitleText = new TextBlock
         {
@@ -172,7 +172,8 @@ public sealed class FloatingBarWindow : Window
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var lensBtn = MakePillButton("עדשת מסך", ButtonFill, PaperText);
+        var lensBtn = MakePillButton("עדשת מסך", ButtonFill, PaperText,
+            "M3,8V5Q3,3 5,3H8 M16,3H19Q21,3 21,5V8 M21,16V19Q21,21 19,21H16 M8,21H5Q3,21 3,19V16 M7,11A4,4 0 1 1 15,11A4,4 0 1 1 7,11 M14,14L17,17");
         lensBtn.Margin = new Thickness(0, 0, 5, 0);
         lensBtn.Click += (_, e) =>
         {
@@ -187,10 +188,10 @@ public sealed class FloatingBarWindow : Window
         };
         previewActions.Children.Add(lensBtn);
         previewActions.Children.Add(openWindowBtn);
-        Grid.SetColumn(previewDot, 0);
+        Grid.SetColumn(microphone, 0);
         Grid.SetColumn(previewTitleText, 1);
         Grid.SetColumn(previewActions, 2);
-        previewPanel.Children.Add(previewDot);
+        previewPanel.Children.Add(microphone);
         previewPanel.Children.Add(previewTitleText);
         previewPanel.Children.Add(previewActions);
 
@@ -305,14 +306,14 @@ public sealed class FloatingBarWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 0, 0),
         };
-        var cancelBtn = MakePillButton("ביטול", SecondaryButtonBg, MutedLight);
+        var cancelBtn = MakePillButton("ביטול", SecondaryButtonBg, PaperText, "M6,6L18,18 M18,6L6,18");
         cancelBtn.Margin = new Thickness(0, 0, 5, 0);
         cancelBtn.Click += (_, e) =>
         {
             e.Handled = true;
             CancelRecordingRequested?.Invoke();
         };
-        var stopBtn = MakePillButton("סיום", ButtonFill, PaperText);
+        var stopBtn = MakePillButton("סיום", PaperText, CapsuleBackground, "M6,6H18V18H6Z", filled: true);
         stopBtn.Click += (_, e) =>
         {
             e.Handled = true;
@@ -335,14 +336,9 @@ public sealed class FloatingBarWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        processingPanel.Children.Add(new Ellipse
-        {
-            Width = 9,
-            Height = 9,
-            Fill = Indicator,
-            Margin = new Thickness(0, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        var wave = Glyph("M3,10V14 M7,6V18 M11,2V22 M15,7V17 M19,5V19 M23,10V14", PaperText, 18);
+        wave.Margin = new Thickness(0, 0, 9, 0);
+        processingPanel.Children.Add(wave);
         processingText = new TextBlock
         {
             Text = "מתמלל הקלטה…",
@@ -358,14 +354,8 @@ public sealed class FloatingBarWindow : Window
         feedbackPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         feedbackPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         feedbackPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        feedbackDot = new Ellipse
-        {
-            Width = 8,
-            Height = 8,
-            Fill = Indicator,
-            Margin = new Thickness(0, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        feedbackIcon = Glyph(CheckMark, PaperText, 18);
+        feedbackIcon.Margin = new Thickness(0, 0, 8, 0);
         feedbackText = new TextBlock
         {
             Text = "הודבק בחלון הפעיל",
@@ -382,10 +372,10 @@ public sealed class FloatingBarWindow : Window
             e.Handled = true;
             RetryLastRequested?.Invoke();
         };
-        Grid.SetColumn(feedbackDot, 0);
+        Grid.SetColumn(feedbackIcon, 0);
         Grid.SetColumn(feedbackText, 1);
         Grid.SetColumn(retryButton, 2);
-        feedbackPanel.Children.Add(feedbackDot);
+        feedbackPanel.Children.Add(feedbackIcon);
         feedbackPanel.Children.Add(feedbackText);
         feedbackPanel.Children.Add(retryButton);
 
@@ -571,7 +561,7 @@ public sealed class FloatingBarWindow : Window
 
     public void SetHealthIndicator(TrayVisualState state, string tooltip)
     {
-        statusDot.Fill = state switch
+        idleHandle.Fill = state switch
         {
             TrayVisualState.Problem => ProblemIndicator,
             TrayVisualState.Paused => WarningIndicator,
@@ -712,7 +702,7 @@ public sealed class FloatingBarWindow : Window
     public void ShowFeedback(string message, bool isError = false, bool allowRetry = false)
     {
         feedbackText.Text = message;
-        feedbackDot.Fill = isError ? ProblemIndicator : Indicator;
+        feedbackIcon.Data = Geometry.Parse(isError ? AttentionMark : CheckMark);
         retryButton.Visibility = allowRetry ? Visibility.Visible : Visibility.Collapsed;
         ApplyState(FloatingBarState.Feedback);
         EnsureVisibilityForActiveState();
@@ -850,8 +840,36 @@ public sealed class FloatingBarWindow : Window
         }
     }
 
-    private static Button MakePillButton(string label, Brush bg, Brush fg)
+    private const string Circle = "M2,12A10,10 0 1 1 22,12A10,10 0 1 1 2,12Z ";
+    private const string CheckMark = Circle + "M7.5,12L10.5,15L16.5,9";
+    private const string AttentionMark = Circle + "M12,6.5V13 M12,17V17.5";
+
+    private static Path Glyph(string path, Brush color, double size) => new()
     {
+        Data = Geometry.Parse(path),
+        Width = size, Height = size, Stretch = Stretch.Uniform,
+        Stroke = color, StrokeThickness = 1.55,
+        StrokeLineJoin = PenLineJoin.Round,
+        StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+        FlowDirection = FlowDirection.LeftToRight,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        IsHitTestVisible = false,
+    };
+
+    private static Button MakePillButton(string label, Brush bg, Brush fg, string glyph = null, bool filled = false)
+    {
+        object content = label;
+        if (glyph != null)
+        {
+            Path icon = Glyph(glyph, fg, filled ? 10 : 12);
+            if (filled) icon.Fill = fg;
+            icon.Margin = new Thickness(0, 0, 6, 0);
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(icon);
+            row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+            content = row;
+        }
         var borderFactory = new FrameworkElementFactory(typeof(Border));
         borderFactory.SetValue(Border.BackgroundProperty, bg);
         borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
@@ -861,9 +879,9 @@ public sealed class FloatingBarWindow : Window
         presenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
         borderFactory.AppendChild(presenter);
 
-        return new Button
+        var button = new Button
         {
-            Content = label,
+            Content = content,
             Foreground = fg,
             Background = bg,
             FontSize = 11.5,
@@ -873,6 +891,8 @@ public sealed class FloatingBarWindow : Window
             Focusable = false,
             Template = new ControlTemplate(typeof(Button)) { VisualTree = borderFactory },
         };
+        System.Windows.Automation.AutomationProperties.SetName(button, label);
+        return button;
     }
 
     private static SolidColorBrush Brush(string hex)
