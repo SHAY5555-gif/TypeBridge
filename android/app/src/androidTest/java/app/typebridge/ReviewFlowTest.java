@@ -38,6 +38,9 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
     private final AtomicInteger transcriptions = new AtomicInteger();
     private volatile byte[] lastTranscribedAudio;
     private volatile String lastPartId, fixtureDesktopName = "TEST-PC";
+    private volatile JSONObject modelFixture;
+    private final List<String> modelWrites = Collections.synchronizedList(new ArrayList<>());
+
     private static final String RECORDING_RESULT = "Long recording finished without a one-minute cutoff.";
     private volatile String lastSent = "";
     private volatile String sendState = "inserted", deliveryState = "inserted";
@@ -343,6 +346,99 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         assertEquals(oldId+"-part-2",restored.partId());
         assertTrue(restored.attempted);
     }
+    public void testDictationHeaderKeepsBrandLeftAndConnectionRight() throws Exception {
+        getInstrumentation().waitForIdleSync();
+        getInstrumentation().runOnMainSync(() -> {
+            View brand = view("TypeBridge"), connection = view("חיבור למחשב");
+            assertTrue(brand.isShown());
+            assertTrue(connection.isShown());
+            assertTrue(connection.isClickable());
+            assertSame(brand.getParent(), connection.getParent());
+            assertTrue(brand.getWidth() > 0 && brand.getRight() <= connection.getLeft());
+            ViewGroup header = (ViewGroup) brand.getParent();
+            for (int i = 0; i < header.getChildCount(); i++) {
+                View child = header.getChildAt(i);
+                if (child.isShown()) assertTrue(child == brand || child == connection);
+            }
+        });
+        click("חיבור למחשב");
+        clickDialogTextByDesc("סגירת החיבור");
+    }
+
+    public void testQuickChoicesRetainMultipleEnginesLanguagesAndWritingMode() throws Exception {
+        SharedPreferences prefs = context.getSharedPreferences("dictation-options", 0);
+        click("מנוע תמלול");
+        clickDialogText("Gemini Transcribe  ·  לא מוגדר במחשב");
+        clickDialogText("סיום");
+        assertTrue(prefs.getBoolean("provider-elevenlabs", false));
+        assertTrue(prefs.getBoolean("provider-gemini", false));
+        click("שפת הדיבור");
+        clickDialogTextByDesc("זיהוי אוטומטי  (Auto Detect)");
+        assertEquals("auto", LanguageCatalog.getSpokenLanguage(prefs));
+        click("מצב כתיבה");
+        clickDialogTextByDesc("ליטוש");
+        assertEquals(2, prefs.getInt("mode", -1));
+        click("מצב כתיבה");
+        clickDialogTextByDesc("תרגום");
+        typeInDialogField("חיפוש שפה, מדינה או קוד", "French");
+        clickDialogTextByDesc("צרפתית  (French)");
+        restart();
+        assertEquals(1, prefs.getInt("mode", -1));
+        assertEquals("fr", LanguageCatalog.getTargetLanguage(prefs));
+        assertEquals("auto", LanguageCatalog.getSpokenLanguage(prefs));
+        assertTrue(prefs.getBoolean("provider-gemini", false));
+        assertTrue(prefs.getBoolean("provider-elevenlabs", false));
+        click("מצב כתיבה");
+        clickDialogTextByDesc("תמלול");
+        assertEquals(0, prefs.getInt("mode", -1));
+    }
+
+    public void testTranslationModelReasoningAndSpeedSurviveReopening() throws Exception {
+        finishAndAwaitDraft();
+        modelFixture = new JSONObject().put("connected", true).put("translationModel", "one")
+                .put("translationEffort", "low").put("translationSpeed", "standard");
+        String origin = "http://127.0.0.1:" + server.getLocalPort();
+        context.getSharedPreferences("connection", 0).edit().clear()
+                .putString("cloudUrl", origin).putString("cloudToken", "local-fixture")
+                .putString("processingDestination", "cloud").commit();
+        launch();
+        click("הגדרות");
+        typeInDialogField("חיפוש בהגדרות", "רמת חשיבה");
+        clickDialogTextByDesc("מודל תרגום וליטוש");
+        checkModelSummary("מודל תרגום וליטוש", "Model One");
+        checkModelSummary("רמת חשיבה", "Low");
+        checkModelSummary("מהירות עיבוד", "Standard");
+        selectModelChoice("מודל תרגום וליטוש", "Model Two");
+        selectModelChoice("רמת חשיבה", "High");
+        selectModelChoice("מהירות עיבוד", "Priority");
+        assertEquals(Arrays.asList("translationModel=two", "translationEffort=high", "translationSpeed=fast"), modelWrites);
+        clickDialogTextByDesc("סגירת הגדרות");
+        restart();
+        click("הגדרות");
+        clickDialogTextByDesc("מודל תרגום וליטוש");
+        checkModelSummary("מודל תרגום וליטוש", "Model Two");
+        checkModelSummary("רמת חשיבה", "High");
+        checkModelSummary("מהירות עיבוד", "Priority");
+        screenshot("settings-model-options");
+        clickDialogTextByDesc("סגירת הגדרות");
+    }
+
+    private void checkModelSummary(String title, String label) throws Exception {
+        long deadline = android.os.SystemClock.elapsedRealtime() + 6000;
+        do {
+            AccessibilityNodeInfo item = dialogControl(title, false);
+            if (item.isEnabled() && !item.findAccessibilityNodeInfosByText(label).isEmpty()) return;
+            Thread.sleep(60);
+        } while (android.os.SystemClock.elapsedRealtime() < deadline);
+        fail("Missing enabled setting " + title + " with value " + label);
+    }
+
+    private void selectModelChoice(String title, String label) throws Exception {
+        clickDialogTextByDesc(title);
+        clickDialogText(label);
+        checkModelSummary(title, label);
+    }
+
     public void testEngineSelectorAndSettingsCheckboxesRemainEnabled() throws Exception {
         getInstrumentation().runOnMainSync(() -> {
             Button engine = (Button) view("מנוע תמלול");
@@ -588,6 +684,12 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
             Thread.sleep(1000);
             getInstrumentation().runOnMainSync(()->assertTrue(view("סיום הקלטה").isEnabled()));
         }
+        getInstrumentation().runOnMainSync(() -> {
+            View stop = view("סיום הקלטה");
+            Rect visible = new Rect();
+            assertTrue(stop.getGlobalVisibleRect(visible));
+            assertEquals("No clipping of the recording action", stop.getHeight(), visible.height());
+        });
         screenshot("recording-past-minute"); click("סיום הקלטה");
         awaitText(RECORDING_RESULT);
         assertTrue(transcriptions.get()>0); assertEquals(0,sends.get());
@@ -1012,6 +1114,11 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         click("תמלול חדש"); assertEquals("Keep this recoverable draft",text());
         assertEquals("invalid json",context.getSharedPreferences("draft",0).getString("history",""));
     }
+    private static JSONArray options(String a, String first, String b, String second) throws JSONException {
+        return new JSONArray().put(new JSONObject().put("value", a).put("label", first))
+                .put(new JSONObject().put("value", b).put("label", second));
+    }
+
     private void handle(Socket socket) throws Exception {
         try(socket) {
             InputStream in=socket.getInputStream(); ByteArrayOutputStream headerBytes=new ByteArrayOutputStream(); int next;
@@ -1024,6 +1131,17 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
             if(route.equals("/api/status")) {
                 reply=new JSONObject("{\"desktop\":{\"connected\":true,\"id\":\"desktop-ui-test\",\"name\":\"TEST-PC\"},\"providers\":[{\"id\":\"elevenlabs\",\"configured\":true},{\"id\":\"gemini\",\"configured\":false},{\"id\":\"qwen\",\"configured\":false}],\"judge\":{\"configured\":true}}");
                 reply.getJSONObject("desktop").put("name", fixtureDesktopName);
+                if (modelFixture != null) reply.put("providerKeys", new JSONObject().put("modelSettings", modelFixture));
+            } else if (modelFixture != null && route.equals("/api/model-options")) {
+                reply = new JSONObject()
+                        .put("translationModel", options("one", "Model One", "two", "Model Two"))
+                        .put("translationEffort", options("low", "Low", "high", "High"))
+                        .put("translationSpeed", options("standard", "Standard", "fast", "Priority"));
+            } else if (modelFixture != null && route.equals("/api/providers/keys") && body.length() == 1) {
+                String key = body.keys().next();
+                modelWrites.add(key + "=" + body.getString(key));
+                modelFixture.put(key, body.getString(key));
+                reply = new JSONObject().put("providerKeys", new JSONObject().put("modelSettings", modelFixture));
             } else if(route.equals("/api/rewrite")) {
                 Thread.sleep(250);
                 if(body.getString("text").startsWith("FAIL")) {status=502;reply=new JSONObject().put("error","REWRITE_FAILED");}

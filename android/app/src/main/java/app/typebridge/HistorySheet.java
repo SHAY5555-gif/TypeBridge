@@ -31,6 +31,7 @@ final class HistorySheet extends PanelSheet {
     private final List<JSONObject> entries = new ArrayList<>();
     private final List<JSONObject> visible = new ArrayList<>();
     private final Consumer<JSONObject> open;
+    private final ListView list;
     private final long today, yesterday;
 
     HistorySheet(BridgeUi ui, TranscriptHistory history, String message, Consumer<JSONObject> open) {
@@ -60,8 +61,9 @@ final class HistorySheet extends PanelSheet {
         search.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
         TextView empty = ui.text(entries.isEmpty() ? message : "לא נמצאו תמלולים מתאימים", 16, BridgeUi.MUTED);
         empty.setPadding(0, ui.dp(30), 0, 0);
-        frame.addView(empty);
-        ListView list = new ListView(ui.context);
+        empty.setGravity(Gravity.CENTER_HORIZONTAL);
+        frame.addView(empty, new LayoutParams(-1, 0, 1));
+        list = new ListView(ui.context);
         list.setDivider(null);
         list.setSelector(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
         list.setVerticalScrollBarEnabled(false);
@@ -94,6 +96,8 @@ final class HistorySheet extends PanelSheet {
         if (when >= yesterday) return "אתמול";
         return DateFormat.format("dd/MM/yyyy", when).toString();
     }
+
+    @Override void scrollToTop() { list.smoothScrollToPosition(0); }
 
     private final class Entries extends BaseAdapter {
         @Override public int getCount() { return visible.size(); }

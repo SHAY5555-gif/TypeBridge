@@ -1,19 +1,13 @@
 package app.typebridge;
 
-import android.app.AlertDialog;
-import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.text.Editable;
 import android.text.TextWatcher;
-import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -664,57 +658,26 @@ final class LanguageCatalog {
     }
 
     static void showPickerDialog(
-            Context context,
-            BridgeUi ui,
-            String titleText,
+            PanelSheet dialog,
             String currentSpec,
             boolean allowAuto,
             LanguageConsumer onSelected) {
-        LinearLayout root = ui.column();
-        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(14));
-        root.setBackgroundColor(ui.paper());
+        BridgeUi ui = dialog.ui;
+        EditText searchBox = dialog.searchField("חיפוש שפה, מדינה או קוד");
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, ui.dp(50));
+        searchLp.topMargin = ui.dp(12);
+        dialog.frame.addView(searchBox, 1, searchLp);
 
-        TextView title = ui.text(titleText, 20, BridgeUi.INK);
-        title.setTypeface(ui.medium);
-        // A bottom dialog button can fall behind the IME on short displays.
-        LinearLayout heading = ui.row();
-        heading.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button cancel = ui.button("ביטול", null, false);
-        cancel.setMinWidth(ui.dp(64));
-        cancel.setMinHeight(ui.dp(48));
-        heading.addView(cancel);
-        heading.setPadding(0, 0, 0, ui.dp(8));
-        root.addView(heading);
-
-        EditText searchBox = ui.field("חיפוש שפה, מדינה או קוד", 1);
-        searchBox.setSingleLine(true);
-        searchBox.setMinHeight(ui.dp(44));
-        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        searchLp.bottomMargin = ui.dp(8);
-        root.addView(searchBox, searchLp);
-
-        HorizontalScrollView chipScroll = new HorizontalScrollView(context);
+        HorizontalScrollView chipScroll = new HorizontalScrollView(ui.context);
         chipScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout chipRow = ui.row();
         chipScroll.addView(chipRow);
-        LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        chipLp.bottomMargin = ui.dp(8);
-        root.addView(chipScroll, chipLp);
+        LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(-1, -2);
+        chipLp.topMargin = ui.dp(10);
+        dialog.frame.addView(chipScroll, 2, chipLp);
 
-        ScrollView listScroll = new ScrollView(context);
         LinearLayout listColumn = ui.column();
-        listScroll.addView(listColumn);
-        LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(320));
-        root.addView(listScroll, listLp);
-
-        final AlertDialog dialog = new AlertDialog.Builder(context)
-                .setView(root)
-                .create();
-        cancel.setOnClickListener(v -> dialog.cancel());
+        dialog.scroll.addView(listColumn);
 
         final String[] activeRegion = {"all"};
         final String[][] regionFilters = {
@@ -734,7 +697,9 @@ final class LanguageCatalog {
             for (String[] rf : regionFilters) {
                 boolean selected = rf[0].equals(activeRegion[0]);
                 Button chip = ui.button(rf[1], null, selected);
-                chip.setTextSize(12.5f);
+                chip.setSelected(selected);
+                chip.setMinHeight(ui.dp(46));
+                chip.setTextSize(13);
                 chip.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5));
                 chip.setOnClickListener(v -> {
                     activeRegion[0] = rf[0];
@@ -750,6 +715,7 @@ final class LanguageCatalog {
         Runnable renderList = () -> {
             renderChips.run();
             listColumn.removeAllViews();
+            dialog.scroll.scrollTo(0, 0);
             String q = searchBox.getText() == null ? "" : searchBox.getText().toString().trim();
             List<Entry> matches = search(q, allowAuto, activeRegion[0]);
 
@@ -776,38 +742,15 @@ final class LanguageCatalog {
                 listColumn.addView(empty);
             } else {
                 String normalizedCurrent = resolveCodeOrCustom(currentSpec, allowAuto, fallback);
+                LinearLayout choices = dialog.choiceCard();
+                listColumn.addView(choices);
                 for (Entry entry : matches) {
                     boolean selected = entry.code.equalsIgnoreCase(normalizedCurrent);
-                    LinearLayout item = ui.row();
-                    item.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
-                    item.setBackground(ui.surface(selected ? ui.subtle() : ui.card(), 12));
-                    item.setOnClickListener(v -> {
-                        dialog.dismiss();
-                        onSelected.accept(entry.code);
-                    });
-
-                    LinearLayout labels = ui.column();
                     String primaryTitle = (entry.hebrewName != null && !entry.hebrewName.isEmpty() && !entry.hebrewName.equals(entry.name))
                             ? (entry.hebrewName + "  (" + entry.name + ")")
                             : entry.name;
-                    TextView main = ui.text(primaryTitle, 14, selected ? BridgeUi.ACCENT : BridgeUi.INK);
-                    main.setTypeface(selected ? ui.medium : ui.regular);
-                    labels.addView(main);
-
                     String sub = entry.nativeName + "  [" + entry.code + "]";
-                    TextView subView = ui.text(sub, 11, BridgeUi.MUTED);
-                    labels.addView(subView);
-
-                    item.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                    if (selected) {
-                        TextView check = ui.text("✓", 16, BridgeUi.ACCENT);
-                        check.setGravity(Gravity.CENTER);
-                        item.addView(check, new LinearLayout.LayoutParams(ui.dp(24), ViewGroup.LayoutParams.WRAP_CONTENT));
-                    }
-                    LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    rowLp.bottomMargin = ui.dp(6);
-                    listColumn.addView(item, rowLp);
+                    dialog.option(choices, primaryTitle, sub, null, selected, () -> onSelected.accept(entry.code));
                 }
             }
         };

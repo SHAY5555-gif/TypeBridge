@@ -6,7 +6,7 @@ import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
-import android.graphics.drawable.StateListDrawable;
+
 import android.os.Build;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -38,11 +38,15 @@ final class SettingsSheet extends PanelSheet {
     private final List<Entry> values = new ArrayList<>();
     private boolean inside;
     private int previousScroll;
+    private LinearLayout parentPage;
+    private String parentName;
+    private int parentScroll;
 
     SettingsSheet(BridgeUi ui) {
         super(ui, "הגדרות", "סגירת הגדרות");
         back = ui.iconButton("back", "חזרה להגדרות");
-        back.setOnClickListener(v -> showIndex());
+        back.setBackground(ui.touchSurface(Color.TRANSPARENT, 24));
+        back.setOnClickListener(v -> cancel());
         back.setVisibility(View.GONE);
         heading.addView(back, 0, new LayoutParams(ui.dp(44), ui.dp(44)));
         home = ui.column();
@@ -64,7 +68,15 @@ final class SettingsSheet extends PanelSheet {
     // Let the platform handle both button and predictive back navigation.
     // Explicit close uses dismiss() and always leaves the entire settings flow.
     @Override public void cancel() {
-        if (inside) showIndex();
+        if (parentPage != null) {
+            LinearLayout page = parentPage;
+            parentPage = null;
+            swap(page);
+            title.setText(parentName);
+            if (Build.VERSION.SDK_INT >= 28) scroll.setAccessibilityPaneTitle(parentName);
+            back.setContentDescription("חזרה להגדרות");
+            scroll.post(() -> scroll.scrollTo(0, parentScroll));
+        } else if (inside) showIndex();
         else super.cancel();
     }
 
@@ -73,7 +85,11 @@ final class SettingsSheet extends PanelSheet {
         inside = false;
         back.setVisibility(View.GONE);
         title.setText("הגדרות");
-        title.setTextSize(32);
+        ui.displayText(title, 26);
+        heading.removeView(close);
+        heading.addView(close, 1);
+        close.setImageDrawable(ui.materialIcon("back", ui.ink()));
+        if (tabs != null) tabs.setVisibility(View.VISIBLE);
         if (Build.VERSION.SDK_INT >= 28) scroll.setAccessibilityPaneTitle(title.getText());
         title.setPadding(0, 0, 0, 0);
         filter();
@@ -89,11 +105,20 @@ final class SettingsSheet extends PanelSheet {
         scroll.addView(page);
     }
 
-    private void open(String name, LinearLayout page) {
-        previousScroll = scroll.getScrollY();
+    void open(String name, LinearLayout page) {
+        if (inside) {
+            parentPage = (LinearLayout) scroll.getChildAt(0);
+            parentName = title.getText().toString();
+            parentScroll = scroll.getScrollY();
+            back.setContentDescription("חזרה אל " + parentName);
+        } else previousScroll = scroll.getScrollY();
         inside = true;
         title.setText(name);
-        title.setTextSize(23);
+        ui.displayText(title, 23);
+        heading.removeView(close);
+        heading.addView(close);
+        close.setImageDrawable(ui.materialIcon("close", ui.muted()));
+        if (tabs != null) tabs.setVisibility(View.GONE);
         title.setPaddingRelative(ui.dp(10), 0, 0, 0);
         back.setVisibility(View.VISIBLE);
         swap(page);
@@ -127,6 +152,8 @@ final class SettingsSheet extends PanelSheet {
         super.show();
     }
 
+    LinearLayout card() { return choiceCard(); }
+
     void group(String text) {
         Group group = new Group(ui.column(), card());
         groups.add(group);
@@ -136,17 +163,6 @@ final class SettingsSheet extends PanelSheet {
         group.root.addView(name);
         group.root.addView(group.card);
         home.addView(group.root);
-    }
-
-    LinearLayout card() {
-        LinearLayout panel = ui.column();
-        panel.setBackground(ui.outlinedSurface(ui.card(), ui.line(), 21, .65f));
-        GradientDrawable divider = ui.surface(ui.line(), 0);
-        divider.setSize(1, Math.max(1, ui.dp(.65f)));
-        panel.setDividerDrawable(divider);
-        panel.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
-        panel.setDividerPadding(ui.dp(17));
-        return panel;
     }
 
     LinearLayout page(String name, String icon, Supplier<String> summary, String terms) {
@@ -167,23 +183,33 @@ final class SettingsSheet extends PanelSheet {
     }
 
     void refreshValues() {
+        for (Group group : groups) for (Entry entry : group.entries) entry.update();
         for (Entry entry : values) entry.update();
+    }
+
+    // These rows are rebuilt from the server-provided catalog. Do not retain stale values.
+    void modelRow(LinearLayout card, String name, String icon, String value, Runnable pick) {
+        Entry item = row(card, name, icon, () -> value, "", pick);
+        item.detail.setMaxLines(3);
+        item.update();
     }
 
     private Entry row(LinearLayout panel, String name, String icon, Supplier<String> summary,
                       String terms, Runnable onClick) {
         LinearLayout row = ui.row();
-        row.setMinimumHeight(ui.dp(63));
+        row.setMinimumHeight(ui.dp(62));
         row.setPadding(ui.dp(14), ui.dp(9), ui.dp(14), ui.dp(9));
         row.setBackground(ui.touchSurface(Color.TRANSPARENT, 18));
         row.setContentDescription(name);
-        row.setOnClickListener(v -> onClick.run());
+        if (onClick == null) row.setEnabled(false);
+        else row.setOnClickListener(v -> onClick.run());
         ImageView iconView = new ImageView(ui.context);
-        iconView.setImageDrawable(badge(icon));
-        row.addView(iconView, new LayoutParams(ui.dp(36), ui.dp(36)));
+        iconView.setImageDrawable(ui.materialIcon(icon, ui.accent()));
+        row.addView(iconView, new LayoutParams(ui.dp(22), ui.dp(22)));
         LinearLayout labels = ui.column();
         labels.setPaddingRelative(ui.dp(12), 0, ui.dp(7), 0);
         TextView label = ui.text(name, 16, BridgeUi.INK);
+        ui.displayText(label, 17);
         label.setTypeface(ui.medium);
         labels.addView(label);
         TextView sub = ui.text("", 13, BridgeUi.MUTED);
@@ -196,30 +222,10 @@ final class SettingsSheet extends PanelSheet {
         row.addView(labels, new LayoutParams(0, -2, 1));
         ImageView arrow = new ImageView(ui.context);
         arrow.setImageDrawable(ui.materialIcon("chevron_left", ui.muted()));
-        row.addView(arrow, new LayoutParams(ui.dp(17), ui.dp(17)));
+        if (onClick != null) row.addView(arrow, new LayoutParams(ui.dp(17), ui.dp(17)));
         String words = (name + " " + terms).toLowerCase(Locale.ROOT);
         panel.addView(row);
         return new Entry(row, sub, summary, words);
-    }
-
-    private Drawable badge(String icon) {
-        int color = switch (icon) {
-            case "layers", "keyboard", "spark", "text" -> ui.dark ? 0xFFC8ACFF : 0xFF713BDE;
-            case "history", "mic" -> ui.dark ? 0xFFFFA6BE : 0xFFCC2858;
-            case "book", "key" -> ui.dark ? 0xFFFFC393 : 0xFFB45113;
-            case "translate", "cloud", "server" -> ui.dark ? 0xFFA4C8FF : 0xFF155BC5;
-            default -> ui.accent();
-        };
-        int fill = BridgeUi.blend(ui.card(), color, ui.dark ? .15f : .10f);
-        return layered(ui.surface(fill, 12), ui.materialIcon(icon, color), 36, 7);
-    }
-
-    private Drawable layered(Drawable base, Drawable icon, int size, int padding) {
-        LayerDrawable drawable = new LayerDrawable(new Drawable[]{base, icon});
-        int p = ui.dp(padding);
-        drawable.setLayerInset(1, p, p, p, p);
-        drawable.setBounds(0, 0, ui.dp(size), ui.dp(size));
-        return drawable;
     }
 
     // Keep the whole native control checkable and expose a single accessibility target.
@@ -253,12 +259,8 @@ final class SettingsSheet extends PanelSheet {
             toggle.setTrackTintList(new ColorStateList(states, new int[]{ui.accent(), ui.dark ? 0xFF59617D : 0xFF8993AE}));
             toggle.setCompoundDrawablesRelative(badge(icon), null, null, null);
         } else {
-            StateListDrawable mark = new StateListDrawable();
-            mark.addState(states[0], layered(ui.surface(ui.accent(), 12), ui.materialIcon("check", ui.onAccent()), 22, 4));
-            mark.addState(states[1], ui.outlinedSurface(Color.TRANSPARENT, ui.muted(), 12, 1.3f));
-            mark.setBounds(0, 0, ui.dp(22), ui.dp(22));
             choice.setButtonDrawable(null);
-            choice.setCompoundDrawablesRelative(badge(icon), null, mark, null);
+            choice.setCompoundDrawablesRelative(badge(icon), null, selectionMark(), null);
         }
     }
 

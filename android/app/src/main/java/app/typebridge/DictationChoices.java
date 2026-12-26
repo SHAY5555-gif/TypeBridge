@@ -59,8 +59,8 @@ final class DictationChoices extends LinearLayout {
         setDividerPadding(ui.dp(18));
         setShowDividers(compact ? SHOW_DIVIDER_NONE : SHOW_DIVIDER_MIDDLE);
         setBackground(compact ? null : ui.outlinedSurface(ui.card(), ui.line(), 22, .7f));
-        setElevation(compact ? 0 : ui.dp(2));
-        setPadding(0, ui.dp(2), 0, ui.dp(2));
+        setElevation(0);
+        setPadding(0, compact ? ui.dp(2) : 0, 0, compact ? ui.dp(2) : 0);
         for (int i = 0; i < options.length; i++) options[i].style(i);
     }
 
@@ -86,7 +86,7 @@ final class DictationChoices extends LinearLayout {
             value.setEllipsize(TextUtils.TruncateAt.END);
             value.setMinHeight(ui.dp(46));
             value.setTextDirection(TEXT_DIRECTION_FIRST_STRONG);
-            value.setCompoundDrawablePadding(ui.dp(5));
+            value.setCompoundDrawablePadding(ui.dp(9));
             value.setLayoutDirection(LAYOUT_DIRECTION_RTL);
             addView(value);
             addView(label, new LayoutParams(0, -2, 1));
@@ -99,20 +99,24 @@ final class DictationChoices extends LinearLayout {
             if (compact && index > 0) row.setMarginStart(ui.dp(7));
             setLayoutParams(row);
             boolean shortScreen = getResources().getConfiguration().screenHeightDp < 740;
-            setMinimumHeight(ui.dp(compact ? 46 : shortScreen ? 50 : 56));
+            setMinimumHeight(ui.dp(compact ? 48 : shortScreen ? 54 : 62));
             setPadding(ui.dp(compact ? 0 : 12), 0, ui.dp(compact ? 0 : 17), 0);
             setBackground(compact ? ui.outlinedSurface(ui.card(), ui.line(), 15, .8f)
                     : ui.touchSurface(Color.TRANSPARENT, 18));
             label.setVisibility(compact ? GONE : VISIBLE);
             label.setTextColor(ui.ink());
+            ui.displayText(label, 17);
             label.setCompoundDrawablesRelative(ui.glyph(icon, ui.accent(), 21), null, null, null);
-            label.setCompoundDrawablePadding(ui.dp(12));
+            label.setCompoundDrawablePadding(ui.dp(10));
             value.setLayoutParams(new LayoutParams(0, -2, compact ? 1 : 1.05f));
-            value.setPadding(ui.dp(5), 0, ui.dp(5), 0);
-            value.setTextSize(compact ? 13 : 14);
+            value.setPadding(ui.dp(3), 0, ui.dp(3), 0);
+            value.setCompoundDrawablePadding(ui.dp(compact ? 4 : 9));
+            BridgeUi.fitLabel(value, 11, compact ? 14 : 16);
+            value.setMaxLines(1);
             value.setTypeface(compact ? ui.medium : ui.regular);
             value.setTextColor(compact ? ui.ink() : ui.muted());
             value.setGravity(Gravity.CENTER_VERTICAL | (compact ? Gravity.CENTER_HORIZONTAL : Gravity.END));
+            value.setTextAlignment(compact ? TEXT_ALIGNMENT_CENTER : TEXT_ALIGNMENT_VIEW_END);
             value.setBackground(ui.touchSurface(Color.TRANSPARENT, 14));
             value.setCompoundDrawablesRelative(compact ? ui.glyph(icon, ui.accent(), 17) : null, null,
                     ui.glyph(compact ? "chevron_down" : "chevron_left", ui.muted(), 15), null);

@@ -3,9 +3,7 @@ package app.typebridge;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -25,8 +23,8 @@ import android.widget.TextView;
 
 /** TypeBridge surfaces, controls and the shared keyboard palette. */
 final class BridgeUi {
-    static final int PAPER = 0xFFF4F6FC;
-    static final int INK = 0xFF121527;
+    static final int PAPER = 0xFFF4F5FA;
+    static final int INK = 0xFF121526;
     static final int MUTED = 0xFF555E78;
     static final int ACCENT = 0xFF3038DF;
     static final int ON_ACCENT_LIGHT = Color.WHITE;
@@ -35,7 +33,7 @@ final class BridgeUi {
     static final int TONAL_CHIP = 0xFFE9EDF7;
     static final int LINE = 0xFFE5E8F2;
     static final int CORAL = 0xFFBF2B50;
-    static final int SURFACE_DARK = 0xFF10142C;
+    static final int SURFACE_DARK = 0xFF0B0C11;
     static final int SURFACE_CONTAINER = 0xFFE1E6F4;
     static final int SURFACE_CONTAINER_DARK = 0xFF1B2033;
     static final int KEY_DARK = 0xFF33384D;
@@ -257,13 +255,24 @@ final class BridgeUi {
     }
 
     int paper() { return dark ? SURFACE_DARK : PAPER; }
-    int card() { return dark ? 0xFF1A2035 : Color.WHITE; }
+    int card() { return dark ? 0xFF15171F : Color.WHITE; }
+    int raised() { return dark ? 0xFF1D202C : 0xFFE8EBF4; }
     int ink() { return dark ? INK_DARK : INK; }
-    int muted() { return dark ? MUTED_DARK : MUTED; }
-    int line() { return dark ? 0xFF2B3249 : LINE; }
-    int accent() { return dark ? ACCENT_DARK : ACCENT; }
-    int subtle() { return dark ? 0xFF252E50 : LAVENDER; }
-    int onAccent() { return dark ? ON_ACCENT_DARK : Color.WHITE; }
+    int muted() { return dark ? 0xFFC3C6D6 : 0xFF565D76; }
+    int hint() { return dark ? 0xFF9A9FB3 : 0xFF565D76; }
+    int line() { return dark ? 0xFF2B2E3B : 0xFFDCDFEC; }
+    int accent() { return dark ? 0xFFA2AEFF : 0xFF4454CE; }
+    int subtle() { return dark ? 0xFF222847 : 0xFFE5E9FF; }
+    int onAccent() { return dark ? 0xFF101632 : Color.WHITE; }
+    int action() { return dark ? 0xFFBCC5FF : accent(); }
+
+    // Keep the original Android font scaling for body text. Display type grows more
+    // slowly, so the title, English wordmark and controls still share their row.
+    void displayText(TextView text, int designSize) {
+        float scale = context.getResources().getConfiguration().fontScale;
+        float value = scale > 1 ? designSize * (1 + (scale - 1) * .28f) : designSize * scale;
+        text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, value);
+    }
 
     // On Android 15 the three-button taskbar can keep the system colors when
     // the app overrides night mode. Match that inset only, leaving gestures clear.
@@ -276,7 +285,7 @@ final class BridgeUi {
             return;
         }
         boolean night = isSystemNight(root.getContext());
-        int color = night ? 0xFF0D1022 : PAPER;
+        int color = night ? SURFACE_DARK : PAPER;
         Drawable current = root.getForeground();
         if (!(current instanceof GradientDrawable bar) || bar.getIntrinsicHeight() != height
                 || !ColorStateList.valueOf(color).equals(bar.getColor())) {
@@ -297,7 +306,7 @@ final class BridgeUi {
         View decor = window.getDecorView();
         window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(night ? SURFACE_DARK : PAPER));
         window.setStatusBarColor(night ? SURFACE_DARK : PAPER);
-        window.setNavigationBarColor(night ? 0xFF0D1022 : PAPER);
+        window.setNavigationBarColor(night ? SURFACE_DARK : PAPER);
         if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= 30) {
             int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -318,11 +327,12 @@ final class BridgeUi {
     }
 
     Drawable primary() {
-        if (dark) return touchSurface(accent(), 19);
-        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF4557FF, 0xFF242BD6, 0xFF151DCA});
-        gradient.setCornerRadius(dp(19));
-        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), gradient, surface(Color.BLACK, 19));
+        return touchSurface(action(), 18);
+    }
+
+    Drawable outlinedButton(int fill, int radius) {
+        return new RippleDrawable(ColorStateList.valueOf(0x269FAAFF),
+                outlinedSurface(fill, line(), radius, .8f), surface(Color.BLACK, radius));
     }
 
     Drawable glyph(String name, int color, int size) {
@@ -543,64 +553,4 @@ final class BridgeUi {
         return v;
     }
 
-    /** The artwork is decorative. The meter below it is driven only by captured levels. */
-    static final class Wave extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final float[] levels = new float[53];
-        private Drawable ribbon, microphone;
-        private int ribbonId;
-        private boolean active, compact;
-
-        Wave(Context context) {
-            super(context);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        }
-
-        void display(boolean recording, boolean dark, boolean keyboard) {
-            active = recording;
-            compact = keyboard;
-            if (!recording) java.util.Arrays.fill(levels, 0);
-            int next = recording ? R.drawable.tb_recording : dark ? R.drawable.tb_night : R.drawable.tb_speak;
-            if (!compact && next != ribbonId) {
-                ribbonId = next;
-                ribbon = getContext().getDrawable(next);
-            }
-            if (!recording && microphone == null) microphone = getContext().getDrawable(R.drawable.tb_mic);
-            paint.setColor(dark || active ? 0xFFDFE6FF : ACCENT);
-            invalidate();
-        }
-
-        void push(float value) {
-            System.arraycopy(levels, 1, levels, 0, levels.length - 1);
-            levels[levels.length - 1] = value;
-            invalidate();
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            int width = getWidth(), height = getHeight();
-            if (!compact && ribbon != null) {
-                int total = active ? Math.round(height * .84f) : height;
-                int full = Math.max(width, Math.round(1.5f * total));
-                int inset = (width - full) / 2;
-                ribbon.setBounds(inset, 0, inset + full, total);
-                ribbon.draw(canvas);
-            }
-            if (!active && microphone != null) {
-                int size = Math.min(height, Math.round(width * .66f));
-                int left = (width - size) / 2, top = (height - size) / 2;
-                microphone.setBounds(left, top, left + size, top + size);
-                microphone.draw(canvas);
-            } else if (active) {
-                float gap = width * .67f / (levels.length - 1);
-                float center = compact ? height / 2f : height * .91f;
-                paint.setStrokeWidth(gap * .48f);
-                for (int i = 0; i < levels.length; i++) {
-                    float x = width / 2f + (i - levels.length / 2) * gap;
-                    float h = gap * .09f + levels[i] * height * (compact ? .4f : .078f);
-                    canvas.drawLine(x, center - h, x, center + h, paint);
-                }
-            }
-        }
-    }
 }

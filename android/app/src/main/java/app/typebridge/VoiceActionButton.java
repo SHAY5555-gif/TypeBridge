@@ -27,15 +27,34 @@ final class VoiceActionButton extends Button {
     }
 
     void style(String name, boolean secondary, boolean stop, boolean compact) {
+        setLetterSpacing(0);
         int text = stop ? BridgeUi.INK : secondary ? ui.ink() : ui.onAccent();
-        int icon = stop ? 0xFFD92A50 : secondary ? ui.accent() : text;
+        int icon = secondary ? ui.accent() : text;
         symbol = ui.glyph(name, icon, compact ? 18 : 21);
-        setBackground(stop ? ui.touchSurface(android.graphics.Color.WHITE, 20)
+        setBackground(stop ? ui.touchSurface(BridgeUi.INK_DARK, 30)
                 : secondary ? ui.touchSurface(ui.subtle(), 17) : ui.primary());
         setTypeface(compact ? ui.medium : ui.heading);
         setTextColor(text);
         setTextSize(compact ? 14 : 18);
         setElevation(ui.dp(secondary || ui.dark ? 0 : 3));
+    }
+
+    void prompt() {
+        symbol = null;
+        setElevation(0);
+        setTypeface(ui.heading);
+        setTextColor(ui.ink());
+        ui.displayText(this, 26);
+        setLetterSpacing(-.022f);
+        setBackground(ui.touchSurface(android.graphics.Color.TRANSPARENT, 22));
+    }
+
+    void withIcon(String name, int color, int size) {
+        symbol = ui.glyph(name, color, size);
+        setTextColor(color);
+        setTypeface(ui.medium);
+        setElevation(0);
+        invalidate();
     }
 
     @Override protected void onDraw(Canvas canvas) {

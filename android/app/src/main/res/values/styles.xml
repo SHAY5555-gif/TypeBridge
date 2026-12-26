@@ -3,30 +3,30 @@
     <style name="TypeBridgeDay" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">@font/heebo_regular</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F4F6FC</item>
-        <item name="android:navigationBarColor">#F4F6FC</item>
-        <item name="android:windowBackground">#F4F6FC</item>
-        <item name="android:colorPrimary">#3038DF</item>
-        <item name="android:colorAccent">#3038DF</item>
+        <item name="android:statusBarColor">#F4F5FA</item>
+        <item name="android:navigationBarColor">#F4F5FA</item>
+        <item name="android:windowBackground">#F4F5FA</item>
+        <item name="android:colorPrimary">#4454CE</item>
+        <item name="android:colorAccent">#4454CE</item>
         <item name="android:alertDialogTheme">@style/DayPrompt</item>
     </style>
     <style name="TypeBridgeNight" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">@font/heebo_regular</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#10142C</item>
-        <item name="android:navigationBarColor">#0D1022</item>
-        <item name="android:windowBackground">#10142C</item>
-        <item name="android:colorPrimary">#B4C0FF</item>
-        <item name="android:colorAccent">#B4C0FF</item>
+        <item name="android:statusBarColor">#0B0C11</item>
+        <item name="android:navigationBarColor">#0B0C11</item>
+        <item name="android:windowBackground">#0B0C11</item>
+        <item name="android:colorPrimary">#A2AEFF</item>
+        <item name="android:colorAccent">#A2AEFF</item>
         <item name="android:alertDialogTheme">@style/NightPrompt</item>
     </style>
     <style name="DayPrompt" parent="android:style/Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">#3038DF</item>
+        <item name="android:colorAccent">#4454CE</item>
         <item name="android:fontFamily">@font/heebo_regular</item>
     </style>
     <style name="NightPrompt" parent="android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#B4C0FF</item>
-        <item name="android:colorBackground">#1A2036</item>
+        <item name="android:colorAccent">#A2AEFF</item>
+        <item name="android:colorBackground">#15171F</item>
         <item name="android:fontFamily">@font/heebo_regular</item>
     </style>
 </resources>
