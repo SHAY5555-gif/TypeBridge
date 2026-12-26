@@ -95,8 +95,8 @@ final class DictationChoices extends LinearLayout {
         }
 
         void style(int index) {
-            LayoutParams row = compact ? new LayoutParams(0, -2, 1) : new LayoutParams(-1, -2);
-            if (compact && index > 0) row.setMarginStart(ui.dp(7));
+            LayoutParams row = compact ? new LayoutParams(0, -1, 1) : new LayoutParams(-1, -2);
+            if (compact && index == 1) row.setMargins(ui.dp(7), 0, ui.dp(7), 0);
             setLayoutParams(row);
             boolean shortScreen = getResources().getConfiguration().screenHeightDp < 740;
             setMinimumHeight(ui.dp(compact ? 48 : shortScreen ? 54 : 62));
@@ -112,7 +112,8 @@ final class DictationChoices extends LinearLayout {
             value.setPadding(ui.dp(3), 0, ui.dp(3), 0);
             value.setCompoundDrawablePadding(ui.dp(compact ? 4 : 9));
             BridgeUi.fitLabel(value, 11, compact ? 14 : 16);
-            value.setMaxLines(1);
+            // Let language names and translation targets wrap before truncating them.
+            value.setMaxLines(index < 2 ? 2 : 1);
             value.setTypeface(compact ? ui.medium : ui.regular);
             value.setTextColor(compact ? ui.ink() : ui.muted());
             value.setGravity(Gravity.CENTER_VERTICAL | (compact ? Gravity.CENTER_HORIZONTAL : Gravity.END));

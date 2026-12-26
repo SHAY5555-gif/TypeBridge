@@ -59,17 +59,19 @@ final class VoiceActionButton extends Button {
 
     @Override protected void onDraw(Canvas canvas) {
         float length = getPaint().measureText(getText().toString());
-        int space = symbol == null ? 0 : symbol.getBounds().width() + ui.dp(9);
-        if (space == 0 || length + space + ui.dp(16) > getWidth()) {
+        int iconWidth = symbol == null ? 0 : symbol.getBounds().width();
+        int gap = Math.min(ui.dp(9), (int) (getWidth() - length - iconWidth) - getPaddingLeft() - getPaddingRight());
+        if (symbol == null || gap < ui.dp(4)) {
             super.onDraw(canvas);
             return;
         }
+        int space = iconWidth + gap;
         int save = canvas.save();
         canvas.translate(-space / 2f, 0);
         super.onDraw(canvas);
         canvas.restoreToCount(save);
         save = canvas.save();
-        canvas.translate((getWidth() + length - space) / 2 + ui.dp(9),
+        canvas.translate((getWidth() + length - space) / 2 + gap,
                 (getHeight() - symbol.getBounds().height()) / 2f);
         symbol.draw(canvas);
         canvas.restoreToCount(save);

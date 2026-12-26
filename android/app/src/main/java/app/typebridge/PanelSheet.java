@@ -74,13 +74,17 @@ class PanelSheet extends Dialog {
         setCanceledOnTouchOutside(false);
     }
 
-    void navigation(AppTabs.Tab selected, Runnable other) {
+    void navigation(AppTabs.Tab selected, Runnable other, Runnable home) {
         Runnable swap = () -> {
             dismiss();
             other.run();
         };
         Runnable top = this::scrollToTop;
-        tabs = new AppTabs(ui, selected, this::dismiss,
+        Runnable dictation = () -> {
+            dismiss();
+            home.run();
+        };
+        tabs = new AppTabs(ui, selected, dictation,
                 selected == AppTabs.Tab.HISTORY ? top : swap,
                 selected == AppTabs.Tab.SETTINGS ? top : swap);
         LayoutParams lp = new LayoutParams(-1, -2);

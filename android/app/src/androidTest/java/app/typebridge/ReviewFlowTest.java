@@ -346,6 +346,35 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         assertEquals(oldId+"-part-2",restored.partId());
         assertTrue(restored.attempted);
     }
+    public void testDictationTabPreservesAnUnsentDraftAndAppends() throws Exception {
+        String draft = "טיוטה לבדיקה בלבד";
+        edit(draft);
+        click("הכתבה");
+        awaitShown("חזרה לטיוטה");
+        assertEquals(draft, text());
+        assertEquals(draft, context.getSharedPreferences("draft", 0).getString("text", ""));
+        getInstrumentation().runOnMainSync(() -> {
+            assertFalse(view("טיוטה לעריכה").isShown());
+            assertFalse(view("הדבקה במחשב").isShown());
+            assertFalse(view("ליטוש הניסוח").isShown());
+        });
+        click("חזרה לטיוטה");
+        awaitShown("טיוטה לעריכה");
+        assertEquals(draft, text());
+        click("הכתבה");
+        restart();
+        assertEquals(draft, text());
+        click("הגדרות");
+        clickDialogTextByDesc("הכתבה");
+        awaitShown("הוספת הקלטה לטיוטה");
+        click("הוספת הקלטה לטיוטה");
+        Thread.sleep(1600);
+        click("סיום הקלטה");
+        awaitText(draft + "\n\n" + RECORDING_RESULT);
+        assertEquals(0, sends.get());
+        assertEquals(0, history().length());
+    }
+
     public void testDictationHeaderKeepsBrandLeftAndConnectionRight() throws Exception {
         getInstrumentation().waitForIdleSync();
         getInstrumentation().runOnMainSync(() -> {
@@ -566,6 +595,13 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         assertEquals(draft, text());
         assertSystemBarContrast(true);
         screenshot("appearance-draft");
+        getInstrumentation().runOnMainSync(() -> {
+            for (String name : new String[]{"ליטוש הניסוח", "הוספת הקלטה"}) {
+                TextView action = (TextView) view(name);
+                assertTrue(action.isShown());
+                assertEquals(name, 0, action.getLayout().getEllipsisCount(0));
+            }
+        });
         click("מקור ופרטים");
         clickDialogText("חזרה לטיוטה");
         assertEquals(draft, text());

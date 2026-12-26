@@ -43,7 +43,7 @@ final class VoicePanel extends LinearLayout {
     private final Predicate<String> insert;
     private final TextView connectionStatus, status, draftTitle, wordCount, heroTitle, heroSubtitle;
     private final EditText output;
-    private final Button polish, retry, undo, languageButton, modeButton, engineButton, details, newTranscription;
+    private final Button retry, undo, languageButton, modeButton, engineButton, details, newTranscription;
     private final ImageButton copy, ai;
     private final AppTabs tabs;
     private final VoiceActionButton connect, writeByHand;
@@ -54,9 +54,12 @@ final class VoicePanel extends LinearLayout {
     private final DictationChoices choices;
     private final TextView brand, recordingBadge, recordingMode, elapsed;
     private final VoiceActionButton pairButton;
-    private final VoiceActionButton record, send;
+    private final VoiceActionButton record, send, polish;
     private final ImageButton translate;
     private boolean typing;
+    // View state only. The editor remains the single source of truth for an unsent draft.
+    private boolean draftMinimized;
+    private static final String RESTORED_DRAFT = "הטיוטה נשמרה. אפשר להמשיך לערוך או ללטש.";
     private int lastAppearance = -1;
     private final Button signInCloudBtn, targetSwitchBtn, guestDisconnectBtn;
     private final VoiceArt wave;
@@ -300,10 +303,9 @@ final class VoicePanel extends LinearLayout {
         retry.setOnClickListener(v -> retryRecording()); addView(retry, new LayoutParams(-1, dp(44)));
         LinearLayout actions = row();
         actions.setClipChildren(false);
-        polish = ui.button("ליטוש הניסוח", "spark", false);
-        polish.setPadding(dp(8), 0, dp(8), 0);
-        polish.setSingleLine();
-        polish.setEllipsize(TextUtils.TruncateAt.END);
+        polish = new VoiceActionButton(ui);
+        polish.setText("ליטוש הניסוח");
+        ui.displayText(polish, 14);
         polish.setOnClickListener(v -> rewrite("polish"));
         ai = ui.iconButton("ai", "כלי AI");
         ai.setBackground(ui.surface(BridgeUi.LAVENDER, 26));
@@ -332,9 +334,7 @@ final class VoicePanel extends LinearLayout {
         });
         LayoutParams sendParams = new LayoutParams(-1,dp(54)); sendParams.topMargin=dp(10); addView(send,sendParams);
 
-        tabs = new AppTabs(ui, AppTabs.Tab.DICTATION, () -> {
-            if (getParent() instanceof ScrollView scroll) scroll.smoothScrollTo(0, 0);
-        }, this::showHistory, this::showSettings);
+        tabs = new AppTabs(ui, AppTabs.Tab.DICTATION, this::showDictation, this::showHistory, this::showSettings);
         if (!keyboard) {
             addView(beforeOptions, new LayoutParams(-1, 0, 1));
             addView(beforeTabs, new LayoutParams(-1, 0, 1));
@@ -355,13 +355,14 @@ final class VoicePanel extends LinearLayout {
         output.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
             @Override public void onTextChanged(CharSequence s,int start,int before,int count) {
+                draftMinimized = false;
                 if (!programmatic) { emptyStatus=""; polished=false; manualRequestId=""; rewriteId=""; persistDraft(); render(); }
             }
             @Override public void afterTextChanged(Editable s) {}
         });
         render();
         if(currentDeliveryId.isEmpty() && !text().trim().isEmpty() && text().equals(sentText)) archiveAndClear(true, "legacy-sent-"+UUID.randomUUID());
-        if(!text().isEmpty()) status.setText(text().equals(sentText)?"הטקסט כבר הודבק במחשב.":"הטיוטה נשמרה. אפשר להמשיך לערוך או ללטש.");
+        if(!text().isEmpty()) status.setText(text().equals(sentText)?"הטקסט כבר הודבק במחשב.":RESTORED_DRAFT);
         restorePendingRecording();
         renderCloudBar();
         handler.post(connectionCheck);
@@ -393,8 +394,22 @@ final class VoicePanel extends LinearLayout {
         if (shorts.size() == 1) return "מנוע: " + singleFull;
         return "מנוע: " + shorts.size() + " מנועים (" + String.join(", ", shorts) + ")";
     }
+    private void showDictation() {
+        if (keyboard || recording || busy || !currentDeliveryId.isEmpty()) return;
+        hideKeyboard();
+        writing = false;
+        draftMinimized = !text().trim().isEmpty();
+        render();
+        if (getParent() instanceof ScrollView scroll) scroll.post(() -> scroll.scrollTo(0, 0));
+    }
+
     private void editByHand() {
         if (recording || busy || !currentDeliveryId.isEmpty()) return;
+        if (draftMinimized) {
+            draftMinimized = false;
+            render();
+            return;
+        }
         writing = true;
         render();
         output.requestFocus();
@@ -505,10 +520,11 @@ final class VoicePanel extends LinearLayout {
         TextView caption = (TextView) draftTools.getChildAt(0);
         caption.setTextColor(ui.accent());
         caption.setCompoundDrawablesRelative(ui.glyph("waveform", ui.accent(), 20), null, null, null);
-        boolean secondary = hasText && !recording;
+        boolean secondary = hasText && !showHero;
         boolean atRest = !keyboard && showHero && !recording;
         if (atRest) record.prompt();
         else record.style(recording ? "stop" : "mic", secondary, recording, keyboard || secondary);
+        if (secondary && !keyboard) ui.displayText(record, 14);
         LayoutParams rec = (LayoutParams) record.getLayoutParams();
         rec.height = dp(atRest ? 48 : secondary || keyboard ? 52 : 58);
         int inset = recording && !keyboard ? Math.max(0, (getResources().getConfiguration().screenWidthDp - 286) / 2) : 0;
@@ -518,8 +534,7 @@ final class VoicePanel extends LinearLayout {
         rec.bottomMargin = recording && !keyboard ? dp(36) : 0;
         record.setLayoutParams(rec);
         send.style("send", false, false, keyboard);
-        polish.setTextColor(ui.accent());
-        polish.setCompoundDrawablesRelative(ui.glyph("spark", ui.accent(), 18), null, null, null);
+        polish.withIcon("spark", ui.accent(), 18);
         polish.setBackground(ui.touchSurface(ui.subtle(), 17));
         ai.setImageDrawable(ui.materialIcon("ai", ui.accent()));
         ai.setBackground(ui.touchSurface(ui.subtle(), 17));
@@ -620,7 +635,8 @@ final class VoicePanel extends LinearLayout {
     private void render() {
         boolean hasText=!text().trim().isEmpty(), sending=!currentDeliveryId.isEmpty();
         boolean locked=busy||recording||sending;
-        boolean showHero=(!hasText&&!writing&&!output.hasFocus())||recording;
+        if (locked || !hasText) draftMinimized = false;
+        boolean showHero = draftMinimized || (!hasText && !writing && !output.hasFocus()) || recording;
         int previous = lastAppearance;
         stylePanel(showHero, hasText);
         if (lastAppearance != previous) syncChrome();
@@ -637,7 +653,9 @@ final class VoicePanel extends LinearLayout {
                 : instant ? "הדבקה מיידית פעילה. ההקלטה תישלח בסיום." : "אפשר לערוך את הטיוטה לפני ההדבקה.");
         if (!keyboard) {
             heroTitle.setVisibility(recording || busy ? VISIBLE : GONE);
-            heroSubtitle.setVisibility(recording || busy || instant ? VISIBLE : GONE);
+            heroSubtitle.setVisibility(recording || busy || (instant && !draftMinimized) ? VISIBLE : GONE);
+            writeByHand.setText(draftMinimized ? "חזרה לטיוטה" : "כתיבה במקלדת");
+            if (RESTORED_DRAFT.contentEquals(status.getText())) status.setVisibility(draftMinimized ? GONE : VISIBLE);
             connect.setEnabled(!locked);
             tabs.home.setEnabled(!locked);
         }
@@ -651,10 +669,10 @@ final class VoicePanel extends LinearLayout {
         wordCount.setText(hasText ? draftCount(text()) : "");
         output.setEnabled(!locked);
         ai.setEnabled(hasText && !locked);
-        ai.setVisibility(hasText && !recording ? VISIBLE : GONE);
+        ai.setVisibility(hasText && !showHero ? VISIBLE : GONE);
         ai.setAlpha(ai.isEnabled() ? 1f : .4f);
         polish.setEnabled(hasText&&!locked);
-        polish.setVisibility(hasText && !recording ? VISIBLE : GONE);
+        polish.setVisibility(hasText && !showHero ? VISIBLE : GONE);
         polish.setAlpha(polish.isEnabled()?1:.4f);
         undo.setVisibility(beforeRewrite.isEmpty()?GONE:VISIBLE); undo.setEnabled(!locked);
         details.setEnabled(!locked); copy.setEnabled(hasText&&!locked);
@@ -663,11 +681,13 @@ final class VoicePanel extends LinearLayout {
         record.setEnabled(!busy&&!sending);
         boolean prompt = !keyboard && showHero && !recording;
         record.setVisibility(prompt && busy ? GONE : VISIBLE);
-        record.setContentDescription(prompt ? "התחלת הקלטה" : recording ? "סיום הקלטה" : null);
-        record.setText(prompt ? "לחיצה להקלטה" : recording ? (keyboard ? "סיום הקלטה" : "סיום ותמלול")
+        record.setContentDescription(draftMinimized ? "הוספת הקלטה לטיוטה"
+                : prompt ? "התחלת הקלטה" : recording ? "סיום הקלטה" : null);
+        record.setText(draftMinimized ? "הוספת הקלטה לטיוטה"
+                : prompt ? "לחיצה להקלטה" : recording ? (keyboard ? "סיום הקלטה" : "סיום ותמלול")
                 : hasText && !text().equals(sentText) ? "הוספת הקלטה" : "התחלת הקלטה");
         record.setAlpha(record.isEnabled() ? 1 : .55f);
-        send.setVisibility(hasText && !recording ? VISIBLE : GONE);
+        send.setVisibility(hasText && !showHero ? VISIBLE : GONE);
         send.setText(text().equals(sentText)&&hasText ? "הטקסט הודבק" : keyboard?"הכנסה לשדה":"הדבקה במחשב");
         send.setEnabled(hasText&&!locked&&!text().equals(sentText)&&(keyboard||desktopConnected));
         send.setAlpha(send.isEnabled()?1:.4f);
@@ -1151,7 +1171,7 @@ final class VoicePanel extends LinearLayout {
                 history.enabled() ? "תמלולים שתסיים יישמרו כאן." : "שמירת ההיסטוריה כבויה. אפשר להפעיל אותה בהגדרות.",
                 this::showHistoryEntry);
         historyDialog = page;
-        if (!keyboard) page.navigation(AppTabs.Tab.HISTORY, this::showSettings);
+        if (!keyboard) page.navigation(AppTabs.Tab.HISTORY, this::showSettings, this::showDictation);
         page.show();
     }
     private void showHistoryEntry(JSONObject entry) {
@@ -2068,7 +2088,7 @@ final class VoicePanel extends LinearLayout {
             }
             appearance.addView(label("אפשר לבחור בנפרד את המראה של המקלדת בכלי המקלדת.", 14, BridgeUi.MUTED));
         }
-        if (!keyboard) pages.navigation(AppTabs.Tab.SETTINGS, this::showHistory);
+        if (!keyboard) pages.navigation(AppTabs.Tab.SETTINGS, this::showHistory, this::showDictation);
         pages.show();
         if (start == SettingsStart.CONNECTION) pages.open("חיבור למחשב", connection);
         if (start == SettingsStart.ENGINES) pages.open("מנועי תמלול", providers);
