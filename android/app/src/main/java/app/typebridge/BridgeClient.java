@@ -833,6 +833,7 @@ final class BridgeClient {
     JSONObject transcribe(AudioCapture.Recording audio, String requestId, String mode, String language, String target, String context, JSONArray providers, BiConsumer<Integer,Integer> progress) throws Exception {
         Route targetRoute = route();
         if (!targetRoute.scope.equals(audio.destinationScope())) throw new IOException("DESTINATION_CHANGED");
+        DictationTask.checkpoint();
         String engine = engineFor(mode, target);
         JSONObject accepted = null;
         if (audio.live() != null && providers.length() == 1 && "elevenlabs".equals(providers.optString(0))) {
@@ -860,6 +861,7 @@ final class BridgeClient {
                 }
             }
         }
+        DictationTask.checkpoint();
         requireCurrent(targetRoute);
         boolean separateTranslation = !engine.isEmpty();
         if (accepted == null) {
@@ -869,6 +871,7 @@ final class BridgeClient {
             requireCurrent(targetRoute);
             if (!separateTranslation) return accepted;
         }
+        DictationTask.checkpoint();
         if ("dictation".equals(mode)) return accepted;
         String source = accepted.optString("transcript", "").trim();
         if (source.isEmpty()) throw new IOException("EMPTY_TRANSCRIPT");
@@ -905,6 +908,7 @@ final class BridgeClient {
     }
 
     private JSONObject request(String path, JSONObject body, Route targetRoute) throws Exception {
+        DictationTask.checkpoint();
         // A route change during a multi-request delivery must not send its payload to the new destination.
         requireCurrent(targetRoute);
         if (targetRoute.mode == Destination.CLOUD) {
@@ -984,6 +988,7 @@ final class BridgeClient {
     private static JSONObject http(String address, JSONObject body, String bearer, String guestTokenHeader, int connectTimeoutMs, int readTimeoutMs, boolean hosted) throws Exception {
         byte[] data = body == null ? null : body.toString().getBytes(StandardCharsets.UTF_8);
         CloudConnection.Opener opener = (url, timeout) -> {
+            DictationTask.checkpoint();
             HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(timeout);
@@ -1006,6 +1011,7 @@ final class BridgeClient {
                 connection.setRequestProperty("Content-Type", "application/json");
                 connection.setFixedLengthStreamingMode(data.length);
             }
+            DictationTask.track(connection);
             return connection;
         };
         HttpURLConnection connection = hosted && !"preview".equals(BuildConfig.BUILD_TYPE)
@@ -1013,7 +1019,11 @@ final class BridgeClient {
                 : opener.open(address, connectTimeoutMs);
         try {
             if (data != null) {
-                try (var stream = connection.getOutputStream()) { stream.write(data); }
+                DictationTask.checkpoint();
+                try (var stream = connection.getOutputStream()) {
+                    DictationTask.checkpoint();
+                    stream.write(data);
+                }
             }
             int code = connection.getResponseCode();
             var responseStream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
@@ -1028,9 +1038,13 @@ final class BridgeClient {
                 }
                 response = bytes.toString(StandardCharsets.UTF_8.name());
             }
+            DictationTask.checkpoint();
             JSONObject result = new JSONObject(response);
             if (code < 200 || code >= 300) throw new ProcessingFailure(result);
             return result;
-        } finally { connection.disconnect(); }
+        } finally {
+            DictationTask.track(null);
+            connection.disconnect();
+        }
     }
 }

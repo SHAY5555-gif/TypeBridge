@@ -2,6 +2,8 @@
 
 Android live dictation, writing tools and desktop compatibility. Published checks use a disposable editor, synthetic speech and separate test accounts. Store recordings, logs and enrollment details outside the repository. A verified date records an observed run on the stated surface. Review any later changes to that surface before release.
 
+Scoped Android update at `0625cfb51978`. See [keyboard and recording QA, 2026-12-26](reports/2026-12-26-controls-mic.md). Earlier dates record the builds tested then. Treat earlier keyboard, recording, language and delivery checks as NEEDS-VERIFY on this candidate until retested. Physical fold, Play upgrades and real desktop delivery still need separate checks.
+
 ## Prefix registry
 
 | Prefix | Area |
@@ -85,6 +87,23 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - GLB-103 [VERIFIED 2026-12-16] Open AI after a key release and return from the Mandarin picker. A released key must lose its highlight.
 - GLB-104 [VERIFIED 2026-12-16] On a physical foldable, request the inner and cover displays through Android while editing a temporary query. Check the letter bounds and resume typing on return. Mechanical hinge movement is a separate check.
 - GLB-105 [VERIFIED 2026-12-16] Open the language search with the keyboard visible on a short screen. Cancel remains reachable and returns to the same draft.
+
+## Toolbar feedback and recording controls
+
+- IME-201 [VERIFIED 2026-12-26] In an empty field, tap Polish, then Settings before the hint expires. All actions remain in place, the hint clears on the first touch and Settings opens.
+- IME-202 [VERIFIED 2026-12-26] Open Tools, Settings and the full speech language list. Use the panel and system Back controls to return one step at a time. Switch between AI, clipboard and Settings, then reopen the field. No previous panel appears.
+- IME-203 [VERIFIED 2026-12-26] Long-press the mic. Open the language, writing mode and engine choices, including engine settings. Check that Back returns to the expanded panel and Keyboard returns to the keys. The hint describes the selected mode and the current field. The keyboard process stays alive.
+- TRN-201 [VERIFIED 2026-12-26] In Settings, turn translation on and off from the toolbar. The selected mode and target controls update on each tap. Choose Mandarin in the full picker and check the destination after reopening.
+- TRN-202 [VERIFIED 2026-12-26] Inspect the default speech and target lists. Speech starts with Hebrew, English and Mandarin. Translation starts with English, Hebrew and Mandarin. Selecting a language returns to the opening panel.
+- MIC-201 [VERIFIED 2026-12-26] Block microphone access before tapping Record. If Android asks to unblock, cancel its prompt. Expect a red muted warning. Restore access, check that the warning goes away and cancel the take.
+- MIC-202 [VERIFIED 2026-12-26] Dictate synthetic speech, block the microphone during capture, then restore access. Check the red warning and recovery. Stop and verify that speech before the interruption survives.
+- MIC-203 [VERIFIED 2026-12-26] Feed over three seconds of digital zeros without a system mute. Check the distinct red no-input notice. Supply speech and check that the notice clears.
+- MIC-204 [VERIFIED 2026-12-26] Start with existing text. Cancel during recording, then record and stop another take. Cancel during processing. Neither changes the field. Start again immediately and wait past the first response.
+- MIC-205 [VERIFIED 2026-12-26] In expanded dictation, cancel a take during processing. Record again and inspect the draft, its details and AI menu. Back returns to the draft. Only explicit insertion changes the field.
+- MIC-206 [VERIFIED 2026-12-26] In the Android app start with a draft. Cancel while recording and during a delayed transcription, then finish another recording. The draft gets only the last result and nothing is sent automatically. Cancelling a retry restores the saved recording and its hint.
+- MIC-207 [VERIFIED 2026-12-26] With the floating control on a disposable profile, check the muted warning and cancel during both recording and processing. Verify unchanged field contents and recovery of the idle control.
+- GLB-201 [VERIFIED 2026-12-26] Check a narrow display with larger text and both landscape rotations. Tap and long-press the mic. At 320 dp and 135% font scale the warning, Cancel, Stop and expanded navigation must fit without clipping or scrolling. Tap Keyboard as the cancellation hint expires.
+- FLOW-201 [VERIFIED 2026-12-26] With voice translation to Mandarin enabled, tap Polish on an empty field, then immediately record a synthetic Hebrew phrase. Stop, wait and reopen. Exactly one Chinese result should be in the field and the selected mode should persist.
 
 ## Upgrade and connectivity
 

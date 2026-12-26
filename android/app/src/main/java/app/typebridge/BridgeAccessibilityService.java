@@ -103,6 +103,8 @@ public final class BridgeAccessibilityService extends AccessibilityService {
     private boolean overlayAttached = false;
     private boolean recording = false;
     private boolean busy = false;
+    private DictationTask activeTask;
+    private String inputWarning = "";
     private boolean destroyed = false;
     private long recordingStarted = 0L;
 
@@ -244,8 +246,12 @@ public final class BridgeAccessibilityService extends AccessibilityService {
                 return;
             }
             float norm = amp < 0 ? 0.12f : Math.min(1f, (float) Math.sqrt(amp / 32767f));
-            levelBars.push(norm);
-            labelView.setText(LanguageCatalog.formatElapsedSeconds(secs) + " · הדבק");
+            if (!inputWarning.equals(capture.warning())) {
+                inputWarning = capture.warning();
+                updatePillVisuals();
+            }
+            levelBars.push(inputWarning.isEmpty() ? norm : 0);
+            labelView.setText(inputWarning.isEmpty() ? LanguageCatalog.formatElapsedSeconds(secs) + " · הדבק" : inputWarning);
             handler.postDelayed(this, 90);
         }
     };
@@ -307,7 +313,7 @@ public final class BridgeAccessibilityService extends AccessibilityService {
         super.onServiceConnected();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         handler = new Handler(Looper.getMainLooper());
-        executor = Executors.newSingleThreadExecutor();
+        executor = Executors.newFixedThreadPool(2);
         ui = new BridgeUi(this);
         client = new BridgeClient(this);
         options = getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
@@ -440,12 +446,17 @@ public final class BridgeAccessibilityService extends AccessibilityService {
         int pad4 = Math.round(3 * density);
         cancelIconView.setPadding(Math.round(8 * density), pad4, pad4, pad4);
         cancelIconView.setOnClickListener(v -> {
-            cancelRecording();
+            if (activeTask != null) {
+                activeTask.cancel();
+                activeTask = null;
+                busy = false;
+                updatePillVisuals();
+            } else cancelRecording();
             labelView.setText("בוטל");
             handler.removeCallbacks(returnToIdleSoon);
             handler.postDelayed(returnToIdleSoon, 1000);
         });
-        pillRoot.addView(cancelIconView, new LinearLayout.LayoutParams(Math.round(26 * density), Math.round(22 * density)));
+        pillRoot.addView(cancelIconView, new LinearLayout.LayoutParams(Math.round(36 * density), Math.round(32 * density)));
 
         updatePillVisuals();
 
@@ -575,7 +586,9 @@ public final class BridgeAccessibilityService extends AccessibilityService {
             return;
         }
         try {
-            capture.start(this, client.recordingDestination().scope(), () -> handler.post(() -> stopAndInsert(false)));
+            handler.removeCallbacks(returnToIdleSoon);
+            inputWarning = "";
+            capture.start(this, client.recordingDestination().scope(), () -> stopAndInsert(false));
             recording = true;
             recordingStarted = SystemClock.elapsedRealtime();
             silence.reset(recordingStarted);
@@ -583,6 +596,10 @@ public final class BridgeAccessibilityService extends AccessibilityService {
             setOverlayKeepScreenAwake(true);
             updatePillVisuals();
             handler.post(recordingTick);
+        } catch (InputSignal.Muted muted) {
+            labelView.setTextColor(InputSignal.RED);
+            labelView.setText(InputSignal.MUTED);
+            handler.postDelayed(returnToIdleSoon, 3000);
         } catch (Exception err) {
             labelView.setText("שגיאת מיקרופון");
             handler.postDelayed(returnToIdleSoon, 1600);
@@ -616,16 +633,19 @@ public final class BridgeAccessibilityService extends AccessibilityService {
         final JSONArray providers = selectedProviders();
         final SharedPreferences appDraft = getSharedPreferences("draft", MODE_PRIVATE);
 
+        String previous = "";
         try {
-            VoicePanel.savePendingDraft(appDraft, audio, reqId, modeStr, lang, target, context, providers, true);
-        } catch (Exception ignored) {
-        }
+            previous = VoicePanel.savePendingDraft(appDraft, audio, reqId, modeStr, lang, target, context, providers, true);
+        } catch (Exception ignored) { }
 
-        executor.execute(() -> {
+        DictationTask task = new DictationTask(this, appDraft, audio, previous);
+        activeTask = task;
+        task.execute(executor, () -> {
             try {
                 JSONObject res = client.transcribe(audio, reqId, modeStr, lang, target, context, providers, (done, total) -> {});
                 String text = res.optString("output", "").trim();
-                handler.post(() -> {
+                task.post(() -> {
+                    activeTask = null;
                     if ("translate".equals(modeStr) && !res.optBoolean("transformed")) {
                         VoicePanel.saveCompleted(this, appDraft, res.optString("transcript", text), true, audio.file());
                         if (!destroyed) {
@@ -672,10 +692,8 @@ public final class BridgeAccessibilityService extends AccessibilityService {
                     handler.postDelayed(returnToIdleSoon, fromScreenOffLimit ? 4000 : 1800);
                 });
             } catch (Exception err) {
-                try {
-                    VoicePanel.savePendingDraft(appDraft, audio, reqId, modeStr, lang, target, context, providers, true);
-                } catch (Exception ignored) { }
-                handler.post(() -> {
+                task.post(() -> {
+                    activeTask = null;
                     if (destroyed) return;
                     busy = false;
                     updatePillVisuals();
@@ -875,21 +893,25 @@ public final class BridgeAccessibilityService extends AccessibilityService {
         bg.setCornerRadius(22 * density);
 
         if (recording) {
-            bg.setColor(pal.actionKeyBg);
+            boolean warning = !inputWarning.isEmpty();
+            bg.setColor(warning ? InputSignal.RED : pal.actionKeyBg);
             micIconView.setVisibility(View.GONE);
             levelBars.setColors(pal.actionKeyFg, pal.actionKeyFg);
             levelBars.setVisibility(View.VISIBLE);
             cancelIconView.setImageDrawable(new BridgeUi.Icon("close", pal.actionKeyFg));
+            cancelIconView.setContentDescription("ביטול ההקלטה");
             cancelIconView.setVisibility(View.VISIBLE);
-            labelView.setTextColor(pal.actionKeyFg);
-            labelView.setText("0:00 · הדבק");
+            labelView.setTextColor(warning ? Color.WHITE : pal.actionKeyFg);
+            labelView.setText(warning ? inputWarning : "0:00 · הדבק");
         } else if (busy) {
             bg.setColor(pal.cardBg);
             bg.setStroke(Math.max(1, Math.round(1f * density)), pal.cardStroke);
             micIconView.setImageDrawable(new BridgeUi.Icon("spark", pal.actionKeyBg));
             micIconView.setVisibility(View.VISIBLE);
             levelBars.setVisibility(View.GONE);
-            cancelIconView.setVisibility(View.GONE);
+            cancelIconView.setImageDrawable(new BridgeUi.Icon("close", pal.label));
+            cancelIconView.setContentDescription("ביטול התמלול");
+            cancelIconView.setVisibility(View.VISIBLE);
             labelView.setTextColor(pal.label);
             labelView.setText("מתמלל...");
         } else {

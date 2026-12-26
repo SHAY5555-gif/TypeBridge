@@ -98,7 +98,7 @@ final class KeyboardInputView extends LinearLayout {
     private final AudioCapture capture = new AudioCapture();
     private final SilenceTimer silence = new SilenceTimer();
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private final Runnable openAppSettings;
     private final Runnable openFullVoicePanel;
     private final Runnable onAppearanceChanged;
@@ -150,8 +150,11 @@ final class KeyboardInputView extends LinearLayout {
     private final LinearLayout idleIconsGroup;
     private final ImageButton headerMicBtn;
 
-    private final ImageButton voiceBackBtn;
-    private final Button voiceLangChip;
+    private final Button cancelVoice;
+    private final TextView voiceLangChip;
+    private DictationTask activeTask;
+    private String processingLabel = "";
+    private String inputWarning = "";
     private final TextView voiceStateLabel;
     private final VoiceMicOrb voiceMicOrb;
     private final ImageButton voiceBackspaceBtn;
@@ -165,11 +168,15 @@ final class KeyboardInputView extends LinearLayout {
     private final LinearLayout inlineBody;
 
     private PopupWindow keyPreviewPopup;
+    private PopupWindow statusPopup;
+    private final Runnable dismissNotice = this::dismissStatus;
     private TextView keyPreviewText;
 
     private Mode mode = Mode.HEBREW;
     private Mode lastLetterMode = Mode.HEBREW;
     private PanelMode panelMode = PanelMode.KEYS;
+    private record PanelReturn(PanelMode mode, int scroll, boolean fullVoice) {}
+    private final java.util.ArrayDeque<PanelReturn> panelParents = new java.util.ArrayDeque<>();
     private BridgeUi.GboardPalette palette;
     private boolean shifted = false;
     private boolean capsLock = false;
@@ -254,25 +261,23 @@ final class KeyboardInputView extends LinearLayout {
                 return;
             }
             float norm = amp < 0 ? 0.14f : Math.min(1f, (float) Math.sqrt(amp / 32767f));
-            voiceMicOrb.setLevel(norm);
-            String preview = capture.livePreview();
-            voiceStateLabel.setText(preview.isEmpty() ? "דבר עכשיו · " + LanguageCatalog.formatElapsedSeconds(secs) : preview);
+            if (!inputWarning.equals(capture.warning())) {
+                inputWarning = capture.warning();
+                updateToolbarVisuals();
+            }
+            voiceMicOrb.setLevel(inputWarning.isEmpty() ? norm : 0);
+            if (inputWarning.isEmpty()) {
+                String preview = capture.livePreview();
+                voiceStateLabel.setText(preview.isEmpty() ? "דבר עכשיו · " + LanguageCatalog.formatElapsedSeconds(secs) : preview);
+            }
             handler.postDelayed(this, 75);
         }
     };
 
-    private final Runnable hideIdleBannerSoon = new Runnable() {
-        @Override public void run() {
-            if (!recording && !busy && idleStatusBanner != null && idleIconsGroup != null) {
-                if (!pendingScreenOffTranscript.isEmpty()) {
-                    showPendingScreenOffBanner();
-                    return;
-                }
-                idleStatusBanner.setVisibility(GONE);
-                idleIconsGroup.setVisibility(VISIBLE);
-            }
-        }
-    };
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) dismissStatus();
+        return super.dispatchTouchEvent(event);
+    }
 
     KeyboardInputView(InputMethodService ime, Runnable openAppSettings, Runnable openFullVoicePanel, Runnable onAppearanceChanged) {
         super(ime);
@@ -310,7 +315,8 @@ final class KeyboardInputView extends LinearLayout {
 
         gridLauncherBtn = headerIconButton("כלי מקלדת", v -> {
             performHaptic();
-            setPanelMode(panelMode == PanelMode.KEYS ? PanelMode.ACCESS_GRID : PanelMode.KEYS);
+            if (panelMode == PanelMode.KEYS) setPanelMode(PanelMode.ACCESS_GRID);
+            else backFromPanel();
         });
         idleHeaderRow.addView(gridLauncherBtn, new LayoutParams(dp(36), dp(36)));
 
@@ -322,11 +328,11 @@ final class KeyboardInputView extends LinearLayout {
 
         headerSettingsBtn = headerIconButton("הגדרות מקלדת", v -> {
             performHaptic();
-            setPanelMode(panelMode == PanelMode.SETTINGS ? PanelMode.KEYS : PanelMode.SETTINGS);
+            togglePanel(PanelMode.SETTINGS);
         });
         headerClipboardBtn = headerIconButton("לוח והיסטוריה", v -> {
             performHaptic();
-            setPanelMode(panelMode == PanelMode.CLIPBOARD ? PanelMode.KEYS : PanelMode.CLIPBOARD);
+            togglePanel(PanelMode.CLIPBOARD);
         });
         headerTranslateBtn = headerIconButton("תרגום קולי", v -> {
             performHaptic();
@@ -345,7 +351,7 @@ final class KeyboardInputView extends LinearLayout {
 
         headerAiBtn = headerIconButton("כלי AI", v -> {
             performHaptic();
-            setPanelMode(panelMode == PanelMode.AI ? PanelMode.KEYS : PanelMode.AI);
+            togglePanel(PanelMode.AI);
         });
         idleIconsGroup.addView(new Space(ime), new LayoutParams(0, 1, 1f));
         for (ImageButton btn : new ImageButton[]{headerClipboardBtn, headerTranslateBtn, headerPolishBtn, headerAiBtn, headerSettingsBtn}) {
@@ -386,7 +392,6 @@ final class KeyboardInputView extends LinearLayout {
         });
         headerMicBtn.setOnLongClickListener(v -> {
             performHaptic();
-            setPanelMode(PanelMode.KEYS);
             openFullVoicePanel.run();
             return true;
         });
@@ -401,13 +406,24 @@ final class KeyboardInputView extends LinearLayout {
         voiceHeaderRow.setPadding(dp(5), 0, dp(5), 0);
         voiceHeaderRow.setVisibility(GONE);
 
-        voiceBackBtn = headerIconButton("סגירת הכתבה", v -> {
+        cancelVoice = new Button(ime);
+        cancelVoice.setText("ביטול");
+        cancelVoice.setTextSize(13);
+        cancelVoice.setTypeface(ui.medium);
+        cancelVoice.setMinWidth(0);
+        cancelVoice.setMinimumWidth(0);
+        cancelVoice.setMinHeight(0);
+        cancelVoice.setMinimumHeight(0);
+        cancelVoice.setPadding(0, 0, 0, 0);
+        cancelVoice.setStateListAnimator(null);
+        cancelVoice.setOnClickListener(v -> {
             performHaptic();
             cancelActiveVoice();
         });
-        voiceHeaderRow.addView(voiceBackBtn, new LayoutParams(dp(36), dp(36)));
+        voiceHeaderRow.addView(cancelVoice, new LayoutParams(dp(54), dp(38)));
 
-        voiceLangChip = new Button(ime);
+        voiceLangChip = new TextView(ime);
+        voiceLangChip.setGravity(Gravity.CENTER);
         voiceLangChip.setAllCaps(false);
         voiceLangChip.setTextSize(11.5f);
         voiceLangChip.setTypeface(ui.medium);
@@ -416,13 +432,8 @@ final class KeyboardInputView extends LinearLayout {
         voiceLangChip.setMinWidth(0);
         voiceLangChip.setMinimumWidth(0);
         voiceLangChip.setPadding(dp(10), 0, dp(10), 0);
-        voiceLangChip.setStateListAnimator(null);
-        voiceLangChip.setOnClickListener(v -> {
-            performHaptic();
-            if (!recording && !busy) {
-                setPanelMode(PanelMode.PICK_SPOKEN_LANG);
-            }
-        });
+        voiceLangChip.setSingleLine(true);
+        voiceLangChip.setEllipsize(TextUtils.TruncateAt.END);
         LayoutParams vChipLp = new LayoutParams(LayoutParams.WRAP_CONTENT, dp(28));
         vChipLp.setMarginStart(dp(4));
         voiceHeaderRow.addView(voiceLangChip, vChipLp);
@@ -555,6 +566,11 @@ final class KeyboardInputView extends LinearLayout {
         setPanelMode(PanelMode.SETTINGS);
     }
 
+    void openVoiceSettings() {
+        panelParents.push(new PanelReturn(panelMode, inlineScroll.getScrollY(), true));
+        displayPanel(PanelMode.SETTINGS, 0);
+    }
+
     void openAccessPointsGrid() {
         setVisibility(VISIBLE);
         setPanelMode(PanelMode.ACCESS_GRID);
@@ -629,6 +645,7 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     void onEditorStarted(EditorInfo info) {
+        dismissStatus();
         editorGeneration++;
         commandSource = null;
         command = "";
@@ -656,6 +673,7 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     void onConfigUpdated() {
+        dismissStatus();
         applyThemeToChrome();
         if (panelMode == PanelMode.KEYS) rebuildKeys();
         else if (panelMode == PanelMode.ACCESS_GRID) renderAccessPointsGrid();
@@ -688,7 +706,70 @@ final class KeyboardInputView extends LinearLayout {
         return extraNum + 4 * rowPitch + dp(4);
     }
 
+    private void togglePanel(PanelMode next) {
+        if (panelMode == next) backFromPanel();
+        else setPanelMode(next);
+    }
+
+    private String backLabel() {
+        if (!panelParents.isEmpty() && panelParents.peek().fullVoice()) return "חזרה להכתבה";
+        return switch (panelParents.isEmpty() ? PanelMode.KEYS : panelParents.peek().mode()) {
+            case SETTINGS -> "חזרה להגדרות";
+            case ACCESS_GRID -> "חזרה לכלים";
+            case CLIPBOARD -> "חזרה ללוח";
+            case AI -> "חזרה לכלי AI";
+            default -> "חזרה למקלדת";
+        };
+    }
+
+    private void backFromPanel() {
+        PanelReturn parent = panelParents.poll();
+        if (parent == null) setPanelMode(PanelMode.KEYS);
+        else {
+            displayPanel(parent.mode(), parent.scroll());
+            if (parent.fullVoice()) openFullVoicePanel.run();
+        }
+    }
+
+    boolean canHandleBack() {
+        return quickPunctBar.isShown() || !pinyin.isEmpty() || commandSource != null || panelMode != PanelMode.KEYS;
+    }
+
+    boolean handleBack() {
+        if (quickPunctBar.isShown()) dismissQuickPunct();
+        else if (!pinyin.isEmpty()) cancelPinyin();
+        else if (commandSource != null) endCommand(false);
+        else if (panelMode != PanelMode.KEYS) backFromPanel();
+        else return false;
+        dismissStatus();
+        return true;
+    }
+
     void setPanelMode(PanelMode next) {
+        if (next == PanelMode.KEYS) panelParents.clear();
+        else if (next != panelMode) {
+            // A shortcut to an existing parent unwinds the path. Pickers are leaves.
+            PanelReturn prior = null;
+            for (PanelReturn parent : panelParents) {
+                if (parent.fullVoice()) break;
+                if (parent.mode() == next) { prior = parent; break; }
+            }
+            if (prior != null) {
+                while (panelParents.peek() != prior) panelParents.pop();
+                backFromPanel();
+                return;
+            }
+            if (panelMode != PanelMode.KEYS && panelMode != PanelMode.PICK_SPOKEN_LANG
+                    && panelMode != PanelMode.PICK_TARGET_LANG) {
+                panelParents.push(new PanelReturn(panelMode, inlineScroll.getScrollY(), false));
+            }
+            langRegionFilter = "common";
+        }
+        displayPanel(next, next == panelMode ? inlineScroll.getScrollY() : 0);
+    }
+
+    private void displayPanel(PanelMode next, int scroll) {
+        dismissStatus();
         stopBackspaceRepeat();
         if (next != PanelMode.PICK_TARGET_LANG) choosingVoiceTarget = false;
         panelMode = next;
@@ -704,13 +785,16 @@ final class KeyboardInputView extends LinearLayout {
             inlineHost.setLayoutParams(lp);
             keyContainer.setVisibility(GONE);
             inlineHost.setVisibility(VISIBLE);
-            inlineScroll.scrollTo(0, 0);
             if (next == PanelMode.ACCESS_GRID) renderAccessPointsGrid();
             else if (next == PanelMode.SETTINGS) renderInlineSettings();
             else if (next == PanelMode.PICK_SPOKEN_LANG) renderInlineLanguagePicker(true);
             else if (next == PanelMode.PICK_TARGET_LANG) renderInlineLanguagePicker(false);
             else if (next == PanelMode.AI) renderAi();
             else renderInlineClipboard();
+            inlineScroll.scrollTo(0, scroll);
+            if (scroll > 0) inlineScroll.post(() -> {
+                if (!disposed && panelMode == next) inlineScroll.scrollTo(0, scroll);
+            });
         }
         updateToolbarVisuals();
     }
@@ -729,10 +813,14 @@ final class KeyboardInputView extends LinearLayout {
         boolean composing = !pinyin.isEmpty() && panelMode == PanelMode.KEYS;
         // Let Pinyin use the middle of the voice strip without hiding cancel, delete or stop.
         boolean simultaneous = voiceStripActive && composing;
-        voiceLangChip.setVisibility(simultaneous ? INVISIBLE : VISIBLE);
+        boolean warning = recording && !inputWarning.isEmpty();
+        // During Pinyin, show a compact warning beside the candidates. Otherwise use the full label.
+        boolean showChip = simultaneous ? warning : !warning;
+        voiceLangChip.setVisibility(showChip ? VISIBLE : GONE);
+        voiceLangChip.setMaxWidth(dp(simultaneous ? 76 : 92));
         voiceStateLabel.setVisibility(simultaneous ? INVISIBLE : VISIBLE);
         var area = (FrameLayout.LayoutParams) candidates.getLayoutParams();
-        int left = simultaneous ? dp(46) : 0;
+        int left = simultaneous ? dp(warning ? 146 : 66) : 0;
         int right = simultaneous ? dp(86) : 0;
         if (area.leftMargin != left || area.rightMargin != right) {
             area.setMargins(left, 0, right, 0);
@@ -759,6 +847,7 @@ final class KeyboardInputView extends LinearLayout {
 
         boolean drawerOpen = panelMode != PanelMode.KEYS;
         styleHeaderCircleButton(gridLauncherBtn, drawerOpen ? "chevron_down" : "grid", drawerOpen, true);
+        gridLauncherBtn.setContentDescription(drawerOpen ? backLabel() : "כלי מקלדת");
         styleHeaderCircleButton(headerClipboardBtn, "clipboard", panelMode == PanelMode.CLIPBOARD, false);
         styleHeaderCircleButton(headerTranslateBtn, "translate", options.getInt("mode", 0) == 1, false);
         styleHeaderCircleButton(headerAiBtn, "ai", panelMode == PanelMode.AI, false);
@@ -766,21 +855,31 @@ final class KeyboardInputView extends LinearLayout {
         styleHeaderCircleButton(headerSettingsBtn, "settings", panelMode == PanelMode.SETTINGS, false);
         styleHeaderCircleButton(headerMicBtn, "mic", false, false);
 
-        styleHeaderCircleButton(voiceBackBtn, "back", false, false);
+        cancelVoice.setContentDescription(recording ? "ביטול ההקלטה" : processingLabel.isEmpty() ? "ביטול התמלול" : "ביטול הפעולה");
+        cancelVoice.setTextColor(palette.dark ? 0xffffb4ab : InputSignal.RED);
+        cancelVoice.setBackground(pillSurface(palette.modKeyBg, 0, 19));
         styleHeaderCircleButton(voiceBackspaceBtn, "backspace", false, false);
 
         int recMode = options.getInt("mode", 0);
         String spokenShort = LanguageCatalog.shortLabel(LanguageCatalog.getSpokenLanguage(options));
         String chipLabel = recMode == 2 ? (spokenShort + " · ליטוש") : spokenShort;
         voiceLangChip.setText(chipLabel);
-        voiceLangChip.setTextColor(palette.label);
-        voiceLangChip.setBackground(pillSurface(palette.modKeyBg, 0, 14));
-
-        voiceMicOrb.configureColors(palette.actionKeyBg, palette.actionKeyFg, recording, busy);
+        if (warning && simultaneous) voiceLangChip.setText(InputSignal.MUTED.equals(inputWarning) ? "מושתק" : "אין קלט");
+        voiceLangChip.setTextColor(warning ? Color.WHITE : palette.label);
+        voiceLangChip.setBackground(pillSurface(warning ? InputSignal.RED : palette.modKeyBg, 0, 14));
+        voiceStateLabel.setTextColor(warning ? Color.WHITE : palette.label);
+        voiceStateLabel.setBackground(warning ? pillSurface(InputSignal.RED, 0, 16) : null);
+        voiceStateLabel.setAccessibilityLiveRegion(warning ? ACCESSIBILITY_LIVE_REGION_ASSERTIVE : ACCESSIBILITY_LIVE_REGION_NONE);
+        voiceMicOrb.setEnabled(recording);
+        voiceMicOrb.setClickable(recording);
+        voiceMicOrb.setContentDescription(recording ? "סיום והדבקה" : null);
+        voiceMicOrb.configureColors(warning ? InputSignal.RED : palette.actionKeyBg,
+                warning ? Color.WHITE : palette.actionKeyFg, recording, busy);
         if (busy && !recording) {
-            voiceStateLabel.setText(translating ? "מתמלל ומתרגם…" : recMode == 2 ? "מתמלל ומלטש…" : "מתמלל…");
+            voiceStateLabel.setText(!processingLabel.isEmpty() ? processingLabel
+                    : translating ? "מתמלל ומתרגם…" : recMode == 2 ? "מתמלל ומלטש…" : "מתמלל…");
         } else if (recording) {
-            voiceStateLabel.setText("דבר עכשיו...");
+            voiceStateLabel.setText(warning ? inputWarning : "דבר עכשיו…");
         }
     }
 
@@ -1474,7 +1573,6 @@ final class KeyboardInputView extends LinearLayout {
             {"clipboard", "לוח העתקה", false, (Runnable) () -> setPanelMode(PanelMode.CLIPBOARD)},
             {"translate", "תרגום חי", recMode == 1, (Runnable) () -> {
                 toggleTranslation();
-                renderAccessPointsGrid();
             }}
         };
 
@@ -1511,7 +1609,6 @@ final class KeyboardInputView extends LinearLayout {
         fullStudioBtn.setBackground(pillSurface(Color.TRANSPARENT, 0, 14));
         fullStudioBtn.setOnClickListener(v -> {
             performHaptic();
-            setPanelMode(PanelMode.KEYS);
             openFullVoicePanel.run();
         });
         LayoutParams footLp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
@@ -1569,7 +1666,7 @@ final class KeyboardInputView extends LinearLayout {
 
     private void renderInlineSettings() {
         inlineBody.removeAllViews();
-        inlineBody.addView(panelHeader("הגדרות מקלדת", () -> setPanelMode(PanelMode.KEYS)));
+        inlineBody.addView(panelHeader("הגדרות מקלדת", this::backFromPanel));
 
         inlineBody.addView(sectionTitle("שפת הקלדה"));
         inlineBody.addView(stringChipRow(
@@ -1884,7 +1981,7 @@ final class KeyboardInputView extends LinearLayout {
         inlineBody.removeAllViews();
         inlineBody.addView(panelHeader(
                 isSpoken ? "בחירת שפת דיבור (110+ שפות)" : "בחירת שפת תרגום (110+ שפות)",
-                () -> setPanelMode(PanelMode.KEYS)));
+                this::backFromPanel));
 
         inlineBody.addView(stringChipRow(
             new String[]{"נפוצות", "הודו", "סרי לנקה", "פיליפינים"},
@@ -1929,9 +2026,8 @@ final class KeyboardInputView extends LinearLayout {
                     LanguageCatalog.setTargetLanguage(options, entry.code);
                     if (choosingVoiceTarget) options.edit().putInt("mode", 1).apply();
                 }
-                updateToolbarVisuals();
+                backFromPanel();
                 showStatus("נבחרה שפה: " + LanguageCatalog.shortLabel(entry.code));
-                setPanelMode(PanelMode.KEYS);
             });
 
             LinearLayout col = new LinearLayout(ime);
@@ -1987,7 +2083,7 @@ final class KeyboardInputView extends LinearLayout {
 
     private void renderInlineClipboard() {
         inlineBody.removeAllViews();
-        inlineBody.addView(panelHeader("לוח והיסטוריית תמלולים", () -> setPanelMode(PanelMode.KEYS)));
+        inlineBody.addView(panelHeader("לוח והיסטוריית תמלולים", this::backFromPanel));
 
         String clip = currentClipboardText();
         if (!clip.isEmpty()) {
@@ -2027,7 +2123,7 @@ final class KeyboardInputView extends LinearLayout {
         row.addView(title, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
         Button backBtn = new Button(ime);
-        backBtn.setText("חזרה למקלדת");
+        backBtn.setText(backLabel());
         backBtn.setAllCaps(false);
         backBtn.setTextSize(12f);
         backBtn.setTypeface(ui.medium);
@@ -2135,8 +2231,8 @@ final class KeyboardInputView extends LinearLayout {
         card.setOnClickListener(v -> {
             performHaptic();
             insertTextSmart(value);
-            showStatus("הוכנס לשדה");
             setPanelMode(PanelMode.KEYS);
+            showStatus("הוכנס לשדה");
         });
 
         TextView body = new TextView(ime);
@@ -2395,7 +2491,7 @@ final class KeyboardInputView extends LinearLayout {
 
     private void showPendingScreenOffBanner() {
         if (recording || busy || pendingScreenOffTranscript.isEmpty()) return;
-        handler.removeCallbacks(hideIdleBannerSoon);
+        dismissStatus();
         idleStatusBanner.setText("נשמר מהקלטת מסך כבוי · הקש להדבקה");
         idleIconsGroup.setVisibility(GONE);
         idleStatusBanner.setVisibility(VISIBLE);
@@ -2403,6 +2499,8 @@ final class KeyboardInputView extends LinearLayout {
 
     private void clearPendingScreenOffTranscript() {
         pendingScreenOffTranscript = "";
+        idleStatusBanner.setVisibility(GONE);
+        idleIconsGroup.setVisibility(VISIBLE);
         kbDraftPrefs.edit().remove("pending-screen-off-text").apply();
     }
 
@@ -2413,19 +2511,24 @@ final class KeyboardInputView extends LinearLayout {
             handler.removeCallbacks(recordingTick);
             capture.cancel();
             voiceMicOrb.setLevel(0f);
+        } else if (activeTask != null) {
+            activeTask.cancel();
+            activeTask = null;
+            busy = false;
         }
         updateToolbarVisuals();
     }
 
     private void toggleRecording() {
         stopBackspaceRepeat();
+        dismissStatus();
         if (busy) return;
         if (recording) {
             stopAndTranscribe(false);
             return;
         }
         if (ime.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            showStatus("יש לאשר הרשאת מיקרופון באפליקציית TypeBridge.");
+            showStatus("יש לאשר הרשאת מיקרופון באפליקציית TypeBridge.", true);
             openAppSettings.run();
             return;
         }
@@ -2437,15 +2540,18 @@ final class KeyboardInputView extends LinearLayout {
         try {
             if (panelMode != PanelMode.KEYS) setPanelMode(PanelMode.KEYS);
             recordingEditor = editorGeneration;
-            capture.start(ime, client.recordingDestination().scope(), () -> handler.post(() -> stopAndTranscribe(false)));
+            capture.start(ime, client.recordingDestination().scope(), () -> stopAndTranscribe(false));
+            inputWarning = "";
             recording = true;
             recordingStarted = SystemClock.elapsedRealtime();
             silence.reset(recordingStarted);
             screenGuard.start(resolveImeWindow(), this);
             updateToolbarVisuals();
             handler.post(recordingTick);
+        } catch (InputSignal.Muted muted) {
+            showStatus(InputSignal.MUTED, true);
         } catch (Exception err) {
-            showStatus("לא ניתן להתחיל הקלטה. בדקו הרשאת מיקרופון.");
+            showStatus("לא ניתן להתחיל הקלטה. בדקו הרשאת מיקרופון.", true);
         }
     }
 
@@ -2465,12 +2571,11 @@ final class KeyboardInputView extends LinearLayout {
             audio = capture.stop(silence);
         } catch (Exception err) {
             updateToolbarVisuals();
-            showStatus(err instanceof AudioSegments.NoRecordedAudio ? "לא נקלט שמע. נסו שוב" : "ההקלטה קצרה מדי");
+            if (!capture.warning().isEmpty()) showStatus(capture.warning(), true);
+            else showStatus(err instanceof AudioSegments.NoRecordedAudio ? "לא נקלט שמע. נסו שוב" : "ההקלטה קצרה מדי");
             return;
         }
 
-        busy = true;
-        updateToolbarVisuals();
 
         final String reqId = UUID.randomUUID().toString();
         final String modeStr = new String[]{"dictation", "translate", "polish"}[Math.max(0, Math.min(2, options.getInt("mode", 0)))];
@@ -2481,20 +2586,26 @@ final class KeyboardInputView extends LinearLayout {
 
         // Persist the finalized audio recording immediately so zero speech is ever lost even if
         // the process is killed while the screen is off or the network is unreachable.
+        String previous = "";
         try {
-            VoicePanel.savePendingDraft(appDraftPrefs, audio, reqId, modeStr, lang, target, context, providers, true);
-        } catch (Exception ignored) {
-        }
+            previous = VoicePanel.savePendingDraft(appDraftPrefs, audio, reqId, modeStr, lang, target, context, providers, true);
+        } catch (Exception ignored) { }
 
-        executor.execute(() -> {
+        DictationTask task = new DictationTask(ime, appDraftPrefs, audio, previous);
+        activeTask = task;
+        busy = true;
+        processingLabel = "";
+        updateToolbarVisuals();
+        task.execute(executor, () -> {
             try {
                 JSONObject res = client.transcribe(audio, reqId, modeStr, lang, target, context, providers, (done, total) ->
-                        handler.post(() -> {
+                        task.post(() -> {
                             if (!disposed && busy) voiceStateLabel.setText("translate".equals(modeStr)
                                     ? "תמלול מלא ותרגום…" : "תמלול מלא של ההקלטה…");
                         }));
                 String text = res.optString("output", "").trim();
-                handler.post(() -> {
+                task.post(() -> {
+                    activeTask = null;
                     if ("translate".equals(modeStr) && !res.optBoolean("transformed") && !text.isEmpty()) {
                         VoicePanel.saveCompleted(ime, appDraftPrefs, res.optString("transcript", text), true, audio.file());
                         if (!disposed) {
@@ -2543,10 +2654,8 @@ final class KeyboardInputView extends LinearLayout {
                     CaptureStorage.complete(ime, appDraftPrefs, appDraftPrefs.edit(), audio.file());
                 });
             } catch (Exception error) {
-                try {
-                    VoicePanel.savePendingDraft(appDraftPrefs, audio, reqId, modeStr, lang, target, context, providers, true);
-                } catch (Exception ignored) { }
-                handler.post(() -> {
+                task.post(() -> {
+                    activeTask = null;
                     if (disposed) return;
                     busy = false;
                     updateToolbarVisuals();
@@ -2559,11 +2668,11 @@ final class KeyboardInputView extends LinearLayout {
     private void toggleTranslation() {
         int next = options.getInt("mode", 0) == 1 ? 0 : 1;
         options.edit().putInt("mode", next).apply();
-        handler.removeCallbacks(hideIdleBannerSoon);
-        idleStatusBanner.setVisibility(GONE);
-        idleIconsGroup.setVisibility(VISIBLE);
+        dismissStatus();
+        if (panelMode == PanelMode.PICK_TARGET_LANG || panelMode == PanelMode.PICK_SPOKEN_LANG) backFromPanel();
+        else if (panelMode == PanelMode.SETTINGS) renderInlineSettings();
+        else if (panelMode == PanelMode.ACCESS_GRID) renderAccessPointsGrid();
         updateToolbarVisuals();
-        if (next == 0) headerTranslateBtn.setContentDescription("תרגום קולי");
     }
 
     private boolean pinyinEnabled() { return options.getBoolean("kb-pinyin", BridgeClient.PRIVATE_PREVIEW); }
@@ -2748,17 +2857,20 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void runEdit(WritingAction action, EditorSelection selection, String instruction) {
+        DictationTask task = new DictationTask();
+        activeTask = task;
         busy = true;
+        processingLabel = action.label + "…";
         updateToolbarVisuals();
-        voiceStateLabel.setText(action.label + "…");
         int generation = editorGeneration;
         String lang = action == WritingAction.TRANSLATE ? "auto" : LanguageCatalog.getSpokenLanguage(options);
         String target = LanguageCatalog.getTargetLanguage(options);
         String context = options.getString("context", "");
-        executor.execute(() -> {
+        task.execute(executor, () -> {
             try {
                 String output = action.execute(client, selection.source(), instruction, lang, target, context);
-                handler.post(() -> {
+                task.post(() -> {
+                    activeTask = null;
                     if (disposed) return;
                     busy = false;
                     updateToolbarVisuals();
@@ -2771,7 +2883,8 @@ final class KeyboardInputView extends LinearLayout {
                     }
                 });
             } catch (Exception error) {
-                handler.post(() -> {
+                task.post(() -> {
+                    activeTask = null;
                     if (disposed) return;
                     busy = false;
                     updateToolbarVisuals();
@@ -2791,11 +2904,44 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     private void showStatus(CharSequence msg) {
-        idleStatusBanner.setText(msg);
-        idleIconsGroup.setVisibility(GONE);
-        idleStatusBanner.setVisibility(VISIBLE);
-        handler.removeCallbacks(hideIdleBannerSoon);
-        handler.postDelayed(hideIdleBannerSoon, 2400);
+        showStatus(msg, false);
+    }
+
+    // Feedback must never replace a toolbar action or move the next tap target.
+    private void showStatus(CharSequence msg, boolean warning) {
+        dismissStatus();
+        if (disposed || !isShown() || getWidth() == 0) return;
+        TextView notice = new TextView(ime);
+        notice.setText(msg);
+        notice.setTypeface(ui.medium);
+        notice.setTextSize(13f);
+        notice.setTextColor(warning ? Color.WHITE : palette.actionKeyFg);
+        notice.setBackground(pillSurface(warning ? InputSignal.RED : palette.actionKeyBg, 0, 16));
+        notice.setGravity(Gravity.CENTER);
+        notice.setPadding(dp(14), dp(7), dp(14), dp(7));
+        notice.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        notice.measure(MeasureSpec.makeMeasureSpec(Math.max(1, getWidth() - dp(16)), MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        int[] loc = new int[2];
+        getLocationInWindow(loc);
+        statusPopup = new PopupWindow(notice, notice.getMeasuredWidth(), notice.getMeasuredHeight(), false);
+        statusPopup.setTouchable(false);
+        statusPopup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
+        try {
+            statusPopup.showAtLocation(this, Gravity.NO_GRAVITY, loc[0] + (getWidth() - notice.getMeasuredWidth()) / 2,
+                    loc[1] - notice.getMeasuredHeight() - dp(6));
+            handler.postDelayed(dismissNotice, warning ? 3000 : 1600);
+        } catch (android.view.WindowManager.BadTokenException detached) {
+            dismissStatus();
+        }
+    }
+
+    void dismissStatus() {
+        handler.removeCallbacks(dismissNotice);
+        if (statusPopup != null) {
+            statusPopup.dismiss();
+            statusPopup = null;
+        }
     }
 
     boolean isRecording() {
@@ -2852,6 +2998,7 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     @Override protected void onDetachedFromWindow() {
+        dismissStatus();
         dismissKeyPreview();
         stopBackspaceRepeat();
         super.onDetachedFromWindow();
@@ -2859,6 +3006,7 @@ final class KeyboardInputView extends LinearLayout {
 
     void dispose() {
         disposed = true;
+        dismissStatus();
         stopAndPersistPendingOnly();
         handler.removeCallbacksAndMessages(null);
         executor.shutdownNow();

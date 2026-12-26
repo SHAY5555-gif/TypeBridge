@@ -42,6 +42,9 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
     private volatile String nextTranscriptText = "Full continuous dictation across screen off.";
     private final AtomicInteger transcriptions = new AtomicInteger();
     private final AtomicInteger desktopSends = new AtomicInteger();
+    private volatile boolean holdFirstResponse;
+    private final java.util.concurrent.CountDownLatch requestReceived = new java.util.concurrent.CountDownLatch(1);
+    private final java.util.concurrent.CountDownLatch allowResponse = new java.util.concurrent.CountDownLatch(1);
     private final Map<String, Map<String, ?>> savedPrefs = new LinkedHashMap<>();
 
     private static final class PreviewImeHost extends InputMethodService {
@@ -171,7 +174,7 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
         while (System.currentTimeMillis() < until && !ready[0]) {
             getInstrumentation().runOnMainSync(() -> {
                 View v = find(activity.getWindow().getDecorView(), label);
-                ready[0] = v != null && v.isEnabled();
+                ready[0] = v != null && v.isShown() && v.isEnabled();
             });
             if (!ready[0]) Thread.sleep(60);
         }
@@ -263,6 +266,154 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
             assertEquals("FLAG_KEEP_SCREEN_ON must clear once recording stops",
                     0, activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
+    }
+
+    public void testExpandedRecordingPromptFitsNarrowAndShortDisplays() throws Throwable {
+        context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE).edit().putInt("mode", 0).apply();
+        runTestOnUiThread(() -> {
+            for (boolean portrait : new boolean[]{true, false}) {
+                var config = new android.content.res.Configuration(context.getResources().getConfiguration());
+                config.screenWidthDp = portrait ? 320 : 640;
+                config.screenHeightDp = portrait ? 640 : 320;
+                config.fontScale = 1.35f;
+                Context scaled = context.createConfigurationContext(config);
+                var panel = new VoicePanel(scaled, true, () -> {}, ignored -> false);
+                try {
+                    float density = scaled.getResources().getDisplayMetrics().density;
+                    // Reserve the navigation edge and the pinned row on a rotated device.
+                    int width = Math.round((portrait ? 320 : 544) * density);
+                    panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                    panel.layout(0, 0, width, panel.getMeasuredHeight());
+                    TextView hint = (TextView) find(panel, "נתמלל את הדברים כפי שנאמרו.");
+                    if (portrait) {
+                        assertEquals(View.VISIBLE, hint.getVisibility());
+                        assertNotNull(hint.getLayout());
+                        assertTrue(hint.getLayout().getHeight() <= hint.getHeight());
+                    } else {
+                        assertEquals(View.GONE, hint.getVisibility());
+                        assertTrue("Keep Record visible above navigation", panel.getHeight() <= 246 * density);
+                    }
+                    TextView record = (TextView) find(panel, "התחלת הקלטה");
+                    assertEquals(0, record.getLayout().getEllipsisCount(0));
+                    if (portrait) {
+                        int initialHeight = panel.getHeight();
+                        TextView message = (TextView) find(panel, "אפשר לערוך את הטיוטה לפני ההכנסה לשדה.");
+                        message.setText("בוטל");
+                        panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                        assertTrue("A short notice must not move the controls by a line",
+                                Math.abs(initialHeight - panel.getMeasuredHeight()) <= 3 * density);
+                    }
+                } finally {
+                    panel.dispose();
+                }
+            }
+        });
+    }
+
+    public void testExpandedKeyboardHintFollowsTheSelectedAction() throws Throwable {
+        var options = context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+        options.edit().putInt("mode", 0).apply();
+        LanguageCatalog.setTargetLanguage(options, "zh");
+        runTestOnUiThread(() -> {
+            var panel = new VoicePanel(context, true, () -> {}, ignored -> false);
+            try {
+                assertNotNull(find(panel, "נתמלל את הדברים כפי שנאמרו."));
+                assertNotNull(find(panel, "אפשר לערוך את הטיוטה לפני ההכנסה לשדה."));
+                options.edit().putInt("mode", 1).apply();
+                panel.refreshChoices();
+                assertNotNull(find(panel, "נתרגם את הדיבור ל" + BridgeUi.compactLanguage("zh") + "."));
+                options.edit().putInt("mode", 2).apply();
+                panel.refreshChoices();
+                assertNotNull(find(panel, "נתמלל ונלטש את הניסוח."));
+                assertNull(find(panel, "נתמלל את הדברים כפי שנאמרו."));
+            } finally {
+                panel.dispose();
+            }
+        });
+    }
+
+    public void testCancellingRetryOrAnotherTakeRestoresSavedRecordingStatus() throws Exception {
+        var draft = context.getSharedPreferences("draft", Context.MODE_PRIVATE);
+        context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE).edit()
+                .putBoolean("instant-after-review-v1", false)
+                .putBoolean("live-first", false).commit();
+        draft.edit().putString("text", "Existing draft").commit();
+        File saved = LongRecordingTest.syntheticAudio(context.getCacheDir(), 3, 0);
+        var scope = new BridgeClient(context).recordingDestination().scope();
+        VoicePanel.savePendingDraft(draft, new AudioCapture.Recording(saved, 3000000, 0, scope),
+                java.util.UUID.randomUUID().toString(), "dictation", "he", "en", "",
+                new JSONArray().put("elevenlabs"), true);
+        launchMainActivity();
+        String hint = "יש הקלטה שמורה שטרם הושלמה. אפשר להמשיך את התמלול.";
+        awaitButtonVisible(hint);
+        holdFirstResponse = true;
+        click("ניסיון חוזר לתמלול");
+        try {
+            assertTrue(requestReceived.await(8, java.util.concurrent.TimeUnit.SECONDS));
+            click("ביטול ניסיון חוזר");
+            awaitButtonVisible(hint);
+            awaitButtonVisible("ניסיון חוזר לתמלול");
+        } finally {
+            allowResponse.countDown();
+        }
+
+        click("הוספת הקלטה");
+        awaitButtonVisible("סיום הקלטה");
+        Thread.sleep(350);
+        click("ביטול ההקלטה");
+        awaitButtonVisible(hint);
+        awaitButtonVisible("ניסיון חוזר לתמלול");
+        assertEquals("Existing draft", draftText());
+        assertTrue(saved.isFile());
+        assertEquals(saved.getAbsolutePath(), new JSONObject(draft.getString("pendingRecording", "")).getString("audio"));
+        assertEquals(1, transcriptions.get());
+        assertEquals(0, desktopSends.get());
+    }
+
+    public void testCancelWhileServerIsWorkingAndRecordAgain() throws Exception {
+        var draft = context.getSharedPreferences("draft", Context.MODE_PRIVATE);
+        context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE).edit()
+                .putBoolean("instant-after-review-v1", false)
+                .putBoolean("live-first", false).commit();
+        draft.edit().putString("text", "Existing draft").commit();
+        launchMainActivity();
+        awaitDraftText("Existing draft");
+        awaitButtonVisible("הוספת הקלטה");
+        click("הוספת הקלטה");
+        awaitButtonVisible("סיום הקלטה");
+        click("ביטול ההקלטה");
+        assertEquals("Existing draft", draftText());
+        assertEquals(0, transcriptions.get());
+        assertFalse(draft.contains("pendingRecording"));
+
+        nextTranscriptText = "Cancelled";
+        holdFirstResponse = true;
+        click("הוספת הקלטה");
+        Thread.sleep(600);
+        click("סיום הקלטה");
+        try {
+            assertTrue("Request never reached the test server",
+                    requestReceived.await(8, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(draft.contains("pendingRecording"));
+            click("ביטול התמלול");
+            assertFalse(draft.contains("pendingRecording"));
+            assertEquals("Existing draft", draftText());
+            nextTranscriptText = "Second recording";
+            click("הוספת הקלטה");
+            awaitButtonVisible("סיום הקלטה");
+        } finally {
+            allowResponse.countDown();
+        }
+        Thread.sleep(600);
+        assertEquals("Existing draft", draftText());
+        assertFalse(draft.contains("pendingRecording"));
+        click("סיום הקלטה");
+        awaitDraftText("Existing draft\n\nSecond recording");
+        assertEquals(2, transcriptions.get());
+        assertEquals(0, desktopSends.get());
+        assertFalse(draft.contains("pendingRecording"));
     }
 
     public void testFiveMinuteScreenOffCapPreservesTranscriptAndAllowsContinuation() throws Exception {
@@ -486,9 +637,18 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
             } else {
                 reply = new JSONObject();
             }
+            boolean held = holdFirstResponse && route.equals("/api/transcribe") && transcriptions.get() == 1;
+            if (held) {
+                requestReceived.countDown();
+                allowResponse.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            }
             byte[] data = reply.toString().getBytes(StandardCharsets.UTF_8);
-            socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + data.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-            socket.getOutputStream().write(data);
+            try {
+                socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + data.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                socket.getOutputStream().write(data);
+            } catch (java.net.SocketException closed) {
+                if (!held) throw closed;
+            }
         }
     }
 }

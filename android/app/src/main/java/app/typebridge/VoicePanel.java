@@ -45,6 +45,12 @@ final class VoicePanel extends LinearLayout {
     private final TextView connectionStatus, status, draftTitle, wordCount, heroTitle, heroSubtitle;
     private final EditText output;
     private final Button record, polish, send, retry, undo, languageButton, modeButton, engineButton, details, newTranscription;
+    private final Button cancelVoice;
+    private DictationTask activeTask;
+    private boolean retrying, appendTake;
+    private String inputWarning = "";
+    private String temporaryMessage = "";
+    private final Runnable clearMessage = this::clearTemporaryMessage;
     private final ImageButton copy, settings, historyButton, ai;
     private final LinearLayout hero, draftHeader, editorTools, sheet, header, choices, cloudBar;
     private final Button signInCloudBtn, targetSwitchBtn, guestDisconnectBtn;
@@ -89,6 +95,7 @@ final class VoicePanel extends LinearLayout {
     private Dialog settingsDialog, historyDialog;
     private ScreenRecordingGuard screenGuard;
     private Window explicitHostWindow;
+    private Dialog keyboardDialog;
     private boolean stoppedByScreenOffLimit;
 
     VoicePanel(Context context, boolean keyboard, Runnable requestPermission, Predicate<String> insert) {
@@ -182,7 +189,6 @@ final class VoicePanel extends LinearLayout {
         engineButton.setOnClickListener(v -> chooseEngine());
         LayoutParams engineSpace = new LayoutParams(-1, dp(40)); engineSpace.topMargin = dp(8);
         addView(engineButton, engineSpace);
-        refreshChoices();
 
         sheet = ui.column(); sheet.setBackground(ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 24, 1f));
         sheet.setPadding(dp(18), dp(16), dp(18), dp(12));
@@ -208,7 +214,8 @@ final class VoicePanel extends LinearLayout {
         output.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         output.setTextDirection(TEXT_DIRECTION_FIRST_STRONG); output.setGravity(Gravity.TOP | Gravity.START);
         output.setTextSize(18); output.setLineSpacing(dp(6), 1);
-        output.setPadding(0, dp(12), 0, dp(12));
+        int editorPadding = dp(keyboard ? 3 : 12);
+        output.setPadding(0, editorPadding, 0, editorPadding);
         output.setBackgroundColor(Color.TRANSPARENT);
         output.setSaveEnabled(false); // Private draft storage owns lifecycle restoration.
         output.setOnFocusChangeListener((v, hasFocus) -> {
@@ -221,7 +228,8 @@ final class VoicePanel extends LinearLayout {
         heroTitle = label("דבר חופשי.", keyboard ? 20 : 27, BridgeUi.INK); heroTitle.setTypeface(ui.medium); heroTitle.setGravity(Gravity.CENTER);
         LayoutParams titleLp = new LayoutParams(-1, -2); titleLp.topMargin = dp(keyboard ? 4 : 10);
         hero.addView(heroTitle, titleLp);
-        heroSubtitle = label("נלטש את המילים לפני השליחה.", 14, BridgeUi.MUTED); heroSubtitle.setGravity(Gravity.CENTER);
+        heroSubtitle = label("", 14, BridgeUi.MUTED); heroSubtitle.setGravity(Gravity.CENTER);
+        refreshChoices();
         LayoutParams sub = new LayoutParams(-1, -2); sub.topMargin=dp(8); sub.bottomMargin=dp(16); hero.addView(heroSubtitle,sub);
         hero.setOnClickListener(v -> { if (!recording && !busy) { writing=true; hero.setVisibility(GONE); output.setVisibility(VISIBLE); output.requestFocus(); ((InputMethodManager)context.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(output, InputMethodManager.SHOW_IMPLICIT); } });
         stage.addView(hero, new FrameLayout.LayoutParams(-1, -1));
@@ -237,7 +245,7 @@ final class VoicePanel extends LinearLayout {
         editorTools.addView(copy, new LayoutParams(dp(40), dp(40)));
         sheet.addView(editorTools);
 
-        status = label("הטקסט יופיע כאן לפני ההדבקה במחשב.", 12, BridgeUi.MUTED);
+        status = label("", 12, BridgeUi.MUTED);
         status.setGravity(Gravity.CENTER); status.setPadding(0,dp(4),0,dp(8)); status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         addView(status, new LayoutParams(-1,-2));
         retry = ui.button("ניסיון חוזר לתמלול", null, false); retry.setVisibility(GONE);
@@ -247,19 +255,28 @@ final class VoicePanel extends LinearLayout {
         polish.setTextColor(BridgeUi.ON_CONTAINER);
         polish.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x220B57D0), ui.surface(BridgeUi.LAVENDER, 26), ui.surface(Color.BLACK, 26)));
         polish.setOnClickListener(v -> rewrite("polish"));
-        polish.setSingleLine();
-        polish.setEllipsize(TextUtils.TruncateAt.END);
-        polish.setPadding(dp(8), dp(4), dp(8), dp(4));
+        polish.setPadding(dp(6), dp(4), dp(6), dp(4));
+        polish.setCompoundDrawablePadding(dp(4));
+        BridgeUi.fitLabel(polish, 10, 14);
         ai = ui.iconButton("ai", "כלי AI");
         ai.setBackground(ui.surface(BridgeUi.LAVENDER, 26));
         ai.setOnClickListener(v -> chooseWritingAction());
         LayoutParams aiLp = new LayoutParams(dp(50), dp(52));
         aiLp.setMarginEnd(dp(6));
         actions.addView(ai, aiLp);
+        cancelVoice = ui.button("ביטול", null, false);
+        var cancelIcon = ui.materialIcon("close", InputSignal.RED);
+        cancelIcon.setBounds(0, 0, dp(20), dp(20));
+        cancelVoice.setCompoundDrawablesRelative(cancelIcon, null, null, null);
+        cancelVoice.setTextColor(InputSignal.RED);
+        BridgeUi.fitLabel(cancelVoice, 11, 15);
+        cancelVoice.setPadding(dp(6), 0, dp(6), 0);
+        cancelVoice.setOnClickListener(v -> cancelVoice());
+        actions.addView(cancelVoice, weight(52));
         record = ui.button("התחלת הקלטה", "mic", true);
-        record.setSingleLine();
-        record.setEllipsize(TextUtils.TruncateAt.END);
-        record.setPadding(dp(8), dp(6), dp(8), dp(6));
+        record.setPadding(dp(6), dp(6), dp(6), dp(6));
+        record.setCompoundDrawablePadding(dp(4));
+        BridgeUi.fitLabel(record, 10, 15);
         record.setOnClickListener(v -> toggleRecording());
         actions.addView(polish, weight(52)); LayoutParams rec=weight(52); rec.setMarginStart(dp(8)); actions.addView(record,rec);
         addView(actions);
@@ -324,22 +341,61 @@ final class VoicePanel extends LinearLayout {
         if (shorts.size() == 1) return "מנוע: " + singleFull;
         return "מנוע: " + shorts.size() + " מנועים (" + String.join(", ", shorts) + ")";
     }
-    private void refreshChoices() {
+    void refreshChoices() {
         modeIndex = Math.max(0, Math.min(2, preferences.getInt("mode", 0)));
         languageButton.setText(BridgeUi.compactLanguage(language()) + "  ⌄");
         modeButton.setText((modeIndex==1 ? "תרגום ל" + targetLabel() : modeIndex==2 ? "תמלול מלוטש" : "תמלול") + "  ⌄");
         engineButton.setText(engineSummary() + "  ⌄");
+        if (!recording && !busy) heroSubtitle.setText(dictationHint());
+    }
+
+    private String dictationHint() {
+        return switch (modeIndex) {
+            case 1 -> "נתרגם את הדיבור ל" + targetLabel() + ".";
+            case 2 -> "נתמלל ונלטש את הניסוח.";
+            default -> "נתמלל את הדברים כפי שנאמרו.";
+        };
     }
 
     @Override protected void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
-        if (keyboard) return;
+        if (keyboard) {
+            sizeKeyboardSheet(hero.getVisibility() == VISIBLE);
+            return;
+        }
         boolean landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE;
         LayoutParams params = (LayoutParams) sheet.getLayoutParams();
         params.height = dp(220);
         params.weight = landscape ? 0 : 1;
         sheet.setLayoutParams(params);
     }
+    // The expanded keyboard has an IME window, not an Activity token.
+    private void showChoice(Dialog dialog) {
+        if (disposed) return;
+        if (!keyboard) { dialog.show(); return; }
+        Window window = dialog.getWindow();
+        if (window == null || !isShown() || getWindowToken() == null) return;
+        dismissKeyboardDialog();
+        WindowManager.LayoutParams params = window.getAttributes();
+        params.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+        params.token = getWindowToken();
+        window.setAttributes(params);
+        window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+        keyboardDialog = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (keyboardDialog == d) keyboardDialog = null;
+        });
+        try { dialog.show(); }
+        catch (WindowManager.BadTokenException detached) { keyboardDialog = null; }
+    }
+
+    void dismissKeyboardDialog() {
+        if (keyboardDialog != null) {
+            keyboardDialog.dismiss();
+            keyboardDialog = null;
+        }
+    }
+
     private void chooseEngine() {
         String[] labels = new String[PROVIDERS.length];
         boolean[] checked = new boolean[PROVIDERS.length];
@@ -348,17 +404,17 @@ final class VoicePanel extends LinearLayout {
             labels[i] = availableProviders.getOrDefault(id, true) ? PROVIDERS[i][1] : PROVIDERS[i][1] + " (לא מוגדר במחשב)";
             checked[i] = providerChecked(id);
         }
-        new AlertDialog.Builder(getContext()).setTitle("מנועי תמלול")
+        showChoice(new AlertDialog.Builder(getContext()).setTitle("מנועי תמלול")
             .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
                 preferences.edit().putBoolean(providerPreference(PROVIDERS[which][0]), isChecked).apply();
                 refreshChoices();
             })
             .setPositiveButton("סיום", null)
             .setNeutralButton("הגדרות מלאות", (d, w) -> showSettings())
-            .show();
+            .create());
     }
     private void chooseLanguage() {
-        LanguageCatalog.showPickerDialog(
+        showChoice(LanguageCatalog.pickerDialog(
                 getContext(),
                 ui,
                 "באיזו שפה מדברים?",
@@ -367,18 +423,18 @@ final class VoicePanel extends LinearLayout {
                 code -> {
                     LanguageCatalog.setSpokenLanguage(preferences, code);
                     refreshChoices();
-                });
+                }));
     }
     private void chooseMode() {
-        new AlertDialog.Builder(getContext()).setTitle("מה להכין מההקלטה?")
+        showChoice(new AlertDialog.Builder(getContext()).setTitle("מה להכין מההקלטה?")
             .setSingleChoiceItems(new String[]{"תמלול כפי שנאמר","תרגום לשפה אחרת","תמלול וליטוש אוטומטי"},modeIndex,(dialog,index)->{
                 dialog.dismiss();
                 if (index == 1) chooseTarget(false);
                 else { preferences.edit().putInt("mode", index).apply(); refreshChoices(); }
-            }).show();
+            }).create());
     }
     private void chooseTarget(boolean existing) {
-        LanguageCatalog.showPickerDialog(
+        showChoice(LanguageCatalog.pickerDialog(
                 getContext(),
                 ui,
                 existing ? "תרגום הטיוטה" : "שפת התרגום",
@@ -389,7 +445,7 @@ final class VoicePanel extends LinearLayout {
                     if (!existing) preferences.edit().putInt("mode", 1).apply();
                     refreshChoices();
                     if (existing) rewrite("translate");
-                });
+                }));
     }
     static String draftCount(String text) {
         int words = 0, characters = 0;
@@ -412,45 +468,87 @@ final class VoicePanel extends LinearLayout {
         return words == 0 ? "" : words == 1 ? "מילה אחת" : words + " מילים";
     }
 
+    private void sizeKeyboardSheet(boolean showHero) {
+        Configuration config = getResources().getConfiguration();
+        boolean compact = showHero && config.screenHeightDp < 500;
+        // The brief cancellation notice can expire between locating a button
+        // and tapping it. Keep space for the wrapping hint so the IME stays put.
+        int rows = !compact && config.screenWidthDp <= 320 * config.fontScale ? 2 : 1;
+        if (status.getMinLines() != rows) status.setMinLines(rows);
+        setPadding(dp(20), dp(compact ? 2 : 12), dp(20), dp(compact ? 2 : 12));
+        status.setPadding(0, dp(compact ? 0 : 4), 0, dp(compact ? 2 : 8));
+        heroSubtitle.setVisibility(compact ? GONE : VISIBLE);
+        var meter = wave.getLayoutParams();
+        int meterHeight = dp(compact ? 18 : 26);
+        if (meter.height != meterHeight) {
+            meter.height = meterHeight;
+            wave.setLayoutParams(meter);
+        }
+        sheet.setPadding(dp(18), dp(compact ? 2 : 16), dp(18), dp(compact ? 2 : 12));
+        LayoutParams params = (LayoutParams) sheet.getLayoutParams();
+        // The hint may wrap when the user increases Android's font scale.
+        // Keep the editable draft bounded but let the prompt grow to fit.
+        sheet.setMinimumHeight(showHero ? dp(compact ? 56 : 132) : 0);
+        int height = showHero ? LayoutParams.WRAP_CONTENT : dp(172);
+        int gap = dp(compact ? 3 : 14);
+        if (params.height != height || params.topMargin != gap) {
+            params.height = height;
+            params.topMargin = gap;
+            params.bottomMargin = dp(compact ? 2 : 10);
+            sheet.setLayoutParams(params);
+        }
+    }
+
     private void render() {
         boolean hasText=!text().trim().isEmpty(), sending=!currentDeliveryId.isEmpty();
         boolean locked=busy||recording||sending;
         boolean showHero=(!hasText&&!writing&&!output.hasFocus())||recording;
+        if (keyboard) sizeKeyboardSheet(showHero);
         sheet.setBackground(ui.outlinedSurface(Color.WHITE, recording ? BridgeUi.ACCENT : BridgeUi.LINE, 24, recording ? 1.5f : 1f));
         wave.active(recording);
         hero.setVisibility(showHero?VISIBLE:GONE); output.setVisibility(showHero?GONE:VISIBLE);
         draftHeader.setVisibility(!showHero?VISIBLE:GONE); editorTools.setVisibility(!showHero?VISIBLE:GONE);
-        heroTitle.setText(recording?"מקשיב לך…":busy?"מכין את המילים…":"דבר חופשי.");
-        heroSubtitle.setText(recording?(preferences.getBoolean("auto-stop-silence",false)?"סיום בלחיצה, או אחרי שתי דקות רצופות של שקט":"סיום בלחיצה  ·  הקלטה ללא הגבלת זמן"):busy?"עוד רגע הטיוטה תהיה מוכנה":"נלטש את המילים לפני השליחה.");
+        heroTitle.setText(recording?(inputWarning.isEmpty()?"מקשיב לך…":inputWarning):busy?"מכין את המילים…":"דבר חופשי.");
+        heroSubtitle.setText(recording?(preferences.getBoolean("auto-stop-silence",false)?"סיום בלחיצה, או אחרי שתי דקות רצופות של שקט":"סיום בלחיצה  ·  הקלטה ללא הגבלת זמן"):busy?"עוד רגע הטיוטה תהיה מוכנה":dictationHint());
         draftTitle.setText(polished ? lastDraftEdit.title : "הטיוטה שלך");
         undo.setText(lastDraftEdit.undo);
         wordCount.setText(hasText ? draftCount(text()) : "");
         output.setEnabled(!locked);
         ai.setEnabled(hasText && !locked);
-        ai.setVisibility(hasText ? VISIBLE : GONE);
+        boolean cancellable = recording || activeTask != null;
+        cancelVoice.setVisibility(cancellable ? VISIBLE : GONE);
+        cancelVoice.setContentDescription(recording ? "ביטול ההקלטה" : retrying ? "ביטול ניסיון חוזר" : "ביטול התמלול");
+        ai.setVisibility(hasText && !cancellable ? VISIBLE : GONE);
         ai.setAlpha(ai.isEnabled() ? 1f : .4f);
         polish.setEnabled(hasText&&!locked);
-        polish.setVisibility(hasText?VISIBLE:GONE);
+        polish.setVisibility(hasText && !cancellable ? VISIBLE : GONE);
         polish.setAlpha(polish.isEnabled()?1:.4f);
         undo.setVisibility(beforeRewrite.isEmpty()?GONE:VISIBLE); undo.setEnabled(!locked);
         details.setEnabled(!locked); copy.setEnabled(hasText&&!locked);
         languageButton.setEnabled(!locked); modeButton.setEnabled(!locked); engineButton.setEnabled(!locked); settings.setEnabled(!locked);
         newTranscription.setEnabled(!locked); historyButton.setEnabled(!locked);
         record.setEnabled(!busy&&!sending);
-        record.setText(recording?"סיום הקלטה":hasText&&!text().equals(sentText)?"הוספת הקלטה":"התחלת הקלטה");
-        boolean secondaryRecord=hasText&&!recording;
+        record.setText(activeTask!=null?"מתמלל…":recording?"סיום הקלטה":hasText&&!text().equals(sentText)?"הוספת הקלטה":"התחלת הקלטה");
+        boolean secondaryRecord = (hasText || activeTask != null) && !recording;
+        record.setAlpha(record.isEnabled() ? 1f : .68f);
         int recFill = recording ? BridgeUi.CORAL : (secondaryRecord ? BridgeUi.TONAL_CHIP : BridgeUi.ACCENT);
         int recText = secondaryRecord ? BridgeUi.INK : Color.WHITE;
         int recIconColor = secondaryRecord ? BridgeUi.ACCENT : Color.WHITE;
         record.setTextColor(recText);
         record.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x280B57D0),ui.surface(recFill,26),ui.surface(Color.BLACK,26)));
-        android.graphics.drawable.Drawable recIcon=ui.materialIcon(recording?"stop":"mic",recIconColor); recIcon.setBounds(0,0,dp(20),dp(20));
+        var recIcon = ui.materialIcon(recording ? "stop" : activeTask != null ? "spark" : "mic", recIconColor);
+        recIcon.setBounds(0, 0, dp(20), dp(20));
         record.setCompoundDrawablesRelative(recIcon,null,null,null);
         send.setVisibility(hasText?VISIBLE:GONE);
         send.setText(text().equals(sentText)&&hasText ? "הטקסט הודבק" : keyboard?"הכנסה לשדה":"הדבקה במחשב");
         send.setEnabled(hasText&&!locked&&!text().equals(sentText)&&(keyboard||desktopConnected));
         send.setAlpha(send.isEnabled()?1:.4f);
-        if (!hasText&&!recording&&!busy) status.setText(!emptyStatus.isEmpty()?emptyStatus:instant?"הדבקה מיידית פעילה. ההקלטה תישלח בסיום.":"אפשר ללטש ולערוך לפני ההדבקה במחשב.");
+        if (!hasText && !recording && !busy && temporaryMessage.isEmpty()) {
+            status.setText(!emptyStatus.isEmpty() ? emptyStatus
+                    : keyboard ? "אפשר לערוך את הטיוטה לפני ההכנסה לשדה."
+                    : instant ? "הדבקה מיידית פעילה. ההקלטה תישלח בסיום."
+                    : "אפשר ללטש ולערוך לפני ההדבקה במחשב.");
+        }
     }
     private void replaceText(String value) { programmatic=true; output.setText(value); output.setSelection(output.length()); output.clearFocus(); programmatic=false; persistDraft(); render(); }
     private void persistDraft() {
@@ -475,10 +573,73 @@ final class VoicePanel extends LinearLayout {
     }
     private void hideKeyboard() { output.clearFocus(); ((InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(getWindowToken(),0); }
 
+    private void cancelVoice() {
+        if (recording) {
+            recording = false;
+            screenGuard.stop(resolveHostWindow(), this);
+            handler.removeCallbacks(recordingTick);
+            capture.cancel();
+        } else if (activeTask != null) {
+            activeTask.cancel();
+            activeTask = null;
+            busy = false;
+            if (!retrying) pendingAudio = null;
+        } else return;
+        stoppedByScreenOffLimit = false;
+        setInputWarning("");
+        if (pendingAudio == null) restorePendingRecording();
+        if (pendingAudio == null) showTemporaryMessage("בוטל", false);
+        else showRetryStatus();
+        retry.setVisibility(pendingAudio == null ? GONE : VISIBLE);
+        render();
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) clearTemporaryMessage();
+        return super.dispatchTouchEvent(event);
+    }
+
+    private void showTemporaryMessage(String message, boolean warning) {
+        handler.removeCallbacks(clearMessage);
+        temporaryMessage = message;
+        status.setTextColor(warning ? InputSignal.RED : BridgeUi.MUTED);
+        status.setText(message);
+        handler.postDelayed(clearMessage, warning ? 3000 : 1600);
+    }
+
+    private void clearTemporaryMessage() {
+        if (temporaryMessage.isEmpty()) return;
+        handler.removeCallbacks(clearMessage);
+        boolean visible = temporaryMessage.contentEquals(status.getText());
+        temporaryMessage = "";
+        if (!recording && !busy && !disposed) {
+            status.setTextColor(BridgeUi.MUTED);
+            if (visible) {
+                status.setText("");
+                render();
+            }
+        }
+    }
+
+    private void setInputWarning(String warning) {
+        if (inputWarning.equals(warning)) return;
+        inputWarning = warning;
+        status.setTextColor(warning.isEmpty() ? BridgeUi.MUTED : InputSignal.RED);
+        heroTitle.setTextColor(warning.isEmpty() ? BridgeUi.INK : InputSignal.RED);
+        if (!warning.isEmpty()) status.setText("בדקו את הגישה למיקרופון במכשיר");
+        if (recording) heroTitle.setText(warning.isEmpty() ? "מקשיב לך…" : warning);
+    }
+
     private void toggleRecording() {
         if(busy||!currentDeliveryId.isEmpty()) return;
         if(recording) { finishRecording(); return; }
-        if(getContext().checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { requestPermission.run(); return; }
+        clearTemporaryMessage();
+        setInputWarning("");
+        if (getContext().checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            showTemporaryMessage("נדרשת הרשאת מיקרופון", true);
+            requestPermission.run();
+            return;
+        }
         if (!client.hasAuth()) { status.setText(BridgeClient.PRIVATE_PREVIEW ? "סרקו את קוד החיבור של גרסת הבדיקה." : "יש להתחבר לחשבון Google או לסרוק QR בהגדרות."); showSettings(); return; }
         if(selectedProviders().length()==0) { status.setText("יש לבחור מנוע תמלול."); chooseEngine(); return; }
         if(instant&&!desktopConnected&&!client.isCloudMode()) { status.setText("אין חיבור למחשב. אפשר לעבור לאישור לפני הדבקה בהגדרות."); return; }
@@ -486,14 +647,16 @@ final class VoicePanel extends LinearLayout {
         try {
             emptyStatus="";
             stoppedByScreenOffLimit=false;
-            pendingAppend=!text().trim().isEmpty()&&!text().equals(sentText);
+            appendTake=!text().trim().isEmpty()&&!text().equals(sentText);
             refreshChoices();
-            capture.start(getContext(), client.recordingDestination().scope(), ()->handler.post(()->finishRecording(false)));
+            capture.start(getContext(), client.recordingDestination().scope(), () -> finishRecording(false));
             recording=true; recordingStarted=SystemClock.elapsedRealtime(); silence.reset(recordingStarted);
             screenGuard.start(resolveHostWindow(), this);
             retry.setVisibility(GONE); render(); handler.post(recordingTick);
             prefetchFastTarget();
-        } catch(Exception error) { status.setText("לא ניתן להקליט. בדקו את הרשאת המיקרופון."); }
+        } catch (InputSignal.Muted muted) {
+            showTemporaryMessage(InputSignal.MUTED, true);
+        } catch (Exception error) { showTemporaryMessage("אין גישה למיקרופון. בדקו את ההרשאה.", true); }
     }
     private final Runnable recordingTick=new Runnable() {
         @Override public void run() {
@@ -503,8 +666,9 @@ final class VoicePanel extends LinearLayout {
             long now=SystemClock.elapsedRealtime(), seconds=(now-recordingStarted)/1000;
             int amplitude=capture.amplitude();
             if(silence.observe(now,amplitude)&&preferences.getBoolean("auto-stop-silence",false)) { finishRecording(false); return; }
+            setInputWarning(capture.warning());
             String liveText = capture.livePreview();
-            status.setText(liveText.isEmpty() ? LanguageCatalog.formatElapsedSeconds(seconds)+"  ·  מקליט"
+            if (inputWarning.isEmpty()) status.setText(liveText.isEmpty() ? LanguageCatalog.formatElapsedSeconds(seconds)+"  ·  מקליט"
                     : liveText.substring(Math.max(0, liveText.length() - 90)));
             wave.push(amplitude<0?0:Math.min(1f,(float)Math.sqrt(amplitude/32767f))); handler.postDelayed(this,90);
         }
@@ -517,16 +681,19 @@ final class VoicePanel extends LinearLayout {
         stoppedByScreenOffLimit=fromScreenOffLimit;
         screenGuard.stop(resolveHostWindow(), this);
         handler.removeCallbacks(recordingTick);
+        setInputWarning("");
         try {
             pendingAudio=capture.stop(silence); pendingId=UUID.randomUUID().toString();
+            pendingAppend=appendTake;
             pendingMode=new String[]{"dictation","translate","polish"}[modeIndex]; pendingLanguage=language(); pendingTarget=target();
             pendingContext=preferences.getString("context",""); pendingProviders=selectedProviders();
             // When auto-stopped after 5 minutes of continuous screen-off, always preserve in draft for user review/continuation.
             pendingDesktopOutput=!fromScreenOffLimit&&instant&&!pendingAppend;
             pendingDesktopId=(pendingDesktopOutput&&desktopConnected)?desktopId:"";
-            savePendingRecording();
-            upload();
+            String previous = savePendingRecording();
+            upload(new DictationTask(getContext(), draft, pendingAudio, previous), false);
         } catch(Exception error) {
+            if (pendingAudio != null) retry.setVisibility(VISIBLE);
             showRecordingStatus(error instanceof AudioSegments.NoRecordedAudio
                     ? ProcessingFailure.describe(error) : "ההקלטה קצרה מדי. אפשר לנסות שוב.");
             render();
@@ -538,7 +705,7 @@ final class VoicePanel extends LinearLayout {
         BridgeClient.RecordingDestination destination = client.recordingDestination();
         if (!destination.scope().equals(pendingAudio.destinationScope())) {
             final AudioCapture.Recording saved = pendingAudio;
-            new AlertDialog.Builder(getContext()).setTitle("בחירת יעד להקלטה השמורה")
+            showChoice(new AlertDialog.Builder(getContext()).setTitle("בחירת יעד להקלטה השמורה")
                 .setMessage("היעד המקורי השתנה או אינו ידוע. להמשיך את עיבוד ההקלטה בחיבור הבא?\n\n" + destination.label())
                 .setNegativeButton("ביטול", null)
                 .setPositiveButton("שליחה ליעד הזה", (dialog, button) -> {
@@ -551,7 +718,7 @@ final class VoicePanel extends LinearLayout {
                     try { savePendingRecording(); }
                     catch (org.json.JSONException error) { status.setText("לא ניתן לשמור את היעד. ההקלטה נשמרה."); return; }
                     retryRecording();
-                }).show();
+                }).create());
             return;
         }
         JSONArray selected = selectedProviders();
@@ -563,29 +730,31 @@ final class VoicePanel extends LinearLayout {
             try { savePendingRecording(); }
             catch (org.json.JSONException error) { status.setText("לא ניתן לשמור את בחירת המנועים. ההקלטה נשמרה."); return; }
         }
-        upload();
+        upload(new DictationTask(), true);
     }
-    private void upload() {
+    private void upload(DictationTask task, boolean retryRequest) {
         if(pendingAudio==null||busy) return;
         final AudioCapture.Recording completing = pendingAudio;
+        final String id = pendingId, mode = pendingMode, language = pendingLanguage, target = pendingTarget, context = pendingContext;
+        final JSONArray providers = pendingProviders;
+        final boolean append = pendingAppend;
+        retrying = retryRequest;
+        activeTask = task;
         emptyStatus="";
         busy=true; retry.setVisibility(GONE); status.setText("מתמלל את ההקלטה…"); render();
         prefetchFastTarget();
-        executor.execute(()->{
+        task.execute(executor, () -> {
             try {
-                JSONObject result=client.transcribe(completing,pendingId,pendingMode,pendingLanguage,pendingTarget,pendingContext,pendingProviders,
+                JSONObject result=client.transcribe(completing, id, mode, language, target, context, providers,
                     (done,total)->{
                         if(disposed)throw new CancellationException("Recording saved for retry");
-                        handler.post(()->{ if(!disposed&&busy) status.setText("תמלול מלא של ההקלטה… "+(total==0?100:done*100/total)+"%"); });
+                        task.post(()->{ if(!disposed&&busy) status.setText("תמלול מלא של ההקלטה… "+(total==0?100:done*100/total)+"%"); });
                     });
                 final String rawOutput = result.optString("output", "");
-                if (disposed) {
-                    saveCompletedWhileDisposed(draft, rawOutput, pendingAppend, completing.file());
-                    return;
-                }
-                handler.post(()->{
+                task.post(() -> {
+                    activeTask = null;
                     if(disposed) {
-                        saveCompletedWhileDisposed(draft, rawOutput, pendingAppend, completing.file());
+                        saveCompletedWhileDisposed(draft, rawOutput, append, completing.file());
                         return;
                     }
                     completedCapture=completing.file(); pendingAudio=null;
@@ -621,7 +790,8 @@ final class VoicePanel extends LinearLayout {
                     if(sendComplete) sendEditedText();
                 });
             } catch(Exception error) {
-                handler.post(()->{
+                task.post(() -> {
+                    activeTask = null;
                     if(disposed) return;
                     busy=false; render(); showRecordingStatus(ProcessingFailure.describe(error));
                     retry.setVisibility(VISIBLE);
@@ -656,12 +826,12 @@ final class VoicePanel extends LinearLayout {
         try { executor.execute(() -> client.prefetchDeliveryTarget(target)); }
         catch (RejectedExecutionException ignored) { /* Panel is closing. */ }
     }
-    private void savePendingRecording() throws org.json.JSONException {
-        savePendingDraft(draft, pendingAudio, pendingId, pendingMode, pendingLanguage, pendingTarget, pendingContext, pendingProviders, pendingAppend);
+    private String savePendingRecording() throws org.json.JSONException {
+        return savePendingDraft(draft, pendingAudio, pendingId, pendingMode, pendingLanguage, pendingTarget, pendingContext, pendingProviders, pendingAppend);
     }
 
-    static void savePendingDraft(SharedPreferences targetDraft, AudioCapture.Recording audio, String id, String mode, String language, String target, String recContext, JSONArray providers, boolean append) throws org.json.JSONException {
-        if (targetDraft == null || audio == null) return;
+    static String savePendingDraft(SharedPreferences targetDraft, AudioCapture.Recording audio, String id, String mode, String language, String target, String recContext, JSONArray providers, boolean append) throws org.json.JSONException {
+        if (targetDraft == null || audio == null) return "";
         JSONObject pending = new JSONObject()
             .put("audio", audio.file().getAbsolutePath())
             .put("destinationScope", audio.destinationScope())
@@ -675,7 +845,9 @@ final class VoicePanel extends LinearLayout {
             .put("capturedMicros", audio.capturedMicros())
             .put("trimMicros", audio.trimMicros());
         synchronized (targetDraft) {
+            String previous = targetDraft.getString("pendingRecording", "");
             targetDraft.edit().putString("pendingRecording", pending.toString()).apply();
+            return previous;
         }
     }
 
@@ -685,6 +857,9 @@ final class VoicePanel extends LinearLayout {
         if (!keyboard && hasWindowFocus && pendingAudio == null && !recording && !busy) {
             restorePendingRecording();
         }
+    }
+    private void showRetryStatus() {
+        showRecordingStatus("יש הקלטה שמורה שטרם הושלמה. אפשר להמשיך את התמלול.");
     }
     private void restorePendingRecording() {
         String saved=draft.getString("pendingRecording",""); if(saved.isEmpty()) return;
@@ -702,7 +877,7 @@ final class VoicePanel extends LinearLayout {
             pendingAppend=pending.optBoolean("append");
             // Recovery always requires review, even if immediate insertion was previously enabled.
             pendingDesktopOutput=false; pendingDesktopId=""; retry.setVisibility(VISIBLE);
-            showRecordingStatus("יש הקלטה שמורה שטרם הושלמה. אפשר להמשיך את התמלול.");
+            showRetryStatus();
         } catch(Exception ignored) { status.setText("לא ניתן לפתוח את ההקלטה השמורה. הטיוטה נשמרה."); }
     }
     private String describeResult(JSONObject result) {
@@ -722,20 +897,20 @@ final class VoicePanel extends LinearLayout {
             WritingAction action = WritingAction.MENU[i];
             labels[i] = action == WritingAction.OFFLINE ? action.label + " · במכשיר" : action.label;
         }
-        new AlertDialog.Builder(getContext()).setTitle("כלי AI לטיוטה").setItems(labels, (dialog, index) -> {
+        showChoice(new AlertDialog.Builder(getContext()).setTitle("כלי AI לטיוטה").setItems(labels, (dialog, index) -> {
             WritingAction action = WritingAction.MENU[index];
             if (action == WritingAction.TRANSLATE) { chooseTarget(true); return; }
             if (action == WritingAction.CUSTOM) {
                 EditText field = ui.field("מה לעשות עם הטקסט?", 2);
                 field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1200)});
-                new AlertDialog.Builder(getContext()).setTitle(action.label).setView(field)
+                showChoice(new AlertDialog.Builder(getContext()).setTitle(action.label).setView(field)
                         .setNegativeButton("ביטול", null)
                         .setPositiveButton("ביצוע", (d, w) -> {
                             String prompt = field.getText().toString().trim();
                             if (!prompt.isEmpty()) editDraft(action, prompt);
-                        }).show();
+                        }).create());
             } else editDraft(action, "");
-        }).show();
+        }).create());
     }
 
     private void editDraft(WritingAction action, String instruction) {
@@ -844,9 +1019,9 @@ final class VoicePanel extends LinearLayout {
         source.setTextIsSelectable(true); source.setTextDirection(TEXT_DIRECTION_FIRST_STRONG); content.addView(source);
         if(!sourceNotes.isEmpty()) { TextView notes=label(sourceNotes,14,BridgeUi.MUTED); notes.setPadding(0,dp(18),0,0); content.addView(notes); }
         ScrollView scroll=new ScrollView(getContext()); scroll.addView(content);
-        new AlertDialog.Builder(getContext()).setTitle("מקור ופרטים").setView(scroll).setPositiveButton("חזרה לטיוטה",null)
+        showChoice(new AlertDialog.Builder(getContext()).setTitle("מקור ופרטים").setView(scroll).setPositiveButton("חזרה לטיוטה",null)
             .setNeutralButton("תרגום הטיוטה",(d,w)->chooseTarget(true))
-            .setNegativeButton("תמלול חדש",(d,w)->newDraft()).show();
+            .setNegativeButton("תמלול חדש",(d,w)->newDraft()).create());
     }
     private void newDraft() {
         if(busy||recording||!currentDeliveryId.isEmpty()) return;
@@ -855,10 +1030,10 @@ final class VoicePanel extends LinearLayout {
 
     private void confirmDraftReplacement(Runnable replace) {
         if (!history.enabled() && !text().trim().isEmpty()) {
-            new AlertDialog.Builder(getContext()).setTitle("להחליף את הטיוטה?")
+            showChoice(new AlertDialog.Builder(getContext()).setTitle("להחליף את הטיוטה?")
                 .setMessage("שמירת ההיסטוריה כבויה. אם תמשיך, הטיוטה הנוכחית תימחק.")
                 .setNegativeButton("שמירת הטיוטה", null)
-                .setPositiveButton("החלפת הטיוטה", (dialog, which) -> replace.run()).show();
+                .setPositiveButton("החלפת הטיוטה", (dialog, which) -> replace.run()).create());
         } else {
             replace.run();
         }
@@ -1326,6 +1501,7 @@ final class VoicePanel extends LinearLayout {
         handler.removeCallbacks(recordingTick);
         try {
             pendingAudio = capture.stop(silence);
+            pendingAppend = appendTake;
             pendingId = UUID.randomUUID().toString();
             pendingMode = new String[]{"dictation", "translate", "polish"}[modeIndex];
             pendingLanguage = language();
@@ -1343,6 +1519,7 @@ final class VoicePanel extends LinearLayout {
         if(recording) finishRecording(false);
     }
     void dispose() {
+        dismissKeyboardDialog();
         persistDraft();
         stopAndPersistPendingOnly();
         disposed=true; if(settingsDialog!=null) settingsDialog.dismiss(); if(historyDialog!=null) historyDialog.dismiss();
@@ -1678,6 +1855,11 @@ final class VoicePanel extends LinearLayout {
 
     private void showSettings() {
         if(busy||recording) return;
+        if (keyboard && getContext() instanceof BridgeKeyboard ime) {
+            if (client.hasAuth()) ime.openVoiceSettings();
+            else requestPermission.run();
+            return;
+        }
         hideKeyboard();
         settingsDialog=new Dialog(getContext());
         LinearLayout body=ui.column(); body.setLayoutDirection(LAYOUT_DIRECTION_RTL); body.setPadding(dp(24),dp(22),dp(24),dp(24));

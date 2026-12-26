@@ -551,7 +551,7 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
                 assertNotNull(choice);
                 View strip = (View) choice.getParent().getParent();
                 assertEquals(View.VISIBLE, strip.getVisibility());
-                for (String label : new String[] { "סגירת הכתבה", "מחיקה", "סיום והדבקה" }) {
+                for (String label : new String[] { "ביטול ההקלטה", "מחיקה", "סיום והדבקה" }) {
                     View control = find(keyboard, label);
                     assertNotNull(label, control);
                     assertEquals(View.VISIBLE, control.getVisibility());
@@ -649,6 +649,143 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
                 keyboard.dispose();
             }
         });
+    }
+
+    public void testFavoriteLanguageOrderForSpeechAndTranslation() {
+        for (String region : new String[]{"common", "all"}) {
+            var spoken = LanguageCatalog.search("", true, region);
+            var target = LanguageCatalog.search("", false, region);
+            assertEquals("he", spoken.get(0).code);
+            assertEquals("en", spoken.get(1).code);
+            assertEquals("zh", spoken.get(2).code);
+            assertEquals("en", target.get(0).code);
+            assertEquals("he", target.get(1).code);
+            assertEquals("zh", target.get(2).code);
+            assertTrue(spoken.stream().anyMatch(e -> e.code.equals("auto")));
+            assertFalse(target.stream().anyMatch(e -> e.code.equals("auto")));
+        }
+    }
+
+    public void testToolNavigationUnwindsAndDoesNotLeakIntoAnotherField() throws Throwable {
+        runTestOnUiThread(() -> {
+            var options = context().getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+            boolean had = options.contains("mode");
+            int initial = options.getInt("mode", 0);
+            options.edit().putInt("mode", 0).apply();
+            Host host = new Host(context());
+            int[] opens = {0};
+            var keyboard = new KeyboardInputView(host, () -> {}, () -> opens[0]++, () -> {});
+            try {
+                press(keyboard, "ליטוש ניסוח", "כלי מקלדת");
+                ((View) find(keyboard, "הגדרות").getParent()).performClick();
+                assertNotNull(find(keyboard, "חזרה לכלים"));
+                assertNull(find(keyboard, "שפת תרגום"));
+                press(keyboard, "תרגום קולי");
+                assertNotNull(find(keyboard, "שפת תרגום"));
+                press(keyboard, "כיבוי תרגום קולי ל" + LanguageCatalog.shortLabel(LanguageCatalog.getTargetLanguage(options)));
+                assertNull(find(keyboard, "שפת תרגום"));
+                String spoken = LanguageCatalog.displayLabel(LanguageCatalog.getSpokenLanguage(options));
+                press(keyboard, "כעת: " + spoken + " · לכל שפות העולם (110+)");
+                assertNotNull(find(keyboard, "חזרה להגדרות"));
+                assertTrue(keyboard.handleBack());
+                assertNotNull(find(keyboard, "שפת הקלדה"));
+                press(keyboard, "חזרה לכלים");
+                assertNotNull(find(keyboard, "החלפת מקלדת"));
+                keyboard.openVoiceSettings();
+                press(keyboard, "חזרה להכתבה");
+                assertEquals(1, opens[0]);
+                assertTrue(keyboard.handleBack());
+                assertFalse(keyboard.handleBack());
+                press(keyboard, "כלי AI", "הגדרות מקלדת", "לוח והיסטוריה", "כלי AI");
+                assertTrue(keyboard.handleBack());
+                assertFalse(keyboard.handleBack());
+                press(keyboard, "כלי AI", "הגדרות מקלדת");
+                keyboard.onEditorStarted(new EditorInfo());
+                assertFalse(keyboard.handleBack());
+                assertEquals("", host.editor.getText().toString());
+            } finally {
+                keyboard.dispose();
+                if (had) options.edit().putInt("mode", initial).apply();
+                else options.edit().remove("mode").apply();
+            }
+        });
+    }
+
+    public void testInputWarningsRecoverAndNeverDiscardEarlierAudio() {
+        var signal = new InputSignal();
+        signal.reset(0);
+        signal.observe(0, 0, true);
+        assertEquals(InputSignal.MUTED, signal.warning());
+        assertTrue(signal.noAudio());
+        signal.observe(800, 0, false);
+        assertEquals("", signal.warning());
+        signal.observe(2800, 0, false);
+        assertEquals("", signal.warning());
+        signal.observe(3100, 0, false);
+        assertEquals(InputSignal.NO_INPUT, signal.warning());
+        assertTrue(signal.noAudio());
+        signal.observe(3400, 1, false);
+        assertEquals("", signal.warning());
+        signal.observe(3900, 0, true);
+        assertEquals(InputSignal.MUTED, signal.warning());
+        assertFalse(signal.noAudio());
+        signal.observe(4300, 150, false);
+        assertEquals("", signal.warning());
+        signal.reset(5000);
+        signal.observe(10000, -1, false);
+        assertEquals("", signal.warning());
+        assertFalse(signal.noAudio());
+    }
+
+    public void testCancelDropsQueuedCallbacksAndCannotAffectNextTake() throws Throwable {
+        var delivered = new ArrayList<String>();
+        runTestOnUiThread(() -> {
+            var cancelled = new DictationTask();
+            cancelled.post(() -> delivered.add("late"));
+            cancelled.cancel();
+            cancelled.cancel();
+            cancelled.post(() -> delivered.add("late failure"));
+            cancelled.execute(Runnable::run, () -> fail("Started a cancelled request"));
+            new DictationTask().post(() -> delivered.add("next"));
+        });
+        getInstrumentation().waitForIdleSync();
+        assertEquals(java.util.Collections.singletonList("next"), delivered);
+    }
+
+    public void testDiscardRemovesOnlyThisTakeEvenWithAudioRetentionEnabled() throws Exception {
+        Context c = context();
+        var options = c.getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
+        boolean had = options.contains(CaptureStorage.KEEP_AUDIO);
+        boolean keep = options.getBoolean(CaptureStorage.KEEP_AUDIO, false);
+        options.edit().putBoolean(CaptureStorage.KEEP_AUDIO, true).apply();
+        var draft = c.getSharedPreferences("test-cancel-" + java.util.UUID.randomUUID(), Context.MODE_PRIVATE);
+        try {
+            var take = CaptureStorage.begin(c);
+            var retry = new java.io.File(take.getParentFile(), "retry.json");
+            assertTrue(take.createNewFile());
+            assertTrue(retry.createNewFile());
+            var other = CaptureStorage.begin(c);
+            assertTrue(other.createNewFile());
+            String earlier = new org.json.JSONObject().put("audio", other.getAbsolutePath()).toString();
+            String pending = new org.json.JSONObject().put("audio", take.getAbsolutePath()).toString();
+            draft.edit().putString("pendingRecording", pending).putString("text", "existing").apply();
+            new DictationTask(c, draft, new AudioCapture.Recording(take, 500000, 0), earlier).cancel();
+            assertFalse(take.getParentFile().exists());
+            assertFalse(new java.io.File(CaptureStorage.archive(c), take.getParentFile().getName().substring(5) + ".m4a").exists());
+            assertTrue(other.exists());
+            assertEquals(earlier, draft.getString("pendingRecording", ""));
+            assertEquals("existing", draft.getString("text", ""));
+            var obsolete = CaptureStorage.begin(c);
+            assertTrue(obsolete.createNewFile());
+            new DictationTask(c, draft, new AudioCapture.Recording(obsolete, 100000, 0), "").cancel();
+            assertEquals(earlier, draft.getString("pendingRecording", ""));
+            assertTrue(other.exists());
+            new DictationTask(c, draft, new AudioCapture.Recording(other, 500000, 0), "").cancel();
+            assertFalse(draft.contains("pendingRecording"));
+        } finally {
+            if (had) options.edit().putBoolean(CaptureStorage.KEEP_AUDIO, keep).apply();
+            else options.edit().remove(CaptureStorage.KEEP_AUDIO).apply();
+        }
     }
 
     public void testTranslationStateAndToolbarSurviveRecreation() throws Throwable {
