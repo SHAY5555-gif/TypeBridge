@@ -255,9 +255,9 @@ final class VoicePanel extends LinearLayout {
         polish.setTextColor(BridgeUi.ON_CONTAINER);
         polish.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x220B57D0), ui.surface(BridgeUi.LAVENDER, 26), ui.surface(Color.BLACK, 26)));
         polish.setOnClickListener(v -> rewrite("polish"));
-        polish.setSingleLine();
-        polish.setEllipsize(TextUtils.TruncateAt.END);
-        polish.setPadding(dp(8), dp(4), dp(8), dp(4));
+        polish.setPadding(dp(6), dp(4), dp(6), dp(4));
+        polish.setCompoundDrawablePadding(dp(4));
+        BridgeUi.fitLabel(polish, 10, 14);
         ai = ui.iconButton("ai", "כלי AI");
         ai.setBackground(ui.surface(BridgeUi.LAVENDER, 26));
         ai.setOnClickListener(v -> chooseWritingAction());
@@ -269,14 +269,14 @@ final class VoicePanel extends LinearLayout {
         cancelIcon.setBounds(0, 0, dp(20), dp(20));
         cancelVoice.setCompoundDrawablesRelative(cancelIcon, null, null, null);
         cancelVoice.setTextColor(InputSignal.RED);
-        cancelVoice.setSingleLine();
+        BridgeUi.fitLabel(cancelVoice, 11, 15);
         cancelVoice.setPadding(dp(6), 0, dp(6), 0);
         cancelVoice.setOnClickListener(v -> cancelVoice());
         actions.addView(cancelVoice, weight(52));
         record = ui.button("התחלת הקלטה", "mic", true);
-        record.setSingleLine();
-        record.setEllipsize(TextUtils.TruncateAt.END);
-        record.setPadding(dp(8), dp(6), dp(8), dp(6));
+        record.setPadding(dp(6), dp(6), dp(6), dp(6));
+        record.setCompoundDrawablePadding(dp(4));
+        BridgeUi.fitLabel(record, 10, 15);
         record.setOnClickListener(v -> toggleRecording());
         actions.addView(polish, weight(52)); LayoutParams rec=weight(52); rec.setMarginStart(dp(8)); actions.addView(record,rec);
         addView(actions);
@@ -469,17 +469,27 @@ final class VoicePanel extends LinearLayout {
     }
 
     private void sizeKeyboardSheet(boolean showHero) {
-        boolean shortScreen = getResources().getConfiguration().screenHeightDp < 500;
-        boolean compact = shortScreen && showHero;
+        boolean compact = showHero && getResources().getConfiguration().screenHeightDp < 500;
+        setPadding(dp(20), dp(compact ? 2 : 12), dp(20), dp(compact ? 2 : 12));
+        status.setPadding(0, dp(compact ? 0 : 4), 0, dp(compact ? 2 : 8));
         heroSubtitle.setVisibility(compact ? GONE : VISIBLE);
-        sheet.setPadding(dp(18), dp(compact ? 6 : 16), dp(18), dp(compact ? 6 : 12));
+        var meter = wave.getLayoutParams();
+        int meterHeight = dp(compact ? 18 : 26);
+        if (meter.height != meterHeight) {
+            meter.height = meterHeight;
+            wave.setLayoutParams(meter);
+        }
+        sheet.setPadding(dp(18), dp(compact ? 2 : 16), dp(18), dp(compact ? 2 : 12));
         LayoutParams params = (LayoutParams) sheet.getLayoutParams();
-        int height = dp(!showHero ? 172 : compact ? 78 : 132);
-        int gap = dp(compact ? 6 : 14);
+        // The hint may wrap when the user increases Android's font scale.
+        // Keep the editable draft bounded but let the prompt grow to fit.
+        sheet.setMinimumHeight(showHero ? dp(compact ? 56 : 132) : 0);
+        int height = showHero ? LayoutParams.WRAP_CONTENT : dp(172);
+        int gap = dp(compact ? 3 : 14);
         if (params.height != height || params.topMargin != gap) {
             params.height = height;
             params.topMargin = gap;
-            params.bottomMargin = dp(compact ? 4 : 10);
+            params.bottomMargin = dp(compact ? 2 : 10);
             sheet.setLayoutParams(params);
         }
     }

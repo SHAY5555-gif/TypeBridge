@@ -78,20 +78,20 @@ public final class BridgeKeyboard extends InputMethodService {
         LinearLayout actions = panel.row();
         actions.setPadding(dp(16), dp(2), dp(16), dp(8));
         Button backToKeys = chromeUi.button("מקלדת", "bridge", false);
-        backToKeys.setTextSize(13f);
+        fitNavigationButton(backToKeys);
         backToKeys.setOnClickListener(view -> {
             showVoiceMode(false);
             if (keyboardView != null) keyboardView.setPanelMode(KeyboardInputView.PanelMode.KEYS);
         });
         actions.addView(backToKeys, new LinearLayout.LayoutParams(0, dp(40), 1));
         Button settings = chromeUi.button("הגדרות", "settings", false);
-        settings.setTextSize(13f);
+        fitNavigationButton(settings);
         settings.setOnClickListener(view -> openVoiceSettings());
         LinearLayout.LayoutParams setLp = new LinearLayout.LayoutParams(0, dp(40), 1);
         setLp.setMarginStart(dp(6));
         actions.addView(settings, setLp);
         Button switchKeyboard = chromeUi.button("החלפה", "globe", false);
-        switchKeyboard.setTextSize(13f);
+        fitNavigationButton(switchKeyboard);
         switchKeyboard.setOnClickListener(view -> {
             var imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             if (imm != null) imm.showInputMethodPicker();
@@ -110,6 +110,12 @@ public final class BridgeKeyboard extends InputMethodService {
         applySafePaddingAndTheme();
 
         return root;
+    }
+
+    private void fitNavigationButton(Button button) {
+        button.setPadding(dp(4), 0, dp(4), 0);
+        button.setCompoundDrawablePadding(dp(4));
+        BridgeUi.fitLabel(button, 10, 13);
     }
 
     @Override protected void onCurrentInputMethodSubtypeChanged(InputMethodSubtype subtype) {

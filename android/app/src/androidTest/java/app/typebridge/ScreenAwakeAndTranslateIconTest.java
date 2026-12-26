@@ -268,6 +268,41 @@ public final class ScreenAwakeAndTranslateIconTest extends InstrumentationTestCa
         });
     }
 
+    public void testExpandedRecordingPromptFitsNarrowAndShortDisplays() {
+        context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE).edit().putInt("mode", 0).apply();
+        getInstrumentation().runOnMainSync(() -> {
+            for (boolean portrait : new boolean[]{true, false}) {
+                var config = new android.content.res.Configuration(context.getResources().getConfiguration());
+                config.screenWidthDp = portrait ? 320 : 640;
+                config.screenHeightDp = portrait ? 640 : 320;
+                config.fontScale = 1.35f;
+                Context scaled = context.createConfigurationContext(config);
+                var panel = new VoicePanel(scaled, true, () -> {}, ignored -> false);
+                try {
+                    float density = scaled.getResources().getDisplayMetrics().density;
+                    // Reserve the navigation edge and the pinned row on a rotated device.
+                    int width = Math.round((portrait ? 320 : 544) * density);
+                    panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                    panel.layout(0, 0, width, panel.getMeasuredHeight());
+                    TextView hint = (TextView) find(panel, "נתמלל את הדברים כפי שנאמרו.");
+                    if (portrait) {
+                        assertEquals(View.VISIBLE, hint.getVisibility());
+                        assertNotNull(hint.getLayout());
+                        assertTrue(hint.getLayout().getHeight() <= hint.getHeight());
+                    } else {
+                        assertEquals(View.GONE, hint.getVisibility());
+                        assertTrue("Keep Record visible above navigation", panel.getHeight() <= 246 * density);
+                    }
+                    TextView record = (TextView) find(panel, "התחלת הקלטה");
+                    assertEquals(0, record.getLayout().getEllipsisCount(0));
+                } finally {
+                    panel.dispose();
+                }
+            }
+        });
+    }
+
     public void testExpandedKeyboardHintFollowsTheSelectedAction() {
         var options = context.getSharedPreferences("dictation-options", Context.MODE_PRIVATE);
         options.edit().putInt("mode", 0).apply();
