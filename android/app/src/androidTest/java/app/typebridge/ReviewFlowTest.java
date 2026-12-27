@@ -809,6 +809,31 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         assertEquals("Unsent current draft",history().getJSONObject(0).getString("text"));
         assertEquals(0,sends.get());
     }
+    public void testBothRotationsKeepTheSameTakeUntilExplicitStop() throws Exception {
+        UiAutomation automation = getInstrumentation().getUiAutomation();
+        int original = activity.getWindowManager().getDefaultDisplay().getRotation();
+        boolean auto = Settings.System.getInt(context.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0) != 0;
+        try {
+            rotateDisplay(automation, Configuration.ORIENTATION_PORTRAIT);
+            awaitEnabled("התחלת הקלטה");
+            click("התחלת הקלטה");
+            awaitEnabled("סיום הקלטה");
+            for (int orientation : new int[]{Configuration.ORIENTATION_LANDSCAPE, Configuration.ORIENTATION_PORTRAIT}) {
+                rotateDisplay(automation, orientation);
+                awaitEnabled("סיום הקלטה");
+                assertEquals("A rotation must not finalize audio", 0, transcriptions.get());
+            }
+            click("סיום הקלטה");
+            awaitText(RECORDING_RESULT);
+            assertEquals(1, transcriptions.get());
+            assertEquals(0, sends.get());
+        } finally {
+            try { assertTrue(automation.setRotation(original)); }
+            finally { if (auto) assertTrue(automation.setRotation(UiAutomation.ROTATION_UNFREEZE)); }
+            getInstrumentation().waitForIdleSync();
+        }
+    }
+
     public void testLandscapeKeepsDraftEditorAndSendReachable() throws Throwable {
         UiAutomation automation = getInstrumentation().getUiAutomation();
         int originalRotation = activity.getWindowManager().getDefaultDisplay().getRotation();

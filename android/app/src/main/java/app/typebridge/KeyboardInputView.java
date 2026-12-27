@@ -202,7 +202,7 @@ final class KeyboardInputView extends LinearLayout {
     private EditorSelection commandSource;
     private boolean choosingVoiceTarget;
     private int editorGeneration;
-    private int recordingEditor;
+    private final DictationEditor recordingEditor = new DictationEditor();
     private String pendingScreenOffTranscript = "";
     private ScreenRecordingGuard screenGuard;
 
@@ -372,10 +372,11 @@ final class KeyboardInputView extends LinearLayout {
                 InputConnection ic = ime.getCurrentInputConnection();
                 if (ic != null) {
                     performHaptic();
-                    String toPaste = pendingScreenOffTranscript;
-                    clearPendingScreenOffTranscript();
-                    insertTextSmart(toPaste);
-                    showStatus("הטקסט שנשמר הודבק");
+                    if (EditorSelection.allowed(ime.getCurrentInputEditorInfo())
+                            && insertTextSmart(pendingScreenOffTranscript)) {
+                        clearPendingScreenOffTranscript();
+                        showStatus("הטקסט שנשמר הודבק");
+                    }
                 }
             }
         });
@@ -644,9 +645,24 @@ final class KeyboardInputView extends LinearLayout {
         }
     }
 
+    private int editorUid() {
+        var binding = ime.getCurrentInputBinding();
+        return binding == null ? -1 : binding.getUid();
+    }
+
+    void beforeResize() {
+        if (hasVoiceWork()) recordingEditor.resizing(SystemClock.elapsedRealtime());
+    }
+
     void onEditorStarted(EditorInfo info) {
+        onEditorStarted(info, false);
+    }
+
+    void onEditorStarted(EditorInfo info, boolean resizing) {
         dismissStatus();
         editorGeneration++;
+        if (hasVoiceWork()) recordingEditor.restarted(info, editorUid(), editorGeneration,
+                resizing, SystemClock.elapsedRealtime());
         commandSource = null;
         command = "";
         cancelPinyin();
@@ -2386,14 +2402,15 @@ final class KeyboardInputView extends LinearLayout {
         return ic != null && ic.commitText(s, 1);
     }
 
-    private void insertTextSmart(String text) {
+    private boolean insertTextSmart(String text) {
         stopBackspaceRepeat();
         InputConnection ic = ime.getCurrentInputConnection();
-        if (ic == null) return;
+        if (ic == null) return false;
         CharSequence before = ic.getTextBeforeCursor(1, 0);
         String prefix = (before != null && before.length() > 0 && !Character.isWhitespace(before.charAt(0))) ? " " : "";
-        ic.commitText(prefix + text, 1);
+        if (!ic.commitText(prefix + text, 1)) return false;
         syncEnglishAutoCapsAndRefresh();
+        return true;
     }
 
     private void performBackspace() {
@@ -2492,7 +2509,7 @@ final class KeyboardInputView extends LinearLayout {
     private void showPendingScreenOffBanner() {
         if (recording || busy || pendingScreenOffTranscript.isEmpty()) return;
         dismissStatus();
-        idleStatusBanner.setText("נשמר מהקלטת מסך כבוי · הקש להדבקה");
+        idleStatusBanner.setText("התמלול נשמר · הקש להדבקה");
         idleIconsGroup.setVisibility(GONE);
         idleStatusBanner.setVisibility(VISIBLE);
     }
@@ -2539,7 +2556,7 @@ final class KeyboardInputView extends LinearLayout {
         }
         try {
             if (panelMode != PanelMode.KEYS) setPanelMode(PanelMode.KEYS);
-            recordingEditor = editorGeneration;
+            recordingEditor.start(ime.getCurrentInputEditorInfo(), editorUid(), editorGeneration);
             capture.start(ime, client.recordingDestination().scope(), () -> stopAndTranscribe(false));
             inputWarning = "";
             recording = true;
@@ -2557,6 +2574,18 @@ final class KeyboardInputView extends LinearLayout {
 
     private void stopAndTranscribe() {
         stopAndTranscribe(false);
+    }
+
+    private void postDictation(DictationTask task, Runnable apply) {
+        task.post(() -> {
+            long delay = recordingEditor.waitMillis(SystemClock.elapsedRealtime());
+            if (delay > 0 && !disposed) {
+                // The previous connection can still accept a commit while its view is going away.
+                // Recheck cancellation on delivery, including a second quick rotation.
+                new android.os.Handler(android.os.Looper.getMainLooper())
+                        .postDelayed(() -> postDictation(task, apply), delay);
+            } else apply.run();
+        });
     }
 
     private void stopAndTranscribe(boolean fromScreenOffLimit) {
@@ -2604,7 +2633,7 @@ final class KeyboardInputView extends LinearLayout {
                                     ? "תמלול מלא ותרגום…" : "תמלול מלא של ההקלטה…");
                         }));
                 String text = res.optString("output", "").trim();
-                task.post(() -> {
+                postDictation(task, () -> {
                     activeTask = null;
                     if ("translate".equals(modeStr) && !res.optBoolean("transformed") && !text.isEmpty()) {
                         VoicePanel.saveCompleted(ime, appDraftPrefs, res.optString("transcript", text), true, audio.file());
@@ -2627,14 +2656,14 @@ final class KeyboardInputView extends LinearLayout {
                         CaptureStorage.complete(ime, appDraftPrefs, appDraftPrefs.edit(), audio.file());
                         return;
                     }
-                    InputConnection ic = ime.getCurrentInputConnection();
-                    boolean canInsertDirect = ic != null && recordingEditor == editorGeneration
+                    boolean canInsertDirect = ime.isInputViewShown()
+                            && recordingEditor.matches(ime.getCurrentInputEditorInfo(), editorUid(), editorGeneration)
                             && !fromScreenOffLimit
                             && ScreenRecordingGuard.isDeviceInteractive(ime)
-                            && !ScreenRecordingGuard.isKeyguardLocked(ime);
+                            && !ScreenRecordingGuard.isKeyguardLocked(ime)
+                            && insertTextSmart(text);
                     if (canInsertDirect) {
                         clearPendingScreenOffTranscript();
-                        insertTextSmart(text);
                     } else {
                         pendingScreenOffTranscript = pendingScreenOffTranscript.isEmpty()
                                 ? text
@@ -2946,6 +2975,10 @@ final class KeyboardInputView extends LinearLayout {
 
     boolean isRecording() {
         return recording;
+    }
+
+    boolean hasVoiceWork() {
+        return recording || activeTask != null;
     }
 
     ScreenRecordingGuard screenGuardForTest() {

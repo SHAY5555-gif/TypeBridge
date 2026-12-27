@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.inputmethodservice.InputMethodService;
@@ -29,6 +30,8 @@ public final class BridgeKeyboard extends InputMethodService {
     private VoicePanel panel;
     private LinearLayout voiceContainer;
     private FrameLayout root;
+    private Configuration inputConfiguration;
+    private boolean resizing;
     private boolean panelBackDown;
     private int lastInsetLeft;
     private int lastInsetRight;
@@ -53,6 +56,16 @@ public final class BridgeKeyboard extends InputMethodService {
     }
 
     @Override public View onCreateInputView() {
+        inputConfiguration = new Configuration(getResources().getConfiguration());
+        // Some Android versions rebuild the IME window on size changes even
+        // when the input method handles orientation. The recorder belongs to
+        // these views, so attach them to the new frame until the take finishes.
+        if (root != null && (keyboardView.hasVoiceWork() || panel.hasVoiceWork()
+                || (resizing && voiceContainer.getVisibility() == View.VISIBLE))) {
+            if (root.getParent() instanceof android.view.ViewGroup oldFrame) oldFrame.removeView(root);
+            panel.setExplicitHostWindow(currentImeWindow());
+            return root;
+        }
         disposeChildren();
         root = new FrameLayout(this);
 
@@ -170,7 +183,7 @@ public final class BridgeKeyboard extends InputMethodService {
         super.onStartInputView(info, restarting);
         Window imeWin = currentImeWindow();
         if (panel != null) panel.setExplicitHostWindow(imeWin);
-        if (keyboardView != null) keyboardView.onEditorStarted(info);
+        if (keyboardView != null) keyboardView.onEditorStarted(info, resizing);
         applySafePaddingAndTheme();
         if (root != null) root.requestApplyInsets();
     }
@@ -181,7 +194,16 @@ public final class BridgeKeyboard extends InputMethodService {
     }
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
+        int sizeChanges = ActivityInfo.CONFIG_ORIENTATION | ActivityInfo.CONFIG_SCREEN_SIZE
+                | ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE | ActivityInfo.CONFIG_SCREEN_LAYOUT;
+        resizing = inputConfiguration != null && (inputConfiguration.diff(newConfig) & sizeChanges) != 0;
+        inputConfiguration = new Configuration(newConfig);
+        if (resizing && keyboardView != null) keyboardView.beforeResize();
+        try {
+            super.onConfigurationChanged(newConfig);
+        } finally {
+            resizing = false;
+        }
         if (keyboardView != null) keyboardView.onConfigUpdated();
         applySafePaddingAndTheme();
         if (root != null) root.requestApplyInsets();
@@ -391,12 +413,23 @@ public final class BridgeKeyboard extends InputMethodService {
             // enforce the 5-minute continuous screen-off cap without losing a single word.
             if (keyboardView != null) keyboardView.onHostScreenNonInteractive();
             if (panel != null) panel.onHostScreenNonInteractive();
+        } else if (resizing) {
+            // A framework window replacement may call onWindowHidden inside
+            // the resize. A genuine dismissal must still finish the recording.
+            new android.os.Handler(getMainLooper()).post(() -> {
+                if (!isInputViewShown() && ScreenRecordingGuard.isDeviceInteractive(this)
+                        && !ScreenRecordingGuard.isKeyguardLocked(this)) finishHiddenRecording();
+            });
         } else {
             // User manually dismissed the keyboard while screen is active: transcribe & save (never discard!).
-            if (keyboardView != null) keyboardView.stopAndTranscribeIfRecording();
-            if (panel != null) panel.stopCapture();
+            finishHiddenRecording();
         }
         super.onWindowHidden();
+    }
+
+    private void finishHiddenRecording() {
+        if (keyboardView != null) keyboardView.stopAndTranscribeIfRecording();
+        if (panel != null) panel.stopCapture();
     }
 
     @Override public void onFinishInput() {

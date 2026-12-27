@@ -34,6 +34,52 @@ public final class LiveKeyboardTest extends InstrumentationTestCase {
         @Override public InputConnection getCurrentInputConnection() { return connection; }
     }
 
+    private static EditorInfo editorField(int id) {
+        EditorInfo field = new EditorInfo();
+        field.packageName = "test.editor";
+        field.fieldId = id;
+        field.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+        return field;
+    }
+
+    public void testRotationRebindsOnlyTheRecordingAndOnlyOncePerClientRestart() {
+        DictationEditor target = new DictationEditor();
+        target.start(editorField(42), 100, 7);
+        assertTrue(target.matches(editorField(42), 100, 7));
+        target.resizing(1000);
+        target.restarted(editorField(42), 100, 8, true, 1020);
+        assertTrue(target.waitMillis(1030) > 0);
+        target.restarted(editorField(42), 100, 9, false, 1260);
+        assertEquals(0L, target.waitMillis(1260));
+        assertTrue(target.matches(editorField(42), 100, 9));
+        assertFalse(target.matches(editorField(17), 100, 9));
+        target.resizing(1600);
+        target.restarted(editorField(42), 100, 10, false, 1800);
+        assertTrue(target.matches(editorField(42), 100, 10));
+        target.restarted(editorField(42), 100, 11, false, 1850);
+        assertFalse(target.matches(editorField(42), 100, 11));
+    }
+
+    public void testRotationCannotFollowAnUnknownStaleOrDifferentEditor() {
+        for (int scenario = 0; scenario < 8; scenario++) {
+            DictationEditor target = new DictationEditor();
+            EditorInfo before = editorField(scenario == 0 ? View.NO_ID : 42);
+            EditorInfo after = editorField(before.fieldId);
+            if (scenario == 1) after.packageName = "test.other";
+            if (scenario == 2) after.fieldId++;
+            if (scenario == 3) after.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
+            if (scenario == 4) after.fieldName = "other";
+            target.start(before, 100, 1);
+            if (scenario != 7) target.resizing(1000);
+            int uid = scenario == 5 ? 101 : 100;
+            target.restarted(after, uid, 2, false, scenario == 6 ? 4000 : 1200);
+            assertFalse("Changed editor " + scenario, target.matches(after, uid, 2));
+            target.resizing(5000);
+            target.restarted(before, 100, 3, false, 5050);
+            assertFalse("Reopened editor " + scenario, target.matches(before, 100, 3));
+        }
+    }
+
     public void testSkippedSpeechForcesFullRecordingEvenWhenTheTextLooksClear() throws Exception {
         byte[] loud = new byte[32000];
         java.util.Arrays.fill(loud, (byte) 5);

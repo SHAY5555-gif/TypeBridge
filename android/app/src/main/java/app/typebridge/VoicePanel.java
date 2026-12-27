@@ -122,7 +122,9 @@ final class VoicePanel extends LinearLayout {
         historyButton.setOnClickListener(v -> showHistory());
         LayoutParams historySpace = new LayoutParams(dp(42), dp(42)); historySpace.setMarginStart(dp(8));
         header.addView(historyButton, historySpace);
-        TextView brand = label(BridgeClient.PRIVATE_PREVIEW ? "TypeBridge Preview" : "TypeBridge", BridgeClient.PRIVATE_PREVIEW ? 17 : 21, BridgeUi.INK); brand.setTypeface(ui.medium); brand.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        String name = BridgeClient.PRIVATE_PREVIEW
+                ? context.getApplicationInfo().loadLabel(context.getPackageManager()).toString() : "TypeBridge";
+        TextView brand = label(name, BridgeClient.PRIVATE_PREVIEW ? 17 : 21, BridgeUi.INK); brand.setTypeface(ui.medium); brand.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         BridgeUi.fitLabel(brand, 10, BridgeClient.PRIVATE_PREVIEW ? 17 : 21);
         header.addView(brand, new LayoutParams(0, dp(42), 1));
         ImageView mark = new ImageView(context);
@@ -361,6 +363,7 @@ final class VoicePanel extends LinearLayout {
         super.onConfigurationChanged(config);
         if (keyboard) {
             sizeKeyboardSheet(hero.getVisibility() == VISIBLE);
+            revealDraftAction();
             return;
         }
         boolean landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -368,6 +371,18 @@ final class VoicePanel extends LinearLayout {
         params.height = dp(220);
         params.weight = landscape ? 0 : 1;
         sheet.setLayoutParams(params);
+    }
+
+    private void revealDraftAction() {
+        if (!keyboard || send.getVisibility() != VISIBLE || recording || busy
+                || getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE) return;
+        // The wide layout has space for the draft and Insert together below
+        // the language controls. Reveal them without moving focus or typing.
+        send.post(() -> {
+            if (!disposed && send.isShown() && send.isEnabled()) {
+                send.requestRectangleOnScreen(new android.graphics.Rect(0, 0, send.getWidth(), send.getHeight()), true);
+            }
+        });
     }
     // The expanded keyboard has an IME window, not an Activity token.
     private void showChoice(Dialog dialog) {
@@ -539,10 +554,12 @@ final class VoicePanel extends LinearLayout {
         var recIcon = ui.materialIcon(recording ? "stop" : activeTask != null ? "spark" : "mic", recIconColor);
         recIcon.setBounds(0, 0, dp(20), dp(20));
         record.setCompoundDrawablesRelative(recIcon,null,null,null);
+        boolean newDraft = hasText && send.getVisibility() != VISIBLE;
         send.setVisibility(hasText?VISIBLE:GONE);
         send.setText(text().equals(sentText)&&hasText ? "הטקסט הודבק" : keyboard?"הכנסה לשדה":"הדבקה במחשב");
         send.setEnabled(hasText&&!locked&&!text().equals(sentText)&&(keyboard||desktopConnected));
         send.setAlpha(send.isEnabled()?1:.4f);
+        if (newDraft) revealDraftAction();
         if (!hasText && !recording && !busy && temporaryMessage.isEmpty()) {
             status.setText(!emptyStatus.isEmpty() ? emptyStatus
                     : keyboard ? "אפשר לערוך את הטיוטה לפני ההכנסה לשדה."
@@ -1481,6 +1498,9 @@ final class VoicePanel extends LinearLayout {
     }
     boolean isRecording() {
         return recording;
+    }
+    boolean hasVoiceWork() {
+        return recording || activeTask != null;
     }
     ScreenRecordingGuard screenGuardForTest() {
         return screenGuard;
