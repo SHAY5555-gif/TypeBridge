@@ -655,14 +655,10 @@ final class KeyboardInputView extends LinearLayout {
     }
 
     void onEditorStarted(EditorInfo info) {
-        onEditorStarted(info, false);
-    }
-
-    void onEditorStarted(EditorInfo info, boolean resizing) {
         dismissStatus();
         editorGeneration++;
         if (hasVoiceWork()) recordingEditor.restarted(info, editorUid(), editorGeneration,
-                resizing, SystemClock.elapsedRealtime());
+                ime instanceof BridgeKeyboard service && service.isResizingInputView(), SystemClock.elapsedRealtime());
         commandSource = null;
         command = "";
         cancelPinyin();

@@ -183,7 +183,7 @@ public final class BridgeKeyboard extends InputMethodService {
         super.onStartInputView(info, restarting);
         Window imeWin = currentImeWindow();
         if (panel != null) panel.setExplicitHostWindow(imeWin);
-        if (keyboardView != null) keyboardView.onEditorStarted(info, resizing);
+        if (keyboardView != null) keyboardView.onEditorStarted(info);
         applySafePaddingAndTheme();
         if (root != null) root.requestApplyInsets();
     }
@@ -192,6 +192,8 @@ public final class BridgeKeyboard extends InputMethodService {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
         if (keyboardView != null) keyboardView.onSelectionUpdated(newSelStart, newSelEnd);
     }
+
+    boolean isResizingInputView() { return resizing; }
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
         int sizeChanges = ActivityInfo.CONFIG_ORIENTATION | ActivityInfo.CONFIG_SCREEN_SIZE
