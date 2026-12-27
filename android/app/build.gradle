@@ -46,7 +46,9 @@ android {
         preview {
             applicationIdSuffix '.preview'
             versionNameSuffix '-preview'
-            manifestPlaceholders = [appLabel: 'TypeBridge Preview', authScheme: 'typebridge-preview']
+            manifestPlaceholders = mobileStore
+                ? [appLabel: 'TypeBridge Voice Preview', authScheme: 'typebridge-voice-preview']
+                : [appLabel: 'TypeBridge Preview', authScheme: 'typebridge-preview']
             buildConfigField 'String', 'PREVIEW_ORIGIN', '"'+previewOrigin+'"'
             signingConfig signingConfigs.debug
             debuggable false

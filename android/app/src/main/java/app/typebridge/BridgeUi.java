@@ -265,6 +265,22 @@ final class BridgeUi {
         return label;
     }
 
+    // With three-button navigation the taskbar's touch area can extend a
+    // second bar-width past the visible edge after rotating the display.
+    static android.graphics.Rect buttonBarClearance(Context context) {
+        var space = new android.graphics.Rect();
+        if (Build.VERSION.SDK_INT < 35) return space;
+        int mode;
+        try { mode = android.provider.Settings.Secure.getInt(context.getContentResolver(), "navigation_mode", -1); }
+        catch (SecurityException unavailable) { return space; }
+        if (mode != 0) return space;
+        var bars = context.getSystemService(android.view.WindowManager.class).getCurrentWindowMetrics()
+                .getWindowInsets().getInsets(android.view.WindowInsets.Type.navigationBars());
+        int limit = Math.round(48 * context.getResources().getDisplayMetrics().density);
+        space.set(Math.min(bars.left, limit), 0, Math.min(bars.right, limit), Math.min(bars.bottom, limit));
+        return space;
+    }
+
     int dp(float value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }

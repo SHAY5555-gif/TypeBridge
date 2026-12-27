@@ -48,3 +48,13 @@ jobs:
           adb -e shell input keyevent 82
           gradle -p android connectedDebugAndroidTest --console plain \
             '-Pandroid.testInstrumentationRunnerArguments.class=app.typebridge.CloudConnectionTest,app.typebridge.LiveKeyboardTest,app.typebridge.CloudPairingAndMeshTest,app.typebridge.ReviewFlowTest#testInterruptedFinalizationRetriesOnlyMarkedCaptures,app.typebridge.ReviewFlowTest#testCompletedAudioAndRetryPartsRespectIndependentOptIn,app.typebridge.ReviewFlowTest#testCompletedHistoryIsOptionalAcrossRestart,app.typebridge.ReviewFlowTest#testLegacyRecordingRequiresDestinationConfirmation,app.typebridge.ReviewFlowTest#testUpgradeAfterLastPartFailureKeepsPaidPrefixAndRetriesFullTail'
+
+          # The rotation cases use an isolated app and the emulator's virtual mic.
+          # Grant only recording access after the other checks have finished.
+          adb -e install -t -r android/app/build/outputs/apk/debug/app-debug.apk
+          adb -e install -t -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb -e shell pm grant app.typebridge android.permission.RECORD_AUDIO
+          adb -e shell am instrument -w -e class \
+            'app.typebridge.ReviewFlowTest#testInterruptedMicrophoneAfterRotationPreservesOnlyPlayableAudioForRetry,app.typebridge.ReviewFlowTest#testInterruptedCaptureRejectsAnEmptyTrack,app.typebridge.ReviewFlowTest#testBothRotationsKeepTheSameTakeUntilExplicitStop' \
+            app.typebridge.test/android.test.InstrumentationTestRunner | tee "$RUNNER_TEMP/rotation-checks.log"
+          grep -Fq 'OK (3 tests)' "$RUNNER_TEMP/rotation-checks.log"

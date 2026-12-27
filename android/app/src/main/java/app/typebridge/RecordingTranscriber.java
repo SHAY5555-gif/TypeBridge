@@ -35,6 +35,7 @@ final class RecordingTranscriber {
         JSONArray uncertainties=new JSONArray(), corrections=new JSONArray(), warnings=new JSONArray();
         String transcript="", output=""; boolean transformed=true, review=false;
         for(int index=0; index<parts.size(); index++) {
+            DictationTask.checkpoint();
             progress.accept(index,parts.size());
             File audio=parts.get(index);
             AtomicFile cache=cacheFor(audio,retryId);
@@ -58,14 +59,17 @@ final class RecordingTranscriber {
             if(state==null) state=new JSONObject().put("id",retryId+"-part-"+index);
             JSONObject result=state.optJSONObject("result");
             if(result==null) {
+                DictationTask.checkpoint();
                 save(cache,state);
                 try { result=request.transcribe(audio,state.getString("id")); }
                 catch(Exception error) {
+                    DictationTask.checkpoint();
                     if(java.util.Arrays.asList("ALL_PROVIDERS_FAILED","PROCESSING_FAILED").contains(error.getMessage())) {
                         state.put("id",UUID.randomUUID().toString()); save(cache,state);
                     }
                     throw error;
                 }
+                DictationTask.checkpoint();
                 state.put("result",result); save(cache,state);
             }
             transcript=join(transcript,result.optString("transcript"));

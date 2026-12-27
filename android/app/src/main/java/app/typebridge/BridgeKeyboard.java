@@ -5,12 +5,14 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
 import android.provider.Settings;
 import android.text.InputType;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -21,12 +23,16 @@ import android.view.inputmethod.InputMethodSubtype;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 
 public final class BridgeKeyboard extends InputMethodService {
     private KeyboardInputView keyboardView;
     private VoicePanel panel;
     private LinearLayout voiceContainer;
     private FrameLayout root;
+    private Configuration inputConfiguration;
+    private boolean resizing;
+    private boolean panelBackDown;
     private int lastInsetLeft;
     private int lastInsetRight;
     private int lastInsetBottom;
@@ -50,6 +56,16 @@ public final class BridgeKeyboard extends InputMethodService {
     }
 
     @Override public View onCreateInputView() {
+        inputConfiguration = new Configuration(getResources().getConfiguration());
+        // Some Android versions rebuild the IME window on size changes even
+        // when the input method handles orientation. The recorder belongs to
+        // these views, so attach them to the new frame until the take finishes.
+        if (root != null && (keyboardView.hasVoiceWork() || panel.hasVoiceWork()
+                || (resizing && voiceContainer.getVisibility() == View.VISIBLE))) {
+            if (root.getParent() instanceof android.view.ViewGroup oldFrame) oldFrame.removeView(root);
+            panel.setExplicitHostWindow(currentImeWindow());
+            return root;
+        }
         disposeChildren();
         root = new FrameLayout(this);
 
@@ -66,25 +82,29 @@ public final class BridgeKeyboard extends InputMethodService {
             var input = getCurrentInputConnection();
             return input != null && input.commitText(text, 1);
         });
-        voiceContainer.addView(panel);
+        // Keep navigation reachable when a landscape display or a large font
+        // leaves less height than the expanded draft and its actions need.
+        ScrollView recordingArea = new ScrollView(this);
+        recordingArea.addView(panel);
+        voiceContainer.addView(recordingArea, new LinearLayout.LayoutParams(-1, -2, 1f));
         BridgeUi chromeUi = new BridgeUi(this);
         LinearLayout actions = panel.row();
         actions.setPadding(dp(16), dp(2), dp(16), dp(8));
         Button backToKeys = chromeUi.button("מקלדת", "bridge", false);
-        backToKeys.setTextSize(13f);
-        backToKeys.setOnClickListener(view -> showVoiceMode(false));
+        fitNavigationButton(backToKeys);
+        backToKeys.setOnClickListener(view -> {
+            showVoiceMode(false);
+            if (keyboardView != null) keyboardView.setPanelMode(KeyboardInputView.PanelMode.KEYS);
+        });
         actions.addView(backToKeys, new LinearLayout.LayoutParams(0, dp(40), 1));
         Button settings = chromeUi.button("הגדרות", "settings", false);
-        settings.setTextSize(13f);
-        settings.setOnClickListener(view -> {
-            showVoiceMode(false);
-            if (keyboardView != null) keyboardView.openInlineSettings();
-        });
+        fitNavigationButton(settings);
+        settings.setOnClickListener(view -> openVoiceSettings());
         LinearLayout.LayoutParams setLp = new LinearLayout.LayoutParams(0, dp(40), 1);
         setLp.setMarginStart(dp(6));
         actions.addView(settings, setLp);
         Button switchKeyboard = chromeUi.button("החלפה", "globe", false);
-        switchKeyboard.setTextSize(13f);
+        fitNavigationButton(switchKeyboard);
         switchKeyboard.setOnClickListener(view -> {
             var imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             if (imm != null) imm.showInputMethodPicker();
@@ -103,6 +123,12 @@ public final class BridgeKeyboard extends InputMethodService {
         applySafePaddingAndTheme();
 
         return root;
+    }
+
+    private void fitNavigationButton(Button button) {
+        button.setPadding(dp(4), 0, dp(4), 0);
+        button.setCompoundDrawablePadding(dp(4));
+        BridgeUi.fitLabel(button, 10, 13);
     }
 
     @Override protected void onCurrentInputMethodSubtypeChanged(InputMethodSubtype subtype) {
@@ -167,8 +193,19 @@ public final class BridgeKeyboard extends InputMethodService {
         if (keyboardView != null) keyboardView.onSelectionUpdated(newSelStart, newSelEnd);
     }
 
+    boolean isResizingInputView() { return resizing; }
+
     @Override public void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
+        int sizeChanges = ActivityInfo.CONFIG_ORIENTATION | ActivityInfo.CONFIG_SCREEN_SIZE
+                | ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE | ActivityInfo.CONFIG_SCREEN_LAYOUT;
+        resizing = inputConfiguration != null && (inputConfiguration.diff(newConfig) & sizeChanges) != 0;
+        inputConfiguration = new Configuration(newConfig);
+        if (resizing && keyboardView != null) keyboardView.beforeResize();
+        try {
+            super.onConfigurationChanged(newConfig);
+        } finally {
+            resizing = false;
+        }
         if (keyboardView != null) keyboardView.onConfigUpdated();
         applySafePaddingAndTheme();
         if (root != null) root.requestApplyInsets();
@@ -215,6 +252,7 @@ public final class BridgeKeyboard extends InputMethodService {
         int navMode = readSecureInt("navigation_mode", 0);
         int hideBtn = readGlobalInt("navigation_bar_button_to_hide_keyboard", 1);
 
+        int left = lastInsetLeft, right = lastInsetRight;
         int systemBottom = 0;
         if (Build.VERSION.SDK_INT >= 35 || lastInsetBottom > 0) {
             if (navMode != 2 || hideBtn != 0) {
@@ -229,7 +267,15 @@ public final class BridgeKeyboard extends InputMethodService {
             ? VoicePanel.BACKGROUND
             : (keyboardView != null ? keyboardView.currentBackgroundColor() : BridgeUi.SURFACE_CONTAINER);
         root.setBackgroundColor(bgColor);
-        root.setPadding(lastInsetLeft, 0, lastInsetRight, systemBottom + extraBottomPx);
+        var bar = BridgeUi.buttonBarClearance(this);
+        if (bar.left > 0 || bar.right > 0) {
+            left = Math.max(left, bar.left);
+            right = Math.max(right, bar.right);
+            systemBottom = lastInsetBottom;
+        } else if (bar.bottom > 0) {
+            systemBottom = Math.max(systemBottom, 2 * bar.bottom);
+        }
+        root.setPadding(left, 0, right, systemBottom + extraBottomPx);
 
         boolean darkNavSurface = !voiceShowing && keyboardView != null && keyboardView.isDarkTheme();
         styleSoftInputNavBar(darkNavSurface);
@@ -300,18 +346,50 @@ public final class BridgeKeyboard extends InputMethodService {
         return dlg != null ? dlg.getWindow() : null;
     }
 
+    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && event.getRepeatCount() == 0) {
+            panelBackDown = isInputViewShown() && keyboardView != null &&
+                    (voiceContainer.isShown() || keyboardView.canHandleBack());
+        }
+        if (keyCode == KeyEvent.KEYCODE_BACK && panelBackDown) return true;
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && panelBackDown) {
+            panelBackDown = false;
+            if (!event.isCanceled() && keyboardView != null && isInputViewShown()) {
+                if (voiceContainer.isShown()) showVoiceMode(false);
+                else keyboardView.handleBack();
+            }
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
+    }
+
+    void openVoiceSettings() {
+        showVoiceMode(false);
+        if (keyboardView != null) keyboardView.openVoiceSettings();
+    }
+
     private void showVoiceMode(boolean showVoice) {
         if (keyboardView == null || voiceContainer == null) return;
         keyboardView.stopBackspaceRepeat();
         if (panel != null) panel.setExplicitHostWindow(currentImeWindow());
         if (showVoice) {
+            keyboardView.dismissStatus();
+            if (panel != null) panel.refreshChoices();
             keyboardView.stopAndTranscribeIfRecording();
             keyboardView.setVisibility(View.GONE);
             voiceContainer.setVisibility(View.VISIBLE);
         } else {
-            if (panel != null) panel.stopCapture();
+            if (panel != null) {
+                panel.dismissKeyboardDialog();
+                panel.stopCapture();
+            }
             voiceContainer.setVisibility(View.GONE);
             keyboardView.setVisibility(View.VISIBLE);
+            keyboardView.onConfigUpdated();
         }
         applySafePaddingAndTheme();
     }
@@ -327,6 +405,9 @@ public final class BridgeKeyboard extends InputMethodService {
 
     @Override public void onWindowHidden() {
         if (keyboardView != null) keyboardView.stopBackspaceRepeat();
+        panelBackDown = false;
+        if (keyboardView != null) keyboardView.dismissStatus();
+        if (panel != null) panel.dismissKeyboardDialog();
         boolean nonInteractive = !ScreenRecordingGuard.isDeviceInteractive(this)
                 || ScreenRecordingGuard.isKeyguardLocked(this);
         if (nonInteractive) {
@@ -334,12 +415,23 @@ public final class BridgeKeyboard extends InputMethodService {
             // enforce the 5-minute continuous screen-off cap without losing a single word.
             if (keyboardView != null) keyboardView.onHostScreenNonInteractive();
             if (panel != null) panel.onHostScreenNonInteractive();
+        } else if (resizing) {
+            // A framework window replacement may call onWindowHidden inside
+            // the resize. A genuine dismissal must still finish the recording.
+            new android.os.Handler(getMainLooper()).post(() -> {
+                if (!isInputViewShown() && ScreenRecordingGuard.isDeviceInteractive(this)
+                        && !ScreenRecordingGuard.isKeyguardLocked(this)) finishHiddenRecording();
+            });
         } else {
             // User manually dismissed the keyboard while screen is active: transcribe & save (never discard!).
-            if (keyboardView != null) keyboardView.stopAndTranscribeIfRecording();
-            if (panel != null) panel.stopCapture();
+            finishHiddenRecording();
         }
         super.onWindowHidden();
+    }
+
+    private void finishHiddenRecording() {
+        if (keyboardView != null) keyboardView.stopAndTranscribeIfRecording();
+        if (panel != null) panel.stopCapture();
     }
 
     @Override public void onFinishInput() {

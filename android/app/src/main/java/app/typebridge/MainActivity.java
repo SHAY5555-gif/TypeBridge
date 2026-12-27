@@ -20,7 +20,9 @@ public final class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 var safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
-                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                var bar = BridgeUi.buttonBarClearance(this);
+                view.setPadding(Math.max(safe.left, 2 * bar.left), safe.top, Math.max(safe.right, 2 * bar.right),
+                        Math.max(safe.bottom, 2 * bar.bottom));
                 if (panel != null) panel.setTyping(insets.isVisible(WindowInsets.Type.ime()));
             } else {
                 view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
