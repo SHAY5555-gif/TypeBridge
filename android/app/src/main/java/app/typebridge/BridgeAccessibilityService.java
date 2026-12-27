@@ -622,9 +622,6 @@ public final class BridgeAccessibilityService extends AccessibilityService {
             return;
         }
 
-        busy = true;
-        updatePillVisuals();
-
         final String reqId = UUID.randomUUID().toString();
         final String modeStr = new String[]{"dictation", "translate", "polish"}[Math.max(0, Math.min(2, options.getInt("mode", 0)))];
         final String lang = LanguageCatalog.getSpokenLanguage(options);
@@ -634,10 +631,21 @@ public final class BridgeAccessibilityService extends AccessibilityService {
         final SharedPreferences appDraft = getSharedPreferences("draft", MODE_PRIVATE);
 
         String previous = "";
+        boolean saved = false;
         try {
             previous = VoicePanel.savePendingDraft(appDraft, audio, reqId, modeStr, lang, target, context, providers, true);
+            saved = true;
         } catch (Exception ignored) { }
+        if (audio.interrupted()) {
+            updatePillVisuals();
+            labelView.setTextColor(InputSignal.RED);
+            labelView.setText(saved ? "נקטע · נשמר באפליקציה" : "נקטע · השמירה נכשלה");
+            handler.postDelayed(returnToIdleSoon, 3000);
+            return;
+        }
 
+        busy = true;
+        updatePillVisuals();
         DictationTask task = new DictationTask(this, appDraft, audio, previous);
         activeTask = task;
         task.execute(executor, () -> {

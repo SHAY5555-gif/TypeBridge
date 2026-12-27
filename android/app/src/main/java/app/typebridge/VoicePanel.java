@@ -705,9 +705,15 @@ final class VoicePanel extends LinearLayout {
             pendingMode=new String[]{"dictation","translate","polish"}[modeIndex]; pendingLanguage=language(); pendingTarget=target();
             pendingContext=preferences.getString("context",""); pendingProviders=selectedProviders();
             // When auto-stopped after 5 minutes of continuous screen-off, always preserve in draft for user review/continuation.
-            pendingDesktopOutput=!fromScreenOffLimit&&instant&&!pendingAppend;
+            pendingDesktopOutput=!pendingAudio.interrupted()&&!fromScreenOffLimit&&instant&&!pendingAppend;
             pendingDesktopId=(pendingDesktopOutput&&desktopConnected)?desktopId:"";
             String previous = savePendingRecording();
+            if (pendingAudio.interrupted()) {
+                retry.setVisibility(VISIBLE);
+                render();
+                showRetryStatus();
+                return;
+            }
             upload(new DictationTask(getContext(), draft, pendingAudio, previous), false);
         } catch(Exception error) {
             if (pendingAudio != null) retry.setVisibility(VISIBLE);
@@ -861,6 +867,7 @@ final class VoicePanel extends LinearLayout {
             .put("append", append)
             .put("capturedMicros", audio.capturedMicros())
             .put("trimMicros", audio.trimMicros());
+        if (audio.interrupted()) pending.put("interrupted", true);
         synchronized (targetDraft) {
             String previous = targetDraft.getString("pendingRecording", "");
             targetDraft.edit().putString("pendingRecording", pending.toString()).apply();
@@ -876,7 +883,9 @@ final class VoicePanel extends LinearLayout {
         }
     }
     private void showRetryStatus() {
-        showRecordingStatus("יש הקלטה שמורה שטרם הושלמה. אפשר להמשיך את התמלול.");
+        showRecordingStatus(pendingAudio != null && pendingAudio.interrupted()
+                ? "ההקלטה נקטעה. אפשר לתמלל את החלק שנשמר."
+                : "יש הקלטה שמורה שטרם הושלמה. אפשר להמשיך את התמלול.");
     }
     private void restorePendingRecording() {
         String saved=draft.getString("pendingRecording",""); if(saved.isEmpty()) return;
@@ -888,7 +897,8 @@ final class VoicePanel extends LinearLayout {
             if(!audio.isFile()||(!retained&&!legacy)) return;
             long captured = pending.optLong("capturedMicros"), trim = pending.optLong("trimMicros");
             // Without capture timing the trim is only a locator for the old segment cache.
-            pendingAudio=new AudioCapture.Recording(audio, captured, trim, pending.optString("destinationScope")); pendingId=pending.getString("id");
+            pendingAudio=new AudioCapture.Recording(audio, captured, trim, pending.optString("destinationScope"),
+                    null, pending.optBoolean("interrupted")); pendingId=pending.getString("id");
             pendingMode=pending.getString("mode"); pendingLanguage=pending.getString("language");
             pendingTarget=pending.getString("target"); pendingContext=pending.optString("context"); pendingProviders=pending.getJSONArray("providers");
             pendingAppend=pending.optBoolean("append");

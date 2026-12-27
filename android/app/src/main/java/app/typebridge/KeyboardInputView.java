@@ -2612,9 +2612,17 @@ final class KeyboardInputView extends LinearLayout {
         // Persist the finalized audio recording immediately so zero speech is ever lost even if
         // the process is killed while the screen is off or the network is unreachable.
         String previous = "";
+        boolean saved = false;
         try {
             previous = VoicePanel.savePendingDraft(appDraftPrefs, audio, reqId, modeStr, lang, target, context, providers, true);
+            saved = true;
         } catch (Exception ignored) { }
+        if (audio.interrupted()) {
+            updateToolbarVisuals();
+            showStatus(saved ? "ההקלטה נקטעה · החלק שהוקלט נשמר באפליקציה"
+                    : "ההקלטה נקטעה ולא ניתן לשמור לניסיון חוזר", true);
+            return;
+        }
 
         DictationTask task = new DictationTask(ime, appDraftPrefs, audio, previous);
         activeTask = task;

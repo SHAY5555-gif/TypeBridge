@@ -33,6 +33,7 @@ final class PcmCapture {
     private long samples;
     private int track = -1;
     private boolean wroteSample;
+    private boolean muxerStopped;
 
     PcmCapture(LiveSpeech live) { this.live = live; }
 
@@ -131,7 +132,10 @@ final class PcmCapture {
         if (mic != null) try { mic.release(); } catch (RuntimeException ignored) { }
         if (encoder != null) try { encoder.release(); } catch (RuntimeException ignored) { }
         if (muxer != null) {
-            if (track >= 0) try { muxer.stop(); } catch (RuntimeException ex) { failed = true; }
+            if (track >= 0) try {
+                muxer.stop();
+                muxerStopped = true;
+            } catch (RuntimeException ex) { failed = true; }
             try { muxer.release(); } catch (RuntimeException ignored) { }
         }
     }
@@ -144,12 +148,13 @@ final class PcmCapture {
 
     int amplitude() { return peak.getAndSet(0); }
     String preview() { return live.preview(); }
+    boolean interrupted() { return failed; }
     long stop() throws IOException {
         stopping = true;
         try { mic.stop(); } catch (RuntimeException ignored) { }
         try { worker.join(1450); }
         catch (InterruptedException error) { Thread.currentThread().interrupt(); failed = true; }
-        if (worker.isAlive() || failed || !wroteSample) {
+        if (worker.isAlive() || !muxerStopped || !wroteSample) {
             live.cancel();
             throw new IOException("RECORDING_INCOMPLETE");
         }
@@ -157,7 +162,10 @@ final class PcmCapture {
             live.cancel();
             throw new AudioSegments.NoRecordedAudio();
         }
-        live.endAudio();
+        // A source or encoder failure can still leave a finalized AAC prefix.
+        // Never treat a partial live response as the end of this take.
+        if (failed) live.cancel();
+        else live.endAudio();
         return samples * 1000000L / RATE;
     }
 

@@ -809,6 +809,66 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         assertEquals("Unsent current draft",history().getJSONObject(0).getString("text"));
         assertEquals(0,sends.get());
     }
+    public void testInterruptedCaptureRejectsAnEmptyTrack() throws Exception {
+        File empty = File.createTempFile("incomplete-audio", ".m4a", context.getCacheDir());
+        try {
+            AudioCapture.recoverInterrupted(empty, "unavailable");
+            fail("Empty track offered for recovery");
+        } catch (IOException expected) {
+            assertEquals(0, transcriptions.get());
+            assertEquals(0, sends.get());
+        }
+    }
+
+    // Stop only the fixture microphone. Leave the recorder running so the next
+    // read fails, as it would if the input device vanished during a resize.
+    private static Object captureField(Object owner, String name) throws Exception {
+        var field = owner.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(owner);
+    }
+
+    public void testInterruptedMicrophoneAfterRotationPreservesOnlyPlayableAudioForRetry() throws Exception {
+        UiAutomation automation = getInstrumentation().getUiAutomation();
+        int original = activity.getWindowManager().getDefaultDisplay().getRotation();
+        boolean auto = Settings.System.getInt(context.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0) != 0;
+        try {
+            rotateDisplay(automation, Configuration.ORIENTATION_PORTRAIT);
+            click("התחלת הקלטה");
+            awaitEnabled("סיום הקלטה");
+            Thread.sleep(1200);
+            rotateDisplay(automation, Configuration.ORIENTATION_LANDSCAPE);
+            awaitEnabled("סיום הקלטה");
+            Object capture = captureField(captureField(activity, "panel"), "capture");
+            Object pcm = captureField(capture, "pcm");
+            assertNotNull(pcm);
+            ((android.media.AudioRecord) captureField(pcm, "mic")).stop();
+            awaitShown("ניסיון חוזר לתמלול");
+            awaitShown("ההקלטה נקטעה. אפשר לתמלל את החלק שנשמר.");
+            String saved = context.getSharedPreferences("draft", 0).getString("pendingRecording", "");
+            JSONObject pending = new JSONObject(saved);
+            assertTrue(pending.getBoolean("interrupted"));
+            assertEquals(0L, pending.getLong("trimMicros"));
+            assertTrue(LongRecordingTest.duration(new File(pending.getString("audio"))) > 0);
+            assertEquals("", text());
+            assertEquals(0, transcriptions.get());
+            assertEquals(0, sends.get());
+            rotateDisplay(automation, Configuration.ORIENTATION_PORTRAIT);
+            restart();
+            awaitShown("ניסיון חוזר לתמלול");
+            awaitShown("ההקלטה נקטעה. אפשר לתמלל את החלק שנשמר.");
+            assertEquals(0, transcriptions.get());
+            click("ניסיון חוזר לתמלול");
+            awaitText(RECORDING_RESULT);
+            assertEquals(1, transcriptions.get());
+            assertEquals(0, sends.get());
+        } finally {
+            try { assertTrue(automation.setRotation(original)); }
+            finally { if (auto) assertTrue(automation.setRotation(UiAutomation.ROTATION_UNFREEZE)); }
+            getInstrumentation().waitForIdleSync();
+        }
+    }
+
     public void testBothRotationsKeepTheSameTakeUntilExplicitStop() throws Exception {
         UiAutomation automation = getInstrumentation().getUiAutomation();
         int original = activity.getWindowManager().getDefaultDisplay().getRotation();

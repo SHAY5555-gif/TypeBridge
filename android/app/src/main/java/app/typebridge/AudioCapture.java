@@ -1,19 +1,21 @@
 package app.typebridge;
 
 import android.content.Context;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
 import android.media.MediaRecorder;
 import android.os.SystemClock;
 import java.io.File;
 import java.io.IOException;
 
 final class AudioCapture {
-    record Recording(File file, long capturedMicros, long trimMicros, String destinationScope, LiveSpeech live) {
+    record Recording(File file, long capturedMicros, long trimMicros, String destinationScope, LiveSpeech live, boolean interrupted) {
         Recording(File file, long capturedMicros, long trimMicros, String destinationScope) {
-            this(file, capturedMicros, trimMicros, destinationScope, null);
+            this(file, capturedMicros, trimMicros, destinationScope, null, false);
         }
         Recording(File file, long capturedMicros, long trimMicros) { this(file, capturedMicros, trimMicros, ""); }
 
-        Recording forDestination(String scope) { return new Recording(file, capturedMicros, trimMicros, scope); }
+        Recording forDestination(String scope) { return new Recording(file, capturedMicros, trimMicros, scope, null, interrupted); }
     }
 
     private Context app;
@@ -97,7 +99,8 @@ final class AudioCapture {
                     live.cancel();
                     throw new AudioSegments.NoRecordedAudio();
                 }
-                return new Recording(file, duration, trim, destinationScope, live);
+                if (pcm.interrupted()) return recoverInterrupted(file, destinationScope);
+                return new Recording(file, duration, trim, destinationScope, live, false);
             } catch (AudioSegments.NoRecordedAudio silent) {
                 finishSilentCapture();
                 throw silent;
@@ -115,6 +118,27 @@ final class AudioCapture {
             return new Recording(file, (SystemClock.elapsedRealtime() - started) * 1000, trimMicros, destinationScope);
         } catch (RuntimeException error) { throw new IOException("ההקלטה קצרה מדי. נסו שוב"); }
         finally { recorder.release(); recorder = null; }
+    }
+
+    // The wall clock and silence timer can cover a long gap after the last
+    // encoded sample. Only offer a readable track and keep its entire prefix.
+    static Recording recoverInterrupted(File file, String scope) throws IOException {
+        MediaExtractor extractor = new MediaExtractor();
+        try {
+            extractor.setDataSource(file.getAbsolutePath());
+            if (extractor.getTrackCount() == 1) {
+                MediaFormat format = extractor.getTrackFormat(0);
+                extractor.selectTrack(0);
+                if (MediaFormat.MIMETYPE_AUDIO_AAC.equals(format.getString(MediaFormat.KEY_MIME))
+                        && format.containsKey(MediaFormat.KEY_DURATION) && format.getLong(MediaFormat.KEY_DURATION) > 0
+                        && extractor.getSampleTime() >= 0) {
+                    return new Recording(file, format.getLong(MediaFormat.KEY_DURATION), 0, scope, null, true);
+                }
+            }
+            throw new IOException("RECORDING_INCOMPLETE");
+        } catch (RuntimeException invalid) {
+            throw new IOException("RECORDING_INCOMPLETE", invalid);
+        } finally { extractor.release(); }
     }
 
     private void finishSilentCapture() {
