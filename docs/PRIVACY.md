@@ -1,6 +1,6 @@
 # TypeBridge privacy and data handling
 
-Source edition updated December 16, 2026. This policy covers the Android packages `app.typebridge` and `com.typebridge.mobile`, the separate Android preview, desktop dictation and the iPhone remote-paste client.
+Source edition updated December 27, 2026. This policy covers the Android packages `app.typebridge` and `com.typebridge.mobile`, the separate Android previews, desktop dictation and the iPhone remote-paste client.
 
 | Feature | Data and destination | Retention and controls |
 | --- | --- | --- |
@@ -20,6 +20,10 @@ Android Settings includes links to the privacy policy and a TypeBridge account d
 ## Live dictation and keyboard tools
 
 When ElevenLabs is the only selected speech engine, live dictation streams microphone audio to ElevenLabs while you speak. The Android device obtains a single-use ticket from its selected authenticated service. The desktop can use a local key or a ticket from an authorized hosted connection. A local recording remains available for the full-file path. Disabling live dictation skips streaming. Stopping a recording does not retract audio already sent.
+
+During an Android screen rotation, dictation can continue using the same microphone session. The keyboard uses app and field identifiers in memory to check whether the editor is the same. If it cannot safely insert the result, it saves the text for manual insertion and can also copy it to the Android clipboard.
+
+If the microphone or encoder fails during Android live dictation, a readable portion of the recording can remain in the app's private retry storage. The app offers Retry before it submits that file for transcription. Audio already streamed can have reached the selected service. Recovered text is available for review before delivery.
 
 On Android, Cancel stops the current recording or pending transcription. For a new take, the app discards its local audio and retry files even if you opted to keep completed recordings. Cancelling a retry leaves the previously saved recording available. Cancelled results are not inserted, saved to history or forwarded to a computer. Cancellation cannot recall audio or text that has already reached a service.
 

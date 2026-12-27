@@ -2,7 +2,7 @@
 
 Android live dictation, writing tools and desktop compatibility. Published checks use a disposable editor, synthetic speech and separate test accounts. Store recordings, logs and enrollment details outside the repository. A verified date records an observed run on the stated surface. Review any later changes to that surface before release.
 
-Android rotation was checked on source `643caa21472c` and in the private build that includes the optional recording strip. See [dictation during rotation, 2026-12-27](reports/2026-12-27-android-rotation.md) for the exact source and scope of each run. The six independent cases are MIC-208 through MIC-212 and FLOW-202. The display resize and voice translation checks also covered GLB-102 and TRN-103.
+The latest Android rotation checks used source `2bd5449071be`. See [interrupted microphone and rotation checks](reports/2026-12-27-android-interruption.md) for the builds, entry points and limits. The [first rotation report](reports/2026-12-27-android-rotation.md) records the earlier private installation. Six independent workflows cover MIC-208 through MIC-212 and FLOW-202. MIC-213 uses an isolated recording fixture. Additional checks cover GLB-102 and TRN-103.
 
 The [previous control checks, 2026-12-26](reports/2026-12-26-controls-mic.md) remain available for comparison. Older dates are historical. Treat earlier keyboard, recording, language and delivery results as NEEDS-VERIFY on this build. Physical fold, Play upgrades and real desktop delivery need separate checks.
 
@@ -116,6 +116,7 @@ Reach the keyboard and the expanded panel from a disposable text field in the Vo
 - MIC-210 [VERIFIED 2026-12-27] Long press the keyboard microphone. Use expanded recording across both orientations. Turn again with the unsent draft open. Keep the draft and Insert visible. Only Insert changes the original field.
 - MIC-211 [VERIFIED 2026-12-27] In the app, start or append to a draft, rotate while recording and return. Check the original draft, uninterrupted capture, no automatic delivery and one result after explicit Stop.
 - MIC-212 [VERIFIED 2026-12-27] Rotate during recording, cancel, and start another take immediately. Keep the original field unchanged until the new take finishes. No late words from the cancelled take may appear.
+- MIC-213 [VERIFIED 2026-12-27] In an isolated Android instrumentation run, interrupt the microphone after an orientation change. If a readable part was recorded, display the interruption and Retry. Reopen the app and use Retry. Process that retained part exactly once, never send automatically and never offer an empty file.
 - FLOW-202 [VERIFIED 2026-12-27] Enable translation to Mandarin in the voice toolbar. Rotate during Hebrew dictation. Keep the destination selected and insert the translation once. Turn translation off and verify plain dictation is still available.
 
 ## Upgrade and connectivity
