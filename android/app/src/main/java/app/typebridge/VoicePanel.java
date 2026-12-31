@@ -77,7 +77,7 @@ final class VoicePanel extends LinearLayout {
     private JSONObject modelSettings;
     private ModelOptions modelOptions;
     private boolean loadingModelOptions;
-    private LinearLayout modelSection;
+    private LinearLayout modelSection, modelDetail;
     private String beforeRewrite = "", transcript = "", sourceNotes = "", rewriteId = "", rewriteSource = "", rewriteMode = "";
     private String emptyStatus = "";
     private int modeIndex;
@@ -1674,32 +1674,173 @@ final class VoicePanel extends LinearLayout {
     int dp(int value) { return ui.dp(value); }
     LinearLayout row() { return ui.row(); }
     TextView label(String value,int size,int color) { return ui.text(value,size,color); }
-    Button button(String text) { return ui.button(text,null,false); }
-
     private void showSettings() {
-        if(busy||recording) return;
+        if (busy || recording || (settingsDialog != null && settingsDialog.isShowing())) return;
         hideKeyboard();
-        settingsDialog=new Dialog(getContext());
-        LinearLayout body=ui.column(); body.setLayoutDirection(LAYOUT_DIRECTION_RTL); body.setPadding(dp(24),dp(22),dp(24),dp(24));
-        body.setBackground(ui.surface(BACKGROUND,28));
-        LinearLayout heading=row();
-        TextView title=label("ההעדפות שלך",25,BridgeUi.INK); title.setTypeface(ui.medium); heading.addView(title,weight(-2));
-        ImageButton close=ui.iconButton("close","סגירת הגדרות"); close.setOnClickListener(v->settingsDialog.dismiss());
-        heading.addView(close,new LayoutParams(dp(44),dp(44))); body.addView(heading);
-        addSection(body, "תמלול ותרגום");
-        CheckBox streaming = new CheckBox(getContext());
+        SettingsSheet pages = new SettingsSheet(ui);
+        settingsDialog = pages;
+        pages.group("הכתבה וכתיבה");
+        pages.link("שפת דיבור", R.drawable.ic_pref_language, () -> LanguageCatalog.shortLabel(language()),
+                "בחירת שפה זיהוי אוטומטי", this::chooseLanguage);
+        pages.link("מצב כתיבה", R.drawable.ic_pref_text, this::settingsModeLabel,
+                "תמלול תרגום ליטוש", this::chooseMode);
+        LinearLayout providers = pages.page("מנועי תמלול", R.drawable.ic_pref_layers,
+                () -> engineSummary().replace("מנוע: ", ""), "ספקים ElevenLabs Scribe Gemini Qwen השוואה");
+        providerSettings(pages, providers);
+
+        LinearLayout models = pages.page("מודל תרגום וליטוש", R.drawable.ic_pref_auto_awesome,
+                () -> "רמת חשיבה ומהירות עיבוד", "מאמץ חשיבה בתרגום רמת חשיבה מהירות עיבוד OpenAI Vercel Gateway");
+        modelDetail = ui.column();
+        models.addView(modelDetail);
+        LinearLayout recordingOptions = pages.page("הקלטה והדבקה", R.drawable.ic_pref_waveform,
+                () -> instant && !keyboard ? "הדבקה מיידית פעילה" : "בדיקה לפני הדבקה",
+                "עצירה אוטומטית שקט הדבקה מיידית אישור");
+        if (!keyboard) {
+            pages.illustration(recordingOptions, R.drawable.pref_recording, "לפני ההדבקה",
+                    "בחרו אם לבדוק את הטיוטה או להעביר אותה ישירות למחשב.");
+        }
+        recordingSettings(pages, recordingOptions);
+        LinearLayout languages = pages.page("שפות ותרגום", R.drawable.ic_pref_translate,
+                () -> LanguageCatalog.shortLabel(language()) + " · " + targetLabel(),
+                "שפת תרגום יעד תמלול חי גיבוי תרגום מהיר עברית סינית ללא רשת הורדת שפות Qwen");
+        languageSettings(pages, languages);
+        LinearLayout words = pages.page("מילים ושמות", R.drawable.ic_pref_book,
+                () -> "מונחים שחשוב לזהות", "מילון הקשר לכתיבה");
+        EditText context = writingContext(pages, words);
+        pages.setOnDismissListener(d -> {
+            preferences.edit().putString("context", context.getText().toString()).apply();
+            if (settingsDialog != pages) return;
+            settingsDialog = null;
+            settingsProviderBoxes.clear();
+            modelDetail = null;
+            modelSection = null;
+        });
+        storageSettings(pages, pages.page("שמירה במכשיר", R.drawable.ic_pref_edit_note,
+                () -> history.enabled() ? "שמירת היסטוריה פעילה" : "שמירת היסטוריה כבויה",
+                "שמירת טקסט תמלולים מקומית עותק הקלטות חדשות האזנה"));
+        pages.link("היסטוריית תמלולים", R.drawable.ic_pref_history, () -> "צפייה ופתיחה כטיוטה",
+                "היסטוריה טיוטות", () -> {
+                    pages.dismiss();
+                    showHistory();
+                });
+
+        pages.group("מכשירים וחשבון");
+        LinearLayout connection = pages.page("חיבור למחשב", R.drawable.ic_pref_computer,
+                () -> client.hasAuth() ? connectionStatus.getText().toString() : "סריקת QR ופרטי חיבור",
+                "מכשירים סריקת QR שרת כתובת קוד חיבור מתקדם אורח");
+        pages.illustration(connection, R.drawable.pref_devices, "מחברים את המכשירים",
+                "סרקו את הקוד שמופיע במחשב כדי לבחור יעד להדבקה.");
+        deviceSettings(pages, connection);
+        LinearLayout access = pages.page("מקלדת והכתבה צפה", R.drawable.ic_pref_keyboard,
+                () -> "בחירת מקלדת והרשאות", "הרשאת מיקרופון נגישות כפתור צף");
+        pages.action(access, "הרשאת מיקרופון", R.drawable.ic_pref_mic, false, requestPermission);
+        pages.action(access, "הפעלת מקלדת TypeBridge", R.drawable.ic_pref_keyboard, false,
+                () -> getContext().startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        pages.action(access, "בחירת מקלדת TypeBridge", R.drawable.ic_pref_apps, false,
+                () -> ((InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker());
+        pages.action(access, "הכתבה צפה בכל מקלדת", R.drawable.ic_pref_wave_circle, false, this::showAccessibilityDisclosure);
+        LinearLayout account = pages.page("חשבון וענן", R.drawable.ic_pref_cloud,
+                () -> client.isSignedInCloud() ? "מחובר" : "כניסה וחיבור מכשירים",
+                "Google חשבון הדגמה התנתקות מפתחות אישיים API פרטיות מחיקת חשבון");
+        accountSettings(pages, account);
+        pages.action(models, "חשבון וענן", R.drawable.ic_pref_cloud, false, () -> pages.open("חשבון וענן", account));
+        renderModelOptions();
+        pages.show();
+    }
+
+    private String settingsModeLabel() {
+        return modeIndex == 1 ? "תרגום ל" + targetLabel() : modeIndex == 2 ? "תמלול מלוטש" : "תמלול";
+    }
+
+    private EditText writingContext(SettingsSheet pages, LinearLayout body) {
+        pages.note(body, "הוסיפו שמות, מונחים והקשר שיעזרו למנוע התמלול לזהות מילים מיוחדות.");
+        EditText field = pages.field("שמות, מונחים והקשר לכתיבה", 5);
+        field.setText(preferences.getString("context", ""));
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});
+        body.addView(field, pages.spaced(16));
+        pages.action(body, "שמירה", R.drawable.ic_pref_check, true, pages::dismiss);
+        return field;
+    }
+
+    private void recordingSettings(SettingsSheet pages, LinearLayout body) {
+        LinearLayout controls = pages.card();
+        if (!keyboard) {
+            Switch instantSwitch = new Switch(pages.getContext());
+            instantSwitch.setText("הדבקה מיידית בסיום ההקלטה");
+            pages.styleChoice(instantSwitch, R.drawable.ic_pref_content_paste);
+            instantSwitch.setChecked(instant);
+            instantSwitch.setOnCheckedChangeListener((v, checked) -> {
+                instant = checked;
+                preferences.edit().putBoolean("instant-after-review-v1", checked).apply();
+                render();
+            });
+            controls.addView(instantSwitch);
+        }
+        CheckBox silenceStop = new CheckBox(pages.getContext());
+        silenceStop.setText("עצירה אוטומטית אחרי שתי דקות רצופות של שקט");
+        pages.styleChoice(silenceStop, R.drawable.ic_pref_waveform);
+        silenceStop.setChecked(preferences.getBoolean("auto-stop-silence", false));
+        silenceStop.setOnCheckedChangeListener((v, checked) ->
+                preferences.edit().putBoolean("auto-stop-silence", checked).apply());
+        controls.addView(silenceStop);
+        body.addView(controls);
+        if (!keyboard) {
+            pages.note(body, "כשהדבקה מיידית כבויה, אפשר לערוך וללטש את הטיוטה לפני שליחתה למחשב.");
+        }
+    }
+
+    private void providerSettings(SettingsSheet pages, LinearLayout body) {
+        settingsProviderBoxes.clear();
+        LinearLayout engines = pages.card();
+        for (String[] provider : PROVIDERS) {
+            String id = provider[0];
+            int icon = switch (id) {
+                case "elevenlabs" -> R.drawable.ic_pref_waveform;
+                case "gemini" -> R.drawable.ic_pref_auto_awesome;
+                default -> R.drawable.ic_pref_server;
+            };
+            CheckBox choice = new CheckBox(pages.getContext());
+            choice.setText(providerLabel(id));
+            pages.styleChoice(choice, icon);
+            choice.setChecked(providerChecked(id));
+            choice.setOnCheckedChangeListener((v, checked) -> {
+                preferences.edit().putBoolean(providerPreference(id), checked).apply();
+                refreshChoices();
+            });
+            settingsProviderBoxes.put(id, choice);
+            engines.addView(choice);
+        }
+        body.addView(engines);
+        pages.note(body, "אפשר לבחור כמה מנועים להשוואה. מנוע שאינו מוגדר במחשב מסומן בהתאם.");
+    }
+
+    private void languageSettings(SettingsSheet pages, LinearLayout body) {
+        LinearLayout options = pages.card();
+        pages.option(options, "שפת דיבור", R.drawable.ic_pref_language, () -> LanguageCatalog.shortLabel(language()), this::chooseLanguage);
+        pages.option(options, "מצב כתיבה", R.drawable.ic_pref_text, this::settingsModeLabel, this::chooseMode);
+        pages.option(options, "שפת תרגום", R.drawable.ic_pref_translate, this::targetLabel, () -> chooseTarget(false));
+        body.addView(options);
+        pages.section(body, "תמלול ותרגום");
+        CheckBox streaming = new CheckBox(pages.getContext());
         streaming.setText("תמלול חי עם גיבוי מלא");
+        pages.styleChoice(streaming, R.drawable.ic_pref_waveform);
         streaming.setChecked(preferences.getBoolean("live-first", true));
         streaming.setOnCheckedChangeListener((v, enabled) -> preferences.edit().putBoolean("live-first", enabled).apply());
-        body.addView(streaming, new LayoutParams(-1, dp(46)));
-        body.addView(label("עם ElevenLabs בלבד, הקול מוזרם בזמן הדיבור. בדיקת בהירות הטקסט נעזרת ב-Gemini Decision 2 כשהוא מוגדר. בשילוב שפות או בניתוק נעבור לתמלול מלא. כבו לתמלול מלא תמיד.", 13, BridgeUi.INK));
-        CheckBox fast = new CheckBox(getContext());
+        LinearLayout streamingCard = pages.card();
+        streamingCard.addView(streaming);
+        body.addView(streamingCard, pages.spaced(8));
+        pages.note(body, "עם ElevenLabs בלבד, הקול מוזרם בזמן הדיבור. בדיקת בהירות הטקסט נעזרת ב-Gemini Decision 2 כשהוא מוגדר. בשילוב שפות או בניתוק נעבור לתמלול מלא. כבו לתמלול מלא תמיד.");
+        CheckBox fast = new CheckBox(pages.getContext());
         fast.setText("תרגום מהיר לסינית ולעברית · Qwen");
+        pages.styleChoice(fast, R.drawable.ic_pref_translate);
         fast.setChecked(preferences.getBoolean("fast-chinese", false));
         fast.setOnCheckedChangeListener((v, enabled) -> preferences.edit().putBoolean("fast-chinese", enabled).apply());
-        body.addView(fast, new LayoutParams(-1, dp(48)));
-        body.addView(label("הטקסט לתרגום יישלח ל-Alibaba Cloud. לתרגום מקומי בחרו בכלי AI אחרי הורדת השפות.", 13, BridgeUi.INK));
-        Button prepare = button("הורדת עברית וסינית לשימוש ללא רשת");
+        LinearLayout fastCard = pages.card();
+        fastCard.addView(fast);
+        body.addView(fastCard, pages.spaced(8));
+        pages.note(body, "הטקסט לתרגום יישלח ל-Alibaba Cloud. לתרגום מקומי בחרו בכלי AI אחרי הורדת השפות.");
+        Button prepare = pages.action(body, "הורדת עברית וסינית לשימוש ללא רשת", R.drawable.ic_pref_translate, false, null);
         prepare.setOnClickListener(v -> {
             prepare.setEnabled(false);
             prepare.setText("מוריד שפות…");
@@ -1708,101 +1849,105 @@ final class VoicePanel extends LinearLayout {
                 prepare.setText(task.isSuccessful() ? "עברית וסינית זמינות ללא רשת" : "ההורדה נכשלה · נסו שוב");
             });
         });
-        body.addView(prepare, new LayoutParams(-1, dp(52)));
         OfflineTranslation.ready().addOnSuccessListener(yes -> {
             if (yes) { prepare.setText("עברית וסינית זמינות ללא רשת"); prepare.setEnabled(false); }
         });
         TextView attribution = label("", 12, BridgeUi.INK);
-        attribution.setText(ui.translationBadge(false));
+        attribution.setText(ui.translationBadge(pages.dark));
         attribution.setGravity(Gravity.CENTER);
         body.addView(attribution);
-        addSection(body, "שמירה במכשיר");
-        CheckBox retainText = new CheckBox(getContext());
+    }
+
+    private void storageSettings(SettingsSheet pages, LinearLayout body) {
+        LinearLayout controls = pages.card();
+        CheckBox retainText = new CheckBox(pages.getContext());
         retainText.setText("שמירת היסטוריית תמלולים במכשיר הזה");
+        pages.styleChoice(retainText, R.drawable.ic_pref_history);
         retainText.setChecked(history.enabled());
         retainText.setOnCheckedChangeListener((button, enabled) ->
             preferences.edit().putBoolean(TranscriptHistory.RETAIN_TEXT, enabled).apply());
-        body.addView(retainText, new LayoutParams(-1, dp(48)));
-        CheckBox keepAudio = new CheckBox(getContext());
+        controls.addView(retainText);
+        CheckBox keepAudio = new CheckBox(pages.getContext());
         keepAudio.setText("שמירת עותק מקומי של הקלטות חדשות");
+        pages.styleChoice(keepAudio, R.drawable.ic_pref_mic);
         keepAudio.setChecked(preferences.getBoolean(CaptureStorage.KEEP_AUDIO, false));
         keepAudio.setOnCheckedChangeListener((button, enabled) ->
             preferences.edit().putBoolean(CaptureStorage.KEEP_AUDIO, enabled).apply());
-        body.addView(keepAudio, new LayoutParams(-1, dp(48)));
-        Button recordingsLink = button("האזנה להקלטות שנשמרו");
-        recordingsLink.setOnClickListener(v -> showSavedAudio());
-        LayoutParams recordingsLayout = new LayoutParams(-1, dp(48));
-        recordingsLayout.bottomMargin = dp(8);
-        body.addView(recordingsLink, recordingsLayout);
-        Button historyLink=button("היסטוריית תמלולים"); body.addView(historyLink,new LayoutParams(-1,dp(48)));
-        historyLink.setOnClickListener(v->{ settingsDialog.dismiss(); showHistory(); });
-        addSection(body,"לפני ההדבקה");
-        Switch instantSwitch=new Switch(getContext()); instantSwitch.setText("הדבקה מיידית בסיום ההקלטה"); instantSwitch.setTextSize(14); instantSwitch.setTypeface(ui.regular); instantSwitch.setTextColor(BridgeUi.INK);
-        instantSwitch.setButtonTintList(ColorStateList.valueOf(BridgeUi.ACCENT));
-        instantSwitch.setLayoutDirection(LAYOUT_DIRECTION_RTL); instantSwitch.setTextDirection(TEXT_DIRECTION_RTL); instantSwitch.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        instantSwitch.setPadding(dp(14),0,dp(14),0); instantSwitch.setBackground(ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 16, 1f));
-        instantSwitch.setChecked(instant);
-        instantSwitch.setOnCheckedChangeListener((v,checked)->{ instant=checked; preferences.edit().putBoolean("instant-after-review-v1",checked).apply(); render(); });
-        if(!keyboard) { LayoutParams swSpace=new LayoutParams(-1,dp(50)); swSpace.bottomMargin=dp(6); body.addView(instantSwitch,swSpace); }
-        CheckBox silenceStop=new CheckBox(getContext()); silenceStop.setText("עצירה אוטומטית אחרי שתי דקות רצופות של שקט"); silenceStop.setTextSize(13.5f); silenceStop.setTypeface(ui.regular); silenceStop.setTextColor(BridgeUi.INK);
-        silenceStop.setButtonTintList(ColorStateList.valueOf(BridgeUi.ACCENT));
-        silenceStop.setLayoutDirection(LAYOUT_DIRECTION_RTL); silenceStop.setTextDirection(TEXT_DIRECTION_RTL); silenceStop.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        silenceStop.setPadding(dp(14),0,dp(14),0); silenceStop.setBackground(ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 16, 1f));
-        silenceStop.setChecked(preferences.getBoolean("auto-stop-silence",false));
-        silenceStop.setOnCheckedChangeListener((v,checked)->preferences.edit().putBoolean("auto-stop-silence",checked).apply());
-        LayoutParams ssSpace=new LayoutParams(-1,dp(48)); ssSpace.bottomMargin=dp(6); body.addView(silenceStop,ssSpace);
-        body.addView(label("כשהאפשרות כבויה, הטיוטה מחכה לעריכה ולליטוש. רק לחיצה על הדבקה תעביר אותה למחשב.",13,BridgeUi.MUTED));
-        addSection(body,"מנועי תמלול");
-        settingsProviderBoxes.clear();
-        for(String[] provider:PROVIDERS) {
-            String id=provider[0];
-            CheckBox choice=new CheckBox(getContext()); choice.setText(providerLabel(id)); choice.setTextSize(14); choice.setTypeface(ui.regular); choice.setTextColor(BridgeUi.INK);
-            choice.setButtonTintList(ColorStateList.valueOf(BridgeUi.ACCENT));
-            choice.setLayoutDirection(LAYOUT_DIRECTION_RTL); choice.setTextDirection(TEXT_DIRECTION_RTL); choice.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-            choice.setPadding(dp(14),0,dp(14),0); choice.setBackground(ui.outlinedSurface(Color.WHITE, BridgeUi.LINE, 16, 1f));
-            choice.setEnabled(true);
-            choice.setChecked(providerChecked(id));
-            choice.setOnCheckedChangeListener((v,checked)->{ preferences.edit().putBoolean(providerPreference(id),checked).apply(); refreshChoices(); });
-            settingsProviderBoxes.put(id,choice);
-            LayoutParams boxSpace=new LayoutParams(-1,dp(48)); boxSpace.bottomMargin=dp(6);
-            body.addView(choice,boxSpace);
-        }
-        body.addView(label("אפשר לבחור כמה מנועים להשוואה. מנוע שאינו מוגדר במחשב מסומן בהתאם.",12,BridgeUi.MUTED));
-        addSection(body,"מילים ושמות שחשוב לזהות");
-        EditText context=ui.field("שמות, מונחים והקשר לכתיבה",2);
-        context.setText(preferences.getString("context","")); context.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});
-        body.addView(context);
-        settingsDialog.setOnDismissListener(d->{ preferences.edit().putString("context",context.getText().toString()).apply(); settingsProviderBoxes.clear(); modelSection = null; });
+        controls.addView(keepAudio);
+        body.addView(controls);
+        pages.section(body, "הקלטות ותמלולים");
+        pages.action(body, "האזנה להקלטות שנשמרו", R.drawable.ic_pref_waveform, false, this::showSavedAudio);
+        pages.action(body, "היסטוריית תמלולים", R.drawable.ic_pref_history, false, () -> {
+            pages.dismiss();
+            showHistory();
+        });
+    }
+
+    private void deviceSettings(SettingsSheet pages, LinearLayout body) {
         if ((client.hasEncryptedDesktop() || client.hasManualServer()) && (client.isSignedInCloud() || client.hasActiveGuest())) {
-            Switch privateDesktop = new Switch(getContext());
+            Switch privateDesktop = new Switch(pages.getContext());
             privateDesktop.setText(client.hasEncryptedDesktop() ? "עיבוד והדבקה במחשב המצומד בהצפנה מקצה לקצה" : "עיבוד והדבקה בשרת שהוגדר ידנית");
+            pages.styleChoice(privateDesktop, R.drawable.ic_pref_computer);
             privateDesktop.setChecked(client.destination() != BridgeClient.Destination.CLOUD);
             privateDesktop.setOnCheckedChangeListener((button, selected) -> {
                 client.selectDesktop(selected);
                 renderCloudBar();
             });
-            body.addView(privateDesktop);
-            body.addView(label("כשהאפשרות כבויה, ההכתבה והטקסט נשלחים לעיבוד בענן TypeBridge.", 13, BridgeUi.MUTED));
+            LinearLayout destination = pages.card();
+            destination.addView(privateDesktop);
+            body.addView(destination);
+            pages.note(body, "כשהאפשרות כבויה, ההכתבה והטקסט נשלחים לעיבוד בענן TypeBridge.");
         }
-        addSection(body,"חשבון וענן TypeBridge");
-        if (BridgeClient.PRIVATE_PREVIEW) {
-            Button link = button("חיבור לגרסת הבדיקה");
-            body.addView(link, new LayoutParams(-1, dp(48)));
-            link.setOnClickListener(v -> { settingsDialog.dismiss(); showPreviewConnection(); });
-        } else if (client.isSignedInCloud()) {
-            body.addView(label(client.isDemoAccount() ? "חשבון הדגמה של TypeBridge" : "מחובר אל Google: " + client.activeAccountEmail() + " (סנכרון אוטומטי)", 14, BridgeUi.ACCENT));
-            if (!client.isDemoAccount()) {
-                Button studentKeys = button("מפתחות API ו־Vercel Gateway");
-                LayoutParams skLp = new LayoutParams(-1, dp(48)); skLp.topMargin = dp(8);
-                body.addView(studentKeys, skLp);
-                studentKeys.setOnClickListener(v -> showStudentKeysDialog());
+        pages.action(body, "סריקת QR וחיבור ללא כבל", R.drawable.ic_pref_qr, true,
+                () -> getContext().startActivity(new Intent(getContext(), PairActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        if (client.hasActiveGuest()) {
+            pages.action(body, "ניתוק מחיבור אורח (" + client.guestHostName() + ")", R.drawable.ic_pref_user,
+                    false, this::disconnectActiveGuest);
+        }
+        TextView connected = pages.note(body, connectionStatus.getText().toString());
+        connected.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        pages.section(body, "שרת פרטי");
+        LinearLayout connection = ui.column();
+        connection.setVisibility(GONE);
+        pages.action(body, "פרטי חיבור מתקדמים", R.drawable.ic_pref_server, false,
+                () -> connection.setVisibility(connection.getVisibility() == GONE ? VISIBLE : GONE));
+        body.addView(connection, pages.spaced(10));
+        EditText url = pages.field("כתובת השרת", 1);
+        url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        url.setTextDirection(TEXT_DIRECTION_LTR);
+        url.setText(client.url());
+        connection.addView(url);
+        EditText token = pages.field("קוד חיבור", 1);
+        token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        token.setTextDirection(TEXT_DIRECTION_LTR);
+        if (!client.usingPreview()) token.setText(client.token());
+        connection.addView(token, pages.spaced(10));
+        pages.action(connection, "שמירה ובדיקת חיבור", R.drawable.ic_pref_check, true, () -> {
+            try {
+                client.save(url.getText().toString().trim(), token.getText().toString().trim());
+                connected.setText("החיבור נשמר. בודק את המחשב…");
+            } catch (RuntimeException error) {
+                connected.setText("יש להזין כתובת תקינה וקוד חיבור.");
             }
-            if (!client.isDemoAccount()) openModelOptions(body);
-            Button googleSignOut = button(client.isDemoAccount() ? "התנתקות מחשבון ההדגמה" : "התנתקות מחשבון Google");
-            LayoutParams soLp = new LayoutParams(-1, dp(48)); soLp.topMargin = dp(8);
-            body.addView(googleSignOut, soLp);
-            googleSignOut.setOnClickListener(v -> {
-                settingsDialog.dismiss();
+        });
+    }
+
+    private void accountSettings(SettingsSheet pages, LinearLayout body) {
+        if (BridgeClient.PRIVATE_PREVIEW) {
+            pages.action(body, "חיבור לגרסת הבדיקה", R.drawable.ic_pref_cloud, true, () -> {
+                pages.dismiss();
+                showPreviewConnection();
+            });
+        } else if (client.isSignedInCloud()) {
+            pages.note(body, client.isDemoAccount() ? "חשבון הדגמה של TypeBridge"
+                    : "מחובר אל Google: " + client.activeAccountEmail() + " (סנכרון אוטומטי)");
+            if (!client.isDemoAccount()) {
+                pages.action(body, "מפתחות API ו־Vercel Gateway", R.drawable.ic_pref_key, false, this::showStudentKeysDialog);
+                openModelOptions(body);
+            }
+            String signOut = client.isDemoAccount() ? "התנתקות מחשבון ההדגמה" : "התנתקות מחשבון Google";
+            pages.action(body, signOut, R.drawable.ic_pref_user, false, () -> {
+                pages.dismiss();
                 executor.execute(() -> {
                     client.signOutCloudAccount();
                     handler.post(() -> {
@@ -1811,69 +1956,25 @@ final class VoicePanel extends LinearLayout {
                 });
             });
         } else {
-            body.addView(label("התחברו עם Google כדי לחבר אוטומטית את כל המכשירים שלכם בענן גם כשהמחשב כבוי.", 13, BridgeUi.MUTED));
-            Button googleSignIn = ui.button("התחברות עם Google (חיבור אוטומטי)", null, true);
-            LayoutParams siLp = new LayoutParams(-1, dp(50)); siLp.topMargin = dp(8);
-            body.addView(googleSignIn, siLp);
-            googleSignIn.setOnClickListener(v -> { settingsDialog.dismiss(); startGoogleSignInBrowser(); });
-            Button demo = button("כניסה לחשבון הדגמה");
-            body.addView(demo, new LayoutParams(-1, dp(48)));
-            demo.setOnClickListener(v -> showDemoSignIn());
+            pages.note(body, "התחברו עם Google כדי לחבר אוטומטית את כל המכשירים שלכם בענן גם כשהמחשב כבוי.");
+            pages.action(body, "התחברות עם Google", R.drawable.ic_pref_cloud, true, () -> {
+                pages.dismiss();
+                startGoogleSignInBrowser();
+            });
+            pages.action(body, "כניסה לחשבון הדגמה", R.drawable.ic_pref_user, false, this::showDemoSignIn);
         }
 
-        Button privacy = button("מדיניות הפרטיות");
-        body.addView(privacy, new LayoutParams(-1, dp(48)));
-        privacy.setOnClickListener(v -> {
+        pages.section(body, "פרטיות ונתונים");
+        pages.action(body, "מדיניות הפרטיות", R.drawable.ic_pref_info, false, () -> {
             if (!BridgeClient.PRIVATE_PREVIEW) { openAccountPage("/api/privacy"); return; }
             new AlertDialog.Builder(getContext()).setTitle("פרטיות בגרסת הבדיקה")
                     .setMessage("תמלול חי שולח שמע ל-ElevenLabs וטקסט לבדיקה ב-Gemini. במקרה הצורך ההקלטה המלאה נשלחת לתמלול. עריכה ותרגום רגיל משתמשים ב-OpenAI. תרגום מהיר שולח טקסט ל-Qwen. תרגום במכשיר משתמש במודלים מקומיים לאחר הורדה. שרת הבדיקה אינו שומר היסטוריה. הטיוטות וההקלטות נשמרות במכשיר.")
                     .setPositiveButton("סגירה", null).show();
         });
-        Button deletion = button("בקשת מחיקת חשבון TypeBridge והנתונים שלו");
-        if (!BridgeClient.PRIVATE_PREVIEW) body.addView(deletion, new LayoutParams(-1, dp(48)));
-        deletion.setOnClickListener(v -> openAccountPage("/api/account-deletion"));
-
-        addSection(body,"חיבור למחשב");
-        Button scan=button("סריקת QR וחיבור ללא כבל"); body.addView(scan,new LayoutParams(-1,dp(52)));
-        scan.setOnClickListener(v->getContext().startActivity(new Intent(getContext(),PairActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-        if (client.hasActiveGuest()) {
-            Button discGuest = ui.button("ניתוק מחיבור אורח (" + client.guestHostName() + ")", null, false);
-            discGuest.setTextColor(Color.WHITE);
-            discGuest.setBackground(ui.surface(BridgeUi.CORAL, 18));
-            LayoutParams dgLp = new LayoutParams(-1, dp(48)); dgLp.topMargin = dp(10);
-            body.addView(discGuest, dgLp);
-            discGuest.setOnClickListener(v -> disconnectActiveGuest());
-        }
-        TextView connected=label(connectionStatus.getText().toString(),14,BridgeUi.ACCENT); body.addView(connected);
-        Button advanced=button("פרטי חיבור מתקדמים"); LayoutParams space=new LayoutParams(-1,dp(48)); space.topMargin=dp(12); body.addView(advanced,space);
-        LinearLayout connection=ui.column(); connection.setVisibility(GONE);
-        advanced.setOnClickListener(v->connection.setVisibility(connection.getVisibility()==GONE?VISIBLE:GONE)); body.addView(connection);
-        EditText url=ui.field("כתובת השרת",1); url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI); url.setTextDirection(TEXT_DIRECTION_LTR); url.setText(client.url()); connection.addView(url);
-        EditText token=ui.field("קוד חיבור",1); token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD); token.setTextDirection(TEXT_DIRECTION_LTR); if (!client.usingPreview()) token.setText(client.token()); connection.addView(token);
-        Button connect=button("שמירה ובדיקת חיבור"); connection.addView(connect,new LayoutParams(-1,dp(48)));
-        connect.setOnClickListener(v->{
-            try { client.save(url.getText().toString().trim(),token.getText().toString().trim()); connected.setText("החיבור נשמר. בודק את המחשב…"); }
-            catch(RuntimeException error) { connected.setText("יש להזין כתובת תקינה וקוד חיבור."); }
-        });
-        Button ime=button("מקלדת TypeBridge, הכתבה צפה והרשאות"); body.addView(ime,space);
-        ime.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("מקלדת, הכתבה צפה והרשאות")
-            .setItems(new String[]{"הרשאת מיקרופון","1. הפעלת מקלדת TypeBridge","2. בחירת מקלדת TypeBridge","3. הפעלת כפתור הכתבה צף בכל מקלדת (נגישות)"},(d,index)->{
-                if(index==0) requestPermission.run();
-                else if(index==1) getContext().startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                else if(index==2) ((InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker();
-                else showAccessibilityDisclosure();
-            }).show());
-        TextView version=label("TypeBridge " + BuildConfig.VERSION_NAME,11,BridgeUi.MUTED); version.setGravity(Gravity.CENTER); version.setPadding(0,dp(20),0,0); body.addView(version);
-        ScrollView scroll=new ScrollView(getContext()); scroll.setFillViewport(true); scroll.addView(body); settingsDialog.setContentView(scroll);
-        Window window=settingsDialog.getWindow();
-        if(window!=null) {
-            window.setBackgroundDrawableResource(android.R.color.transparent); window.setGravity(Gravity.BOTTOM);
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
-        settingsDialog.show();
-        if(window!=null) {
-            window.getDecorView().setPadding(0,dp(24),0,0);
-            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (!BridgeClient.PRIVATE_PREVIEW) {
+            Button deletion = pages.action(body, "בקשת מחיקת חשבון TypeBridge והנתונים שלו", R.drawable.ic_pref_user,
+                    false, () -> openAccountPage("/api/account-deletion"));
+            deletion.setTextColor(pages.dark ? 0xFFFFA6BE : BridgeUi.CORAL);
         }
     }
     private void openAccountPage(String path) {
@@ -1930,32 +2031,59 @@ final class VoicePanel extends LinearLayout {
     }
 
     private void renderModelOptions() {
-        if (modelSection == null) return;
-        modelSection.removeAllViews();
-        if (!client.isSignedInCloud() || client.isDemoAccount() || modelSettings == null
-                || !modelSettings.optBoolean("connected")) return;
-        addSection(modelSection, "מודל תרגום ומהירות (OpenAI / Vercel Gateway)");
-        if (modelOptions == null) {
-            String message = loadingModelOptions ? "טוען אפשרויות מהענן…" : "האפשרויות אינן זמינות. פתחו שוב את ההגדרות כדי לנסות שנית.";
-            modelSection.addView(label(message, 13, BridgeUi.MUTED));
-            return;
+        if (modelDetail == null || !(settingsDialog instanceof SettingsSheet pages)) return;
+        boolean signedIn = client.isSignedInCloud() && !client.isDemoAccount();
+        boolean connected = signedIn && modelSettings != null && modelSettings.optBoolean("connected");
+        String reason = null;
+        if (!signedIn) {
+            if (client.isDemoAccount()) reason = "בחשבון הדגמה אי אפשר לשנות את הגדרות המודל.";
+            else if ("preview".equals(BuildConfig.BUILD_TYPE) && client.cloudUrl().equals("https://preview.invalid"))
+                reason = "הגרסה הזאת נועדה לבדיקה מקומית. שינוי ההגדרות דורש חיבור לחשבון ענן עם ספק פעיל.";
+            else reason = "כדי לבחור מודל, רמת חשיבה ומהירות יש להתחבר לחשבון ענן עם ספק פעיל.";
+        } else if (!connected) {
+            reason = modelSettings == null ? "ממתינים להגדרות הספק מהחשבון."
+                    : "יש לחבר ספק בחשבון וענן כדי לערוך את ההגדרות.";
+        } else if (modelOptions == null) {
+            reason = loadingModelOptions ? "טוען אפשרויות מהענן…"
+                    : "האפשרויות אינן זמינות. אפשר לפתוח שוב את ההגדרות כדי לנסות שנית.";
         }
-        addModelOption("מודל תרגום וליטוש", "translationModel", modelOptions.models);
-        addModelOption("מאמץ חשיבה בתרגום", "translationEffort", modelOptions.efforts);
-        addModelOption("מהירות עיבוד", "translationSpeed", modelOptions.speeds);
+        // The account page and shortcut share the same catalog and saved values.
+        modelDetail.removeAllViews();
+        renderModelCard(pages, modelDetail, reason);
+        if (modelSection != null) {
+            modelSection.removeAllViews();
+            if (connected) {
+                pages.section(modelSection, "מודל תרגום ומהירות (OpenAI / Vercel Gateway)");
+                renderModelCard(pages, modelSection, reason);
+            }
+        }
     }
 
-    private void addModelOption(String title, String field, Map<String, String> options) {
-        if (options.isEmpty()) return;
+    private void renderModelCard(SettingsSheet pages, LinearLayout body, String reason) {
+        LinearLayout card = pages.card();
+        ModelOptions available = reason == null ? modelOptions : null;
+        addModelOption(pages, card, "מודל תרגום וליטוש", R.drawable.ic_pref_layers, "translationModel",
+                available == null ? null : available.models, "המודל לעיבוד הטקסט");
+        addModelOption(pages, card, "רמת חשיבה", R.drawable.ic_pref_auto_awesome, "translationEffort",
+                available == null ? null : available.efforts, "מאמץ החשיבה של המודל בתרגום");
+        addModelOption(pages, card, "מהירות עיבוד", R.drawable.ic_pref_waveform, "translationSpeed",
+                available == null ? null : available.speeds, "עדיפות ומהירות התגובה");
+        body.addView(card, pages.spaced(8));
+        if (reason != null) pages.note(body, reason);
+    }
+
+    private void addModelOption(SettingsSheet pages, LinearLayout card, String title, int icon,
+                                String field, Map<String, String> options, String description) {
+        if (options == null || options.isEmpty()) {
+            pages.model(card, title, icon, description, null);
+            return;
+        }
         String current = modelSettings.optString(field);
-        Button pick = button(title + ": " + current);
-        LayoutParams lp = new LayoutParams(-1, dp(46));
-        lp.bottomMargin = dp(6);
-        modelSection.addView(pick, lp);
-        pick.setOnClickListener(v -> {
+        String shown = options.getOrDefault(current, current.isEmpty() ? "בחירה" : current);
+        pages.model(card, title, icon, shown, () -> {
             List<String> values = new ArrayList<>(options.keySet());
             String[] labels = options.values().toArray(new String[0]);
-            new AlertDialog.Builder(getContext())
+            new AlertDialog.Builder(pages.getContext())
                     .setTitle(title)
                     .setSingleChoiceItems(labels, values.indexOf(current), (dialog, which) -> {
                         dialog.dismiss();
@@ -1965,7 +2093,6 @@ final class VoicePanel extends LinearLayout {
                     .show();
         });
     }
-
     private void saveModelSetting(String field, String value) {
         final Dialog dialog = settingsDialog;
         executor.execute(() -> {
@@ -1987,9 +2114,5 @@ final class VoicePanel extends LinearLayout {
                 });
             }
         });
-    }
-
-    private void addSection(LinearLayout body,String title) {
-        TextView label=label(title,14,BridgeUi.INK); label.setTypeface(ui.medium); label.setPadding(0,dp(24),0,dp(10)); body.addView(label);
     }
 }

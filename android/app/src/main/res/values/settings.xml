@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="SettingsDay" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#4454CE</item>
+        <item name="android:windowBackground">#F4F5FA</item>
+        <item name="android:alertDialogTheme">@style/SettingsChoicesDay</item>
+    </style>
+    <style name="SettingsNight" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#A2AEFF</item>
+        <item name="android:windowBackground">#0B0C11</item>
+        <item name="android:alertDialogTheme">@style/SettingsChoicesNight</item>
+    </style>
+    <style name="SettingsChoicesDay" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#4454CE</item>
+    </style>
+    <style name="SettingsChoicesNight" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#A2AEFF</item>
+    </style>
+</resources>
