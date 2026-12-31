@@ -1,10 +1,12 @@
 package app.typebridge;
 
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -32,6 +34,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
 /** Settings owns its window, colors and navigation. The editor stays mounted underneath. */
@@ -170,6 +173,7 @@ final class SettingsSheet extends Dialog {
         int offset = scroll.getScrollY();
         parents.push(() -> display(heading, previous, offset));
         display(name, page, 0);
+        if (previous != index) back.setContentDescription("חזרה אל " + heading);
     }
 
     private void display(String heading, View page, int offset) {
@@ -275,6 +279,27 @@ final class SettingsSheet extends Dialog {
         if (action != null) row.addView(image(R.drawable.ic_pref_chevron_left, muted, 17));
         card.addView(row);
         return row;
+    }
+
+    void chooseModelOption(String name, int icon, String[] labels, int selected, IntConsumer choose) {
+        TextView heading = ui.text(name, 18, ink);
+        heading.setTypeface(ui.medium);
+        heading.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        heading.setCompoundDrawablesRelative(icon(icon, accent, 22), null, null, null);
+        heading.setCompoundDrawablePadding(dp(12));
+        heading.setPadding(dp(20), dp(22), dp(20), dp(12));
+        AlertDialog picker = new AlertDialog.Builder(getContext())
+                .setCustomTitle(heading)
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    dialog.dismiss();
+                    choose.accept(which);
+                })
+                .setNegativeButton("ביטול", null)
+                .create();
+        Window window = picker.getWindow();
+        window.getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        window.setBackgroundDrawable(new InsetDrawable(ui.surface(surface, 24), dp(12)));
+        picker.show();
     }
 
     LinearLayout card() {

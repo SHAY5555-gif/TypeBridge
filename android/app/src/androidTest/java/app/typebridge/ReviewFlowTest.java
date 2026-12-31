@@ -357,12 +357,12 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         click("הגדרות");
         typeInDialogField("חיפוש בהגדרות", "רמת חשיבה");
         clickDialogTextByDesc("מודל תרגום וליטוש");
-        checkModelSummary("מודל תרגום וליטוש", "Model One");
-        checkModelSummary("רמת חשיבה", "Low");
-        checkModelSummary("מהירות עיבוד", "Standard");
+        checkSettingsSummary("מודל תרגום וליטוש", "Model One");
+        checkSettingsSummary("רמת חשיבה", "Low");
+        checkSettingsSummary("מהירות עיבוד", "Standard");
         clickDialogTextByDesc("מהירות עיבוד");
         clickDialogText("ביטול");
-        checkModelSummary("מהירות עיבוד", "Standard");
+        checkSettingsSummary("מהירות עיבוד", "Standard");
         assertTrue(modelWrites.isEmpty());
         selectModelChoice("מודל תרגום וליטוש", "Model Two");
         selectModelChoice("רמת חשיבה", "High");
@@ -372,14 +372,14 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         restart();
         click("הגדרות");
         clickDialogTextByDesc("מודל תרגום וליטוש");
-        checkModelSummary("מודל תרגום וליטוש", "Model Two");
-        checkModelSummary("רמת חשיבה", "High");
-        checkModelSummary("מהירות עיבוד", "Priority");
+        checkSettingsSummary("מודל תרגום וליטוש", "Model Two");
+        checkSettingsSummary("רמת חשיבה", "High");
+        checkSettingsSummary("מהירות עיבוד", "Priority");
         screenshot("settings-model-options");
         clickDialogTextByDesc("סגירת הגדרות");
     }
 
-    private void checkModelSummary(String title, String label) throws Exception {
+    private void checkSettingsSummary(String title, String label) throws Exception {
         long deadline = android.os.SystemClock.elapsedRealtime() + 6000;
         do {
             AccessibilityNodeInfo item = dialogControl(title, false);
@@ -406,7 +406,7 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
             if (!selected) Thread.sleep(60);
         }
         assertTrue("Model option not selectable: " + label, selected);
-        checkModelSummary(title, label);
+        checkSettingsSummary(title, label);
     }
 
     public void testEngineSelectorAndSettingsCheckboxesRemainEnabled() throws Exception {
@@ -499,6 +499,34 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         clickDialogTextByDesc("שפות ותרגום");
         screenshot("settings-languages");
         clickDialogTextByDesc("סגירת הגדרות");
+    }
+
+    public void testMultipleEngineSummarySurvivesBackAndReopen() throws Exception {
+        click("הגדרות");
+        clickDialogTextByDesc("מנועי תמלול");
+        toggleEngine("ElevenLabs Scribe v3");
+        toggleEngine("Gemini Transcribe");
+        toggleEngine("Qwen ASR");
+        clickDialogTextByDesc("חזרה להגדרות");
+        checkSettingsSummary("מנועי תמלול", "Gemini · Qwen");
+        clickDialogTextByDesc("סגירת הגדרות");
+        restart();
+        click("הגדרות");
+        checkSettingsSummary("מנועי תמלול", "Gemini · Qwen");
+        clickDialogTextByDesc("סגירת הגדרות");
+    }
+
+    private void toggleEngine(String provider) throws Exception {
+        UiAutomation automation = getInstrumentation().getUiAutomation();
+        awaitSettingsText(provider);
+        for (AccessibilityNodeInfo item : automation.getRootInActiveWindow().findAccessibilityNodeInfosByText(provider)) {
+            if (item.isCheckable() && item.isEnabled()) {
+                assertTrue(item.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                getInstrumentation().waitForIdleSync();
+                return;
+            }
+        }
+        fail("Missing engine " + provider);
     }
 
     public void testSettingsSummaryKeepsItsAlignmentOnBack() throws Exception {

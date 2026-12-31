@@ -1685,7 +1685,7 @@ final class VoicePanel extends LinearLayout {
         pages.link("מצב כתיבה", R.drawable.ic_pref_text, this::settingsModeLabel,
                 "תמלול תרגום ליטוש", this::chooseMode);
         LinearLayout providers = pages.page("מנועי תמלול", R.drawable.ic_pref_layers,
-                () -> engineSummary().replace("מנוע: ", ""), "ספקים ElevenLabs Scribe Gemini Qwen השוואה");
+                this::settingsEngineLabel, "ספקים ElevenLabs Scribe Gemini Qwen השוואה");
         providerSettings(pages, providers);
 
         LinearLayout models = pages.page("מודל תרגום וליטוש", R.drawable.ic_pref_auto_awesome,
@@ -1747,6 +1747,20 @@ final class VoicePanel extends LinearLayout {
         pages.action(models, "חשבון וענן", R.drawable.ic_pref_cloud, false, () -> pages.open("חשבון וענן", account));
         renderModelOptions();
         pages.show();
+    }
+
+    private String settingsEngineLabel() {
+        // Keep the list in one writing direction even when it wraps on a narrow display.
+        List<String> labels = new ArrayList<>();
+        String fullName = "";
+        for (String[] provider : PROVIDERS) {
+            if (providerChecked(provider[0])) {
+                fullName = provider[1];
+                labels.add(provider[2]);
+            }
+        }
+        if (labels.isEmpty()) return "בחירת מנוע תמלול";
+        return labels.size() == 1 ? fullName : String.join(" · ", labels);
     }
 
     private String settingsModeLabel() {
@@ -2083,14 +2097,8 @@ final class VoicePanel extends LinearLayout {
         pages.model(card, title, icon, shown, () -> {
             List<String> values = new ArrayList<>(options.keySet());
             String[] labels = options.values().toArray(new String[0]);
-            new AlertDialog.Builder(pages.getContext())
-                    .setTitle(title)
-                    .setSingleChoiceItems(labels, values.indexOf(current), (dialog, which) -> {
-                        dialog.dismiss();
-                        saveModelSetting(field, values.get(which));
-                    })
-                    .setNegativeButton("ביטול", null)
-                    .show();
+            pages.chooseModelOption(title, icon, labels, values.indexOf(current),
+                    which -> saveModelSetting(field, values.get(which)));
         });
     }
     private void saveModelSetting(String field, String value) {
