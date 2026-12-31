@@ -11,6 +11,7 @@ Android live dictation, writing tools and desktop compatibility. Published check
 | TXT | AI and writing tools |
 | MIC | Recording and transcription |
 | GLB | Layout and accessibility |
+| SET | Android settings |
 | FLOW | End-to-end use and update continuity |
 
 ## Keyboard in a text field
@@ -96,3 +97,38 @@ Android live dictation, writing tools and desktop compatibility. Published check
 - FLOW-106 [VERIFIED 2026-12-16] On a phone, fail over before sending a request to the protected standby address. Check the server version and repeat the request directly.
 - FLOW-107 [VERIFIED 2026-12-16] Use the phone keyboard to type hello in a temporary language filter. Ask AI to translate it to Mandarin. One greeting appears and the keyboard returns.
 - FLOW-108 [VERIFIED 2026-12-16] Over build 40, install a QA update with the previous Android implementation and a higher version code. Check drafts, history, settings, recordings and retry state after relaunch.
+
+## Android settings
+
+Reach the list from the voice panel gear or the full settings action in the engine picker. Use a disposable Android profile and a local provider fixture for writes.
+
+- SET-101 [NEW] Open the settings gear on a draft. The searchable list replaces only the settings dialog. Close it to recover the same draft.
+- SET-102 [NEW] Open full settings from the engine picker. The same list is reachable and Back closes it.
+- SET-103 [NEW] Search for the Hebrew reasoning label, open the translation model row and go back. The original filter remains visible.
+- SET-104 [NEW] Search for an unknown term, then clear it. The empty message disappears and all groups return.
+- SET-105 [NEW] Scroll to the last group and open the account. Android Back restores the list position and the RTL alignment of the descriptions.
+- SET-106 [NEW] Choose a speech language. Its summary and the original editor agree after closing and reopening settings.
+- SET-107 [NEW] Change writing mode and translation destination. The labels follow the confirmed selections. Cancel leaves the previous choice intact.
+- SET-108 [NEW] Open transcription engines and check a second provider. All three remain selectable, the editor summary updates and the selection persists.
+- SET-109 [NEW] Without an active provider, the model, reasoning and speed rows explain why they are unavailable. Open account help, then return to the model page.
+- SET-110 [NEW] With a connected test provider, select a translation model. The returned label survives reopening settings.
+- SET-111 [NEW] Change reasoning effort. The new label persists without changing model or speed.
+- SET-112 [NEW] Cancel a processing speed choice, then select a new speed. Only the confirmed choice persists.
+- SET-113 [NEW] Open recording and paste. Changing automatic paste or the silence stop must not change the other switch. Verify both after reopening.
+- SET-114 [NEW] Open languages and translation. Toggle live transcription and fast translation independently. Reopen to check both choices and the original target.
+- SET-115 [NEW] Locate the offline language download and the translation attribution. After download the control reports availability or offers another attempt.
+- SET-116 [NEW] Edit the writing context and save. After relaunch only the supplied context is in the field. Searching the index for a unique context term returns no match.
+- SET-117 [NEW] Open device storage. Change history retention and local audio retention independently. Reopen and check each state.
+- SET-118 [NEW] Open saved audio and transcript history from storage. Return without changing the current draft. The history shortcut opens the same history.
+- SET-119 [NEW] Open computer connection and expand advanced details. The connection code is masked. Invalid input shows a recoverable message.
+- SET-120 [NEW] Choose the QR pairing action, then cancel before scanning. Return to the connection section without changing the destination.
+- SET-121 [NEW] Open keyboard and floating dictation. Check the microphone, enable, select and accessibility controls. Decline the disclosure without enabling the service.
+- SET-122 [NEW] Check the signed-out account actions, privacy policy and account deletion request entry. Do not submit any account action.
+- SET-123 [NEW] Check the signed-in account for provider keys, model options and sign-out. Confirm the same selection as on the model page without signing out.
+- SET-124 [NEW] With Android in both light and dark modes, verify Settings and the model picker match the editor. Check narrow screens with enlarged Hebrew text. Titles, control labels, version and back actions stay readable and reachable.
+- SET-125 [NEW] After settings closes, start recording with a connected test receiver. Controls stay on the original voice panel. Stop and review without sending.
+- SET-126 [NEW] After an in-place Preview update, open settings from the original gear. Check that preferences, existing draft and the separate regular installation are preserved.
+- SET-201 [NEW] Independently read the three submitted model fields on the test server. Cancel must send no update and each confirmed selection must write only its own field.
+- SET-202 [NEW] Recreate the activity after edits and read the saved live transcription, fast translation, paste, silence-stop and context values. The language target stays unchanged.
+- SET-203 [NEW] Search, navigate and dismiss over an existing draft. Read the original after restart and assert no transcription or delivery occurred.
+- SET-204 [NEW] Check local audio and transcript opt-ins across restart using synthetic recordings. Storage choices must remain independent.

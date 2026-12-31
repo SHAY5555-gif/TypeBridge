@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="settings_blue_day">#0068D7</color>
+    <color name="settings_blue_night">#68B8FF</color>
+    <color name="settings_paper_day">#F2F7FD</color>
+    <color name="settings_paper_night">#080F19</color>
+
+    <style name="SettingsDay" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/settings_blue_day</item>
+        <item name="android:windowBackground">@color/settings_paper_day</item>
+        <item name="android:alertDialogTheme">@style/SettingsChoicesDay</item>
+    </style>
+    <style name="SettingsNight" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/settings_blue_night</item>
+        <item name="android:windowBackground">@color/settings_paper_night</item>
+        <item name="android:alertDialogTheme">@style/SettingsChoicesNight</item>
+    </style>
+    <style name="SettingsChoicesDay" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/settings_blue_day</item>
+    </style>
+    <style name="SettingsChoicesNight" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/settings_blue_night</item>
+    </style>
+</resources>
