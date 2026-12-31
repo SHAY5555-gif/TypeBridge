@@ -60,14 +60,14 @@ final class SettingsSheet extends Dialog {
         super(ui.context, dark ? R.style.SettingsNight : R.style.SettingsDay);
         this.ui = ui;
         this.dark = dark;
-        ink = dark ? 0xFFF7F8FF : 0xFF121526;
-        muted = dark ? 0xFFC3C6D6 : 0xFF565D76;
-        accent = dark ? 0xFFA2AEFF : 0xFF4454CE;
-        onAccent = dark ? 0xFF101632 : Color.WHITE;
-        surface = dark ? 0xFF15171F : Color.WHITE;
-        line = dark ? 0xFF2B2E3B : 0xFFDCDFEC;
-        tint = dark ? 0xFF222847 : 0xFFE5E9FF;
-        int paper = dark ? 0xFF0B0C11 : 0xFFF4F5FA;
+        ink = dark ? 0xFFF3F8FF : 0xFF10243D;
+        muted = dark ? 0xFFB6C9DE : 0xFF49617B;
+        accent = getContext().getColor(dark ? R.color.settings_blue_night : R.color.settings_blue_day);
+        onAccent = dark ? 0xFF07192D : Color.WHITE;
+        surface = dark ? 0xFF101D2D : Color.WHITE;
+        line = dark ? 0xFF24384E : 0xFFD5E4F3;
+        tint = dark ? 0xFF133459 : 0xFFDFEFFF;
+        int paper = getContext().getColor(dark ? R.color.settings_paper_night : R.color.settings_paper_day);
         frame = ui.column();
         frame.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         frame.setBackgroundColor(paper);
@@ -106,7 +106,7 @@ final class SettingsSheet extends Dialog {
         search.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         search.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        search.setCompoundDrawablesRelative(icon(R.drawable.ic_pref_search, muted, 21), null, null, null);
+        search.setCompoundDrawablesRelative(icon(R.drawable.ic_pref_search, accent, 21), null, null, null);
         search.setCompoundDrawablePadding(dp(9));
         search.setOnEditorActionListener((v, action, event) -> {
             if (action != EditorInfo.IME_ACTION_SEARCH) return false;
@@ -314,7 +314,7 @@ final class SettingsSheet extends Dialog {
     }
 
     void section(LinearLayout page, String name) {
-        TextView heading = ui.text(name, 15, muted);
+        TextView heading = ui.text(name, 15, accent);
         heading.setTypeface(ui.medium);
         heading.setPadding(dp(5), dp(22), dp(5), dp(10));
         if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
@@ -378,7 +378,7 @@ final class SettingsSheet extends Dialog {
         if (choice instanceof Switch toggle) {
             toggle.setSwitchPadding(dp(10));
             toggle.setThumbTintList(new ColorStateList(states, new int[]{accent, muted}));
-            toggle.setTrackTintList(new ColorStateList(states, new int[]{dark ? 0xFF556096 : 0xFFAFBAFF, line}));
+            toggle.setTrackTintList(new ColorStateList(states, new int[]{dark ? 0xFF245786 : 0xFFA6D3FF, line}));
             toggle.setCompoundDrawablesRelative(icon(icon, accent, 22), null, null, null);
         } else {
             // Keep the native checkable target, with the indicator on the same edge as the switches.
@@ -443,7 +443,8 @@ final class SettingsSheet extends Dialog {
     }
 
     private Drawable touch(int color, int radius) {
-        return new RippleDrawable(ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x224454CE),
+        int ripple = dark ? 0x33FFFFFF : (accent & 0x00FFFFFF) | 0x22000000;
+        return new RippleDrawable(ColorStateList.valueOf(ripple),
                 ui.surface(color, radius), ui.surface(Color.BLACK, radius));
     }
 
