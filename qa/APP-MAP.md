@@ -125,7 +125,7 @@ Reach the list from the voice panel gear or the full settings action in the engi
 - SET-121 [NEW] Open keyboard and floating dictation. Check the microphone, enable, select and accessibility controls. Decline the disclosure without enabling the service.
 - SET-122 [NEW] Check the signed-out account actions, privacy policy and account deletion request entry. Do not submit any account action.
 - SET-123 [NEW] Check the signed-in account for provider keys, model options and sign-out. Confirm the same selection as on the model page without signing out.
-- SET-124 [NEW] Inspect narrow light and dark layouts with enlarged Hebrew text. Titles, control labels, the final version and back actions remain readable and reachable.
+- SET-124 [NEW] With Android in both light and dark modes, verify Settings and the model picker match the editor. Check narrow screens with enlarged Hebrew text. Titles, control labels, version and back actions stay readable and reachable.
 - SET-125 [NEW] After settings closes, start recording with a connected test receiver. Controls stay on the original voice panel. Stop and review without sending.
 - SET-126 [NEW] After an in-place Preview update, open settings from the original gear. Check that preferences, existing draft and the separate regular installation are preserved.
 - SET-201 [NEW] Independently read the three submitted model fields on the test server. Cancel must send no update and each confirmed selection must write only its own field.

@@ -5,7 +5,9 @@ import android.app.UiAutomation;
 import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
 import android.media.MediaExtractor;
 import android.provider.Settings;
 import android.test.InstrumentationTestCase;
@@ -556,6 +558,33 @@ public final class ReviewFlowTest extends InstrumentationTestCase {
         } finally {
             screen.recycle();
         }
+    }
+
+    public void testSettingsAndModelPickerMatchEditorInBothSystemModes() throws Throwable {
+        runTestOnUiThread(() -> {
+            boolean lightEditor = Color.luminance(VoicePanel.BACKGROUND) >= 0.5f;
+            for (int night : new int[]{Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES}) {
+                ContextThemeWrapper host = new ContextThemeWrapper(activity, R.style.AppTheme);
+                Configuration override = new Configuration();
+                override.uiMode = night;
+                host.applyOverrideConfiguration(override);
+                assertEquals(night, host.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK);
+                SettingsSheet sheet = new SettingsSheet(new BridgeUi(host));
+                ViewGroup content = sheet.findViewById(android.R.id.content);
+                int paper = ((ColorDrawable) content.getChildAt(0).getBackground()).getColor();
+                assertEquals("Settings background", lightEditor, Color.luminance(paper) >= 0.5f);
+                assertEquals("Settings title", !lightEditor, Color.luminance(sheet.ink) >= 0.5f);
+                Context picker = new android.app.AlertDialog.Builder(sheet.getContext()).getContext();
+                android.content.res.TypedArray colors = picker.obtainStyledAttributes(
+                        new int[]{android.R.attr.textColorPrimary});
+                try {
+                    assertTrue(colors.hasValue(0));
+                    assertEquals("Model picker text", !lightEditor, Color.luminance(colors.getColor(0, 0)) >= 0.5f);
+                } finally {
+                    colors.recycle();
+                }
+            }
+        });
     }
 
     public void testSettingsSearchBackAndReopenPreserveDraft() throws Exception {

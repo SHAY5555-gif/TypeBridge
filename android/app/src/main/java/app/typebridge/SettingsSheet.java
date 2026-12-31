@@ -53,7 +53,8 @@ final class SettingsSheet extends Dialog {
     private final ArrayDeque<Runnable> parents = new ArrayDeque<>();
 
     SettingsSheet(BridgeUi ui) {
-        this(ui, BridgeUi.isSystemNight(ui.context));
+        // Match the editor underneath, even when Android requests the opposite appearance.
+        this(ui, Color.luminance(VoicePanel.BACKGROUND) < Color.luminance(BridgeUi.INK));
     }
 
     private SettingsSheet(BridgeUi ui, boolean dark) {
